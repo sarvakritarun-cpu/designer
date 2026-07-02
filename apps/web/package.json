@@ -12,7 +12,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@open-pencil/core": "^0.13.2",
+    "@workspace/open-pencil-react": "workspace:*",
     "@workspace/ui": "workspace:*",
+    "canvaskit-wasm": "^0.40.0",
     "lucide-react": "^1.23.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
