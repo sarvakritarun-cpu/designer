@@ -8,12 +8,14 @@
     "lint": "turbo lint",
     "format": "turbo format",
     "prepare": "husky",
+    "test:e2e": "playwright test",
     "typecheck": "turbo typecheck"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,json,md,css}": "prettier --write --ignore-unknown"
   },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.8",
     "prettier": "^3.8.3",
