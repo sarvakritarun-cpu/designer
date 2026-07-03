@@ -2,7 +2,7 @@ export { PropertyListContext, usePropertyList } from "./context"
 export type {
   ArrayPropKey,
   PropertyListContextValue,
-  PropertyListItem,
+  PropertyListItem as PropertyListItemValue,
 } from "./context"
 export { PropertyListItem } from "./PropertyListItem"
 export type {

@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react"
 
 import type { SceneNode } from "@open-pencil/core/scene-graph"
 
-import { useAppearance, type MixedValue } from "../../controls"
+import { useAppearance } from "../../controls"
 
 export type AppearanceCornerKey =
   | "bottomLeftRadius"
@@ -34,12 +34,12 @@ export type AppearanceControlsActions = {
 export type AppearanceControlsRenderProps = {
   actions: AppearanceControlsActions
   active: boolean
-  cornerRadiusValue: MixedValue<number>
+  cornerRadiusValue: number | symbol
   hasCornerRadius: boolean
-  independentCorners: MixedValue<boolean>
+  independentCorners: boolean | symbol
   isMulti: boolean
   node: SceneNode | null
-  opacityPercent: MixedValue<number>
+  opacityPercent: number | symbol
   visibilityState: "hidden" | "mixed" | "visible"
 }
 

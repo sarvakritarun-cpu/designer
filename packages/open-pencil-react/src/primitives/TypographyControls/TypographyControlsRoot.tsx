@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react"
 
 import type { SceneNode, TextDecoration } from "@open-pencil/core/scene-graph"
 
-import { useTypography, type MixedValue } from "../../controls"
+import { useTypography } from "../../controls"
 
 export type TypographyFontLoader = (
   family: string,
@@ -26,9 +26,9 @@ export type TypographyControlsRenderProps = {
   active: boolean
   activeFormatting: ReturnType<typeof useTypography>["activeFormatting"]
   currentWeightLabel: string
-  fontFamily: MixedValue<string>
-  fontSize: MixedValue<number>
-  fontWeight: MixedValue<number>
+  fontFamily: string | symbol
+  fontSize: number | symbol
+  fontWeight: number | symbol
   hasMissingFonts: boolean
   missingFonts: string[]
   node: SceneNode | null

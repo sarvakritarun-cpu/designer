@@ -8,9 +8,7 @@ import {
   type RefObject,
 } from "react"
 
-import type { MIXED } from "../../controls"
-
-export type ScrubInputValue = number | typeof MIXED
+export type ScrubInputValue = number | symbol
 
 export type ScrubInputContextValue = {
   displayValue: string
