@@ -1,0 +1,43 @@
+{
+  "name": "@workspace/agent-mcp",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "lint": "eslint",
+    "format": "prettier --write \"**/*.{ts,md}\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10",
+    "@types/node": "^24",
+    "eslint": "^10",
+    "globals": "^17",
+    "tsdown": "^0.21.7",
+    "typescript": "~6",
+    "typescript-eslint": "^8",
+    "vitest": "^4.0.15"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "source": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./protocol": {
+      "types": "./src/bridge/protocol.ts",
+      "development": "./src/bridge/protocol.ts",
+      "source": "./src/bridge/protocol.ts",
+      "import": "./dist/bridge/protocol.js",
+      "default": "./dist/bridge/protocol.js"
+    }
+  }
+}
