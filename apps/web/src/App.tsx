@@ -254,7 +254,10 @@ function EditorDemo({ editor }: { editor: Editor }) {
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (isEditableTarget(event.target) || (!event.metaKey && !event.ctrlKey)) {
+      if (
+        isEditableTarget(event.target) ||
+        (!event.metaKey && !event.ctrlKey)
+      ) {
         return
       }
 

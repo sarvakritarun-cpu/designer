@@ -23,7 +23,9 @@ async function waitForEditor(page: Page) {
     "data-ready",
     "true"
   )
-  await page.waitForFunction(() => Boolean(window.openPencilReactPhase1?.editor))
+  await page.waitForFunction(() =>
+    Boolean(window.openPencilReactPhase1?.editor)
+  )
 }
 
 async function setupScene(page: Page): Promise<SceneIds> {
@@ -176,10 +178,9 @@ test.describe("React adapter Phase 1 canvas interactions", () => {
     const secondPoint = await pagePointForNode(page, ids.second)
     await page.mouse.click(secondPoint.x, secondPoint.y)
     await page.keyboard.up("Shift")
-    await expect.poll(() => selectedIds(page)).toEqual([
-      ids.overlap,
-      ids.second,
-    ])
+    await expect
+      .poll(() => selectedIds(page))
+      .toEqual([ids.overlap, ids.second])
 
     await page.keyboard.down("Shift")
     await page.mouse.click(overlapPoint.x, overlapPoint.y)
@@ -198,11 +199,9 @@ test.describe("React adapter Phase 1 canvas interactions", () => {
 
     await dragMouse(page, from, to)
 
-    await expect.poll(() => selectedIds(page)).toEqual([
-      ids.first,
-      ids.second,
-      ids.overlap,
-    ])
+    await expect
+      .poll(() => selectedIds(page))
+      .toEqual([ids.first, ids.second, ids.overlap])
   })
 
   test("drag move commits undo state", async ({ page }) => {
@@ -277,17 +276,17 @@ test.describe("React adapter Phase 1 canvas interactions", () => {
 
     await page.mouse.move(point.x, point.y)
     await page.mouse.wheel(100, 50)
-    await expect.poll(async () => (await viewport(page)).panX).toBeLessThan(
-      before.panX
-    )
+    await expect
+      .poll(async () => (await viewport(page)).panX)
+      .toBeLessThan(before.panX)
 
     const beforeZoom = await viewport(page)
     await page.keyboard.down("Control")
     await page.mouse.wheel(0, -120)
     await page.keyboard.up("Control")
-    await expect.poll(async () => (await viewport(page)).zoom).toBeGreaterThan(
-      beforeZoom.zoom
-    )
+    await expect
+      .poll(async () => (await viewport(page)).zoom)
+      .toBeGreaterThan(beforeZoom.zoom)
   })
 
   test("hand, middle mouse, and spacebar pan update the viewport", async ({
@@ -296,14 +295,18 @@ test.describe("React adapter Phase 1 canvas interactions", () => {
     await setupScene(page)
     const start = await pagePointForCanvasPoint(page, 300, 260)
 
-    await page.evaluate(() => window.openPencilReactPhase1?.editor.setTool("HAND"))
+    await page.evaluate(() =>
+      window.openPencilReactPhase1?.editor.setTool("HAND")
+    )
     const beforeHand = await viewport(page)
     await dragMouse(page, start, { x: start.x + 50, y: start.y + 20 })
-    await expect.poll(async () => (await viewport(page)).panX).toBeGreaterThan(
-      beforeHand.panX
-    )
+    await expect
+      .poll(async () => (await viewport(page)).panX)
+      .toBeGreaterThan(beforeHand.panX)
 
-    await page.evaluate(() => window.openPencilReactPhase1?.editor.setTool("SELECT"))
+    await page.evaluate(() =>
+      window.openPencilReactPhase1?.editor.setTool("SELECT")
+    )
     const beforeMiddle = await viewport(page)
     await dragMouse(
       page,
@@ -311,17 +314,17 @@ test.describe("React adapter Phase 1 canvas interactions", () => {
       { x: start.x + 30, y: start.y + 20 },
       { button: "middle" }
     )
-    await expect.poll(async () => (await viewport(page)).panX).toBeGreaterThan(
-      beforeMiddle.panX
-    )
+    await expect
+      .poll(async () => (await viewport(page)).panX)
+      .toBeGreaterThan(beforeMiddle.panX)
 
     const beforeSpace = await viewport(page)
     await page.keyboard.down("Space")
     await dragMouse(page, start, { x: start.x + 35, y: start.y + 20 })
     await page.keyboard.up("Space")
-    await expect.poll(async () => (await viewport(page)).panX).toBeGreaterThan(
-      beforeSpace.panX
-    )
+    await expect
+      .poll(async () => (await viewport(page)).panX)
+      .toBeGreaterThan(beforeSpace.panX)
   })
 
   test("nested frame child can be selected through scoped hit testing", async ({

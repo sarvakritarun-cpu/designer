@@ -21,7 +21,9 @@ function selectedRootIds(editor: Editor): string[] {
 export function selectionIsLocked(editor: Editor) {
   return (
     editor.state.selectedIds.size > 0 &&
-    [...editor.state.selectedIds].every((id) => editor.graph.getNode(id)?.locked)
+    [...editor.state.selectedIds].every(
+      (id) => editor.graph.getNode(id)?.locked
+    )
   )
 }
 

@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
 import { useEditor } from "../editor/context"
 import { getPointerCoords } from "../shared/input/geometry"
-import { createHitTestFns, resolveHit, updateHoveredNode } from "../shared/input/hit-test"
+import {
+  createHitTestFns,
+  resolveHit,
+  updateHoveredNode,
+} from "../shared/input/hit-test"
 import { handleMarqueeMove } from "../shared/input/marquee"
 import {
   createSelectionMoveDrag,
@@ -35,7 +39,11 @@ function shouldStartPan(
   return event.button === 1 || activeTool === "HAND" || spaceHeld
 }
 
-function startPanDrag(event: PointerEvent, editorPanX: number, editorPanY: number): DragPan {
+function startPanDrag(
+  event: PointerEvent,
+  editorPanX: number,
+  editorPanY: number
+): DragPan {
   return {
     type: "pan",
     pointerId: event.pointerId,
@@ -156,9 +164,7 @@ export function useCanvasInput(
         return
       }
 
-      setDrag(
-        createSelectionMoveDrag(cx, cy, sx, sy, editor, event.altKey)
-      )
+      setDrag(createSelectionMoveDrag(cx, cy, sx, sy, editor, event.altKey))
       capturePointer(event)
     }
 
@@ -172,11 +178,7 @@ export function useCanvasInput(
       const { sx, sy, cx, cy } = getPointerCoords(event, targetCanvas, editor)
 
       if (
-        shouldStartPan(
-          event,
-          editor.state.activeTool,
-          spaceHeldRef.current
-        )
+        shouldStartPan(event, editor.state.activeTool, spaceHeldRef.current)
       ) {
         event.preventDefault()
         setDrag(startPanDrag(event, editor.state.panX, editor.state.panY))
@@ -209,7 +211,10 @@ export function useCanvasInput(
 
       if (drag.type === "pan" && drag.pointerId === event.pointerId) {
         editor.pan(
-          event.clientX - drag.startScreenX + drag.startPanX - editor.state.panX,
+          event.clientX -
+            drag.startScreenX +
+            drag.startPanX -
+            editor.state.panX,
           event.clientY - drag.startScreenY + drag.startPanY - editor.state.panY
         )
         return
