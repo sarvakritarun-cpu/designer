@@ -50,6 +50,13 @@ export type DragDraw = {
   nodeId: string
 }
 
+export type DragTextSelect = {
+  type: "text-select"
+  pointerId: number
+  startX: number
+  startY: number
+}
+
 export type OrigChildState = {
   x: number
   y: number
@@ -104,6 +111,7 @@ export type DragState =
   | DragRotate
   | DragDraw
   | DragPen
+  | DragTextSelect
 
 export const MOVE_DRAG_START_THRESHOLD_PX = 3
 

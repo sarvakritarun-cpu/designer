@@ -1,5 +1,8 @@
 import { useMemo, useRef } from "react"
 
+import { useCanvasClipboard } from "./clipboard"
+import { useCanvasDrop } from "./drop"
+import { useTextEdit } from "./text-edit"
 import { useCanvas } from "./useCanvas"
 import { useCanvasInput } from "./useCanvasInput"
 import type { CanvasRootProps } from "./types"
@@ -26,14 +29,24 @@ export function CanvasRoot({
     ]
   )
   const inputState = useCanvasInput(canvasRef, inputOptions)
+  useTextEdit(canvasRef, { enabled: input })
+  useCanvasClipboard(canvasRef, {
+    enabled: input,
+    getPastePosition: () =>
+      inputState.cursorCanvasX !== null && inputState.cursorCanvasY !== null
+        ? { x: inputState.cursorCanvasX, y: inputState.cursorCanvasY }
+        : null,
+  })
+  const dropState = useCanvasDrop(canvasRef, { enabled: input })
 
   const renderProps = useMemo(
     () => ({
       canvasRef,
       ...canvas,
       ...inputState,
+      ...dropState,
     }),
-    [canvas, inputState]
+    [canvas, dropState, inputState]
   )
 
   // Render props intentionally receive the canvas ref so consumers can attach it.

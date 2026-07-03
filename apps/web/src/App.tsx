@@ -274,7 +274,7 @@ function EditorCanvas() {
   return (
     <main className="relative min-h-0 flex-1">
       <CanvasRoot showRulers={false}>
-        {({ canvasRef, ready, error, isPanning }) => (
+        {({ canvasRef, ready, error, isDraggingOver, isPanning }) => (
           <>
             <canvas
               className="block h-full w-full touch-none bg-muted/40 outline-none"
@@ -284,6 +284,9 @@ function EditorCanvas() {
               ref={canvasRef}
               tabIndex={0}
             />
+            {isDraggingOver && (
+              <div className="pointer-events-none absolute inset-3 rounded-md border border-dashed border-primary/70 bg-primary/10" />
+            )}
             {(!ready || error) && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center">
                 <div className="rounded-md border border-border bg-background/95 px-3 py-2 text-sm shadow-sm">

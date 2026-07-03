@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
 import { useEditor } from "../editor/context"
+import { createClickCounter } from "../shared/input/click-count"
 import {
   handleDrawMove,
   handleDrawUp,
@@ -39,6 +40,7 @@ import {
   handleRotateMove,
   tryStartRotation,
 } from "../shared/input/rotation"
+import { createTextEditInput, handleTextSelectMove } from "./text-edit/input"
 import { getTransformCursor } from "../shared/input/transform-hover"
 import type { DragPan, DragState } from "../shared/input/types"
 import { createWheelPanZoom } from "../shared/input/wheel"
@@ -93,6 +95,8 @@ function setCanvasCursor(
     canvas.style.cursor = "grabbing"
   } else if (drag?.type === "draw" || drag?.type === "pen-drag") {
     canvas.style.cursor = "crosshair"
+  } else if (drag?.type === "text-select") {
+    canvas.style.cursor = "text"
   } else if (activeTool === "HAND" || spaceHeld) {
     canvas.style.cursor = "grab"
   } else if (cursorOverride) {
@@ -113,6 +117,10 @@ export function useCanvasInput(
   const dragRef = useRef<DragState | null>(null)
   const cursorOverrideRef = useRef<string | null>(null)
   const spaceHeldRef = useRef(false)
+  const clickCounterRef = useRef(createClickCounter())
+  const selectedIdsBeforeClickSequenceRef = useRef<ReadonlySet<string>>(
+    new Set()
+  )
   const [isPanning, setIsPanning] = useState(false)
   const [cursor, setCursor] = useState<{
     canvasX: number | null
@@ -158,6 +166,16 @@ export function useCanvasInput(
       setIsPanning(drag?.type === "pan")
       updateCursorStyle()
     }
+
+    const textInput = createTextEditInput({
+      editor,
+      canvas: targetCanvas,
+      hitTests: currentHitTests,
+      getClickCount: clickCounterRef.current.getClickCount,
+      wasSelectedBeforeClickSequence: (id) =>
+        selectedIdsBeforeClickSequenceRef.current.has(id),
+      setDrag,
+    })
 
     function capturePointer(event: PointerEvent) {
       if (!targetCanvas.hasPointerCapture(event.pointerId)) {
@@ -229,9 +247,30 @@ export function useCanvasInput(
         return
       }
 
-      targetCanvas.focus()
       editor.setHoveredNode(null)
       const { sx, sy, cx, cy } = getPointerCoords(event, targetCanvas, editor)
+      const selectedIdsBeforePointerDown = new Set(editor.state.selectedIds)
+      const clickCount = clickCounterRef.current.recordClick(sx, sy)
+      if (clickCount === 1) {
+        selectedIdsBeforeClickSequenceRef.current = selectedIdsBeforePointerDown
+      }
+
+      if (!editor.state.editingTextId) {
+        targetCanvas.focus()
+      }
+
+      const handledTextEditClick =
+        event.button === 0 &&
+        editor.state.editingTextId &&
+        textInput.handleTextEditClick(cx, cy, event.shiftKey, event.pointerId)
+
+      if (handledTextEditClick) {
+        event.preventDefault()
+        if (dragRef.current?.type === "text-select") {
+          capturePointer(event)
+        }
+        return
+      }
 
       if (
         shouldStartPan(event, editor.state.activeTool, spaceHeldRef.current)
@@ -335,6 +374,11 @@ export function useCanvasInput(
         return
       }
 
+      if (drag.type === "text-select" && drag.pointerId === event.pointerId) {
+        handleTextSelectMove(editor, cx, cy)
+        return
+      }
+
       if (drag.type === "marquee" && drag.pointerId === event.pointerId) {
         handleMarqueeMove(drag, cx, cy, editor)
       }
@@ -352,7 +396,8 @@ export function useCanvasInput(
           drag.type === "resize" ||
           drag.type === "rotate" ||
           drag.type === "draw" ||
-          drag.type === "pen-drag") &&
+          drag.type === "pen-drag" ||
+          drag.type === "text-select") &&
         drag.pointerId !== event.pointerId
       ) {
         return
@@ -428,6 +473,7 @@ export function useCanvasInput(
     targetCanvas.addEventListener("pointermove", handlePointerMove)
     targetCanvas.addEventListener("pointerup", stopDrag)
     targetCanvas.addEventListener("pointercancel", stopDrag)
+    targetCanvas.addEventListener("dblclick", textInput.onDoubleClick)
     targetCanvas.addEventListener("mouseleave", handleMouseLeave)
     targetCanvas.addEventListener("wheel", handleWheel, { passive: false })
     window.addEventListener("pointerup", stopDrag)
@@ -439,6 +485,7 @@ export function useCanvasInput(
       targetCanvas.removeEventListener("pointermove", handlePointerMove)
       targetCanvas.removeEventListener("pointerup", stopDrag)
       targetCanvas.removeEventListener("pointercancel", stopDrag)
+      targetCanvas.removeEventListener("dblclick", textInput.onDoubleClick)
       targetCanvas.removeEventListener("mouseleave", handleMouseLeave)
       targetCanvas.removeEventListener("wheel", handleWheel)
       window.removeEventListener("pointerup", stopDrag)

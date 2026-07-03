@@ -36,7 +36,12 @@ export type UseCanvasInputReturn = {
   cursorCanvasY: number | null
 }
 
+export type UseCanvasDropReturn = {
+  isDraggingOver: boolean
+}
+
 export type CanvasRootRenderProps = UseCanvasReturn &
+  UseCanvasDropReturn &
   UseCanvasInputReturn & {
     canvasRef: RefObject<HTMLCanvasElement | null>
   }
