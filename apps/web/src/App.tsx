@@ -68,6 +68,8 @@ import {
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
 import type { Color, Fill, Stroke } from "@open-pencil/core/scene-graph"
+import { AgentBridgeProvider } from "@/agent/AgentBridgeProvider"
+import { AgentConnectionStatus } from "@/agent/AgentConnectionStatus"
 
 declare global {
   interface Window {
@@ -639,6 +641,7 @@ function EditorStatus({ editor }: { editor: Editor }) {
       <span className="text-muted-foreground tabular-nums">
         {Math.round(viewport.zoom * 100)}% · {editor.state.activeTool}
       </span>
+      <AgentConnectionStatus />
     </footer>
   )
 }
@@ -671,7 +674,7 @@ function InspectorNumberField({
   min?: number
   onCommit: (value: number) => void
   step?: number
-  value: number | typeof MIXED
+  value: number | symbol
 }) {
   return (
     <ScrubInputRoot
@@ -1710,7 +1713,9 @@ export function App() {
 
   return (
     <OpenPencilProvider editor={editor}>
-      <EditorDemo editor={editor} />
+      <AgentBridgeProvider editor={editor}>
+        <EditorDemo editor={editor} />
+      </AgentBridgeProvider>
     </OpenPencilProvider>
   )
 }

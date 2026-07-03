@@ -2,7 +2,9 @@
 
 `@workspace/agent-mcp` is the MCP and local bridge package for external agent harnesses such as Codex, Claude, and Cursor.
 
-Phase 0 is scaffold and protocol only. It does not start an MCP server, open a WebSocket, connect to the React editor, or mutate documents.
+Phase 1 and Phase 2 provide a local MCP stdio server plus a local browser
+WebSocket bridge. The bridge connects one active React editor tab to
+external MCP clients. Design read and mutation tools start in later phases.
 
 ## Architecture
 
@@ -28,23 +30,49 @@ OpenPencil core editor
 - `packages/open-pencil-react/src/agent` will own active-editor bridge handlers in a later phase.
 - `apps/web/src/agent` will own product wiring and visible connection status in a later phase.
 
-## Phase 0 scope
+## Local development
+
+Start the MCP server:
+
+```sh
+bun run start:stdio
+```
+
+Start the web app:
+
+```sh
+bun -F web dev
+```
+
+Defaults:
+
+- Bridge URL: `ws://127.0.0.1:7631`
+- Server host/port env: `AGENT_MCP_BRIDGE_HOST`, `AGENT_MCP_BRIDGE_PORT`
+- Web URL env: `VITE_AGENT_MCP_BRIDGE_URL`
+- Heartbeat env: `AGENT_MCP_HEARTBEAT_INTERVAL_MS`
+- Request timeout env: `AGENT_MCP_REQUEST_TIMEOUT_MS`
+
+The bridge is intended for local development and binds to `127.0.0.1` by
+default. Browser connections are accepted from local origins.
+
+## Phase 1-2 scope
 
 Included:
 
 - Workspace package scaffold.
 - TypeScript, Vitest, ESLint, and tsdown config.
 - Protocol constants and zod schemas.
-- Placeholder folders for future server, auth, bridge, tools, prompts, and tests.
+- MCP stdio entrypoint with `ping` and `server_info`.
+- WebSocket bridge server for local browser sessions.
+- One active editor session for v1.
+- Heartbeat, reconnect support, and live bridge status metadata.
 
 Not included:
 
-- Real MCP stdio server.
-- Real HTTP server.
-- WebSocket runtime.
-- React editor bridge.
 - Design tools.
 - Document mutations.
+- HTTP MCP transport.
+- Multi-session SaaS routing.
 
 ## Protocol contract
 

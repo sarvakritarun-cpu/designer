@@ -1,0 +1,5 @@
+export const AGENT_MCP_BRIDGE_URL =
+  import.meta.env.VITE_AGENT_MCP_BRIDGE_URL ?? "ws://127.0.0.1:7631"
+
+export const AGENT_MCP_BRIDGE_ENABLED =
+  import.meta.env.VITE_AGENT_MCP_BRIDGE_ENABLED !== "false"

@@ -48,8 +48,12 @@ export const BridgeResponseSchema = z.union([
 
 export const ServerInfoSchema = z
   .object({
+    activeSessionId: z.string().min(1).nullable(),
+    bridgeAuthConfigured: z.boolean(),
     bridgeConnected: z.boolean(),
+    bridgeConnectedAt: z.number().int().positive().nullable(),
     bridgeHost: z.string().min(1),
+    bridgeLastSeenAt: z.number().int().positive().nullable(),
     bridgePort: z.number().int().positive(),
     protocolVersion: z.string().min(1),
     requestTimeoutMs: z.number().int().positive(),
@@ -58,13 +62,38 @@ export const ServerInfoSchema = z
   .strict()
 
 export const DefaultServerInfo = {
+  activeSessionId: null,
+  bridgeAuthConfigured: false,
   bridgeConnected: false,
+  bridgeConnectedAt: null,
   bridgeHost: DEFAULT_BRIDGE_HOST,
+  bridgeLastSeenAt: null,
   bridgePort: DEFAULT_BRIDGE_PORT,
   protocolVersion: AGENT_MCP_PROTOCOL_VERSION,
   requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
   serverName: AGENT_MCP_SERVER_NAME,
 } satisfies ServerInfo
+
+export const BridgeAuthenticateParamsSchema = z
+  .object({
+    clientName: z.string().min(1),
+    protocolVersion: z.string().min(1),
+    sessionId: z.string().min(1),
+  })
+  .strict()
+
+export const BridgeAuthenticateResultSchema = z
+  .object({
+    heartbeatIntervalMs: z.number().int().positive(),
+    sessionId: z.string().min(1),
+  })
+  .strict()
+
+export const BridgeHeartbeatParamsSchema = z
+  .object({
+    sessionId: z.string().min(1),
+  })
+  .strict()
 
 export type BridgeMethod = z.infer<typeof BridgeMethodSchema>
 export type BridgeRequest = z.infer<typeof BridgeRequestSchema>
@@ -73,6 +102,13 @@ export type BridgeSuccessResponse = z.infer<typeof BridgeSuccessResponseSchema>
 export type BridgeErrorResponse = z.infer<typeof BridgeErrorResponseSchema>
 export type BridgeResponse = z.infer<typeof BridgeResponseSchema>
 export type ServerInfo = z.infer<typeof ServerInfoSchema>
+export type BridgeAuthenticateParams = z.infer<
+  typeof BridgeAuthenticateParamsSchema
+>
+export type BridgeAuthenticateResult = z.infer<
+  typeof BridgeAuthenticateResultSchema
+>
+export type BridgeHeartbeatParams = z.infer<typeof BridgeHeartbeatParamsSchema>
 
 export function createBridgeErrorResponse(
   id: string,

@@ -67,6 +67,13 @@
       "import": "./dist/document/index.js",
       "default": "./dist/document/index.js"
     },
+    "./agent": {
+      "types": "./src/agent/index.ts",
+      "development": "./src/agent/index.ts",
+      "source": "./src/agent/index.ts",
+      "import": "./dist/agent/index.js",
+      "default": "./dist/agent/index.js"
+    },
     "./primitives": {
       "types": "./src/primitives/index.ts",
       "development": "./src/primitives/index.ts",

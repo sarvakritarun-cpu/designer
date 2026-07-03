@@ -3,6 +3,7 @@ import { defineConfig } from "tsdown"
 export default defineConfig({
   entry: {
     index: "./src/index.ts",
+    "agent/index": "./src/agent/index.ts",
     "canvas/index": "./src/canvas/index.ts",
     "editor/index": "./src/editor/index.ts",
   },

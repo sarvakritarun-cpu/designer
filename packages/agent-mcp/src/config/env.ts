@@ -1,12 +1,14 @@
 import {
   DEFAULT_BRIDGE_HOST,
   DEFAULT_BRIDGE_PORT,
+  DEFAULT_HEARTBEAT_INTERVAL_MS,
   DEFAULT_REQUEST_TIMEOUT_MS,
 } from "./constants"
 
 export type AgentMcpConfig = {
   bridgeHost: string
   bridgePort: number
+  heartbeatIntervalMs: number
   requestTimeoutMs: number
 }
 
@@ -24,6 +26,10 @@ export function readAgentMcpConfig(
   return {
     bridgeHost: env.AGENT_MCP_BRIDGE_HOST ?? DEFAULT_BRIDGE_HOST,
     bridgePort: readNumber(env.AGENT_MCP_BRIDGE_PORT, DEFAULT_BRIDGE_PORT),
+    heartbeatIntervalMs: readNumber(
+      env.AGENT_MCP_HEARTBEAT_INTERVAL_MS,
+      DEFAULT_HEARTBEAT_INTERVAL_MS
+    ),
     requestTimeoutMs: readNumber(
       env.AGENT_MCP_REQUEST_TIMEOUT_MS,
       DEFAULT_REQUEST_TIMEOUT_MS

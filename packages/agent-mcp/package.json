@@ -4,19 +4,26 @@
   "type": "module",
   "private": true,
   "sideEffects": false,
+  "bin": {
+    "designer-agent-mcp": "./dist/stdio.mjs"
+  },
   "scripts": {
     "build": "tsdown --config tsdown.config.ts",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,md}\"",
+    "start:stdio": "bun src/stdio.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "ws": "^8.21.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@eslint/js": "^10",
     "@types/node": "^24",
+    "@types/ws": "^8.18.1",
     "eslint": "^10",
     "globals": "^17",
     "tsdown": "^0.21.7",
@@ -29,15 +36,15 @@
       "types": "./src/index.ts",
       "development": "./src/index.ts",
       "source": "./src/index.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./protocol": {
       "types": "./src/bridge/protocol.ts",
       "development": "./src/bridge/protocol.ts",
       "source": "./src/bridge/protocol.ts",
-      "import": "./dist/bridge/protocol.js",
-      "default": "./dist/bridge/protocol.js"
+      "import": "./dist/bridge/protocol.mjs",
+      "default": "./dist/bridge/protocol.mjs"
     }
   }
 }
