@@ -1,9 +1,18 @@
 import { useEffect, useMemo, type ReactNode } from "react"
 import {
+  Circle,
+  Frame,
   Hand,
   Maximize2,
+  Minus,
   MousePointer2,
+  PanelTop,
+  PenTool,
   Scan,
+  Square,
+  Star,
+  Triangle,
+  Type,
   ZoomIn,
   ZoomOut,
 } from "lucide-react"
@@ -15,6 +24,7 @@ import {
   useSelectionState,
   useViewportState,
   type Editor,
+  type Tool,
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
 import type { Fill, Stroke } from "@open-pencil/core/scene-graph"
@@ -141,22 +151,90 @@ function EditorToolbar({ editor }: { editor: Editor }) {
   const viewport = useViewportState()
   const zoomPercent = Math.round(viewport.zoom * 100)
 
+  function setTool(tool: Tool) {
+    editor.setTool(tool)
+  }
+
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-background/95 px-3">
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
         <ToolButton
           active={viewport.activeTool === "SELECT"}
           label="Select"
-          onClick={() => editor.setTool("SELECT")}
+          onClick={() => setTool("SELECT")}
         >
           <MousePointer2 />
         </ToolButton>
         <ToolButton
           active={viewport.activeTool === "HAND"}
           label="Hand"
-          onClick={() => editor.setTool("HAND")}
+          onClick={() => setTool("HAND")}
         >
           <Hand />
+        </ToolButton>
+        <div className="mx-1 h-5 w-px bg-border" />
+        <ToolButton
+          active={viewport.activeTool === "FRAME"}
+          label="Frame"
+          onClick={() => setTool("FRAME")}
+        >
+          <Frame />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "SECTION"}
+          label="Section"
+          onClick={() => setTool("SECTION")}
+        >
+          <PanelTop />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "RECTANGLE"}
+          label="Rectangle"
+          onClick={() => setTool("RECTANGLE")}
+        >
+          <Square />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "ELLIPSE"}
+          label="Ellipse"
+          onClick={() => setTool("ELLIPSE")}
+        >
+          <Circle />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "LINE"}
+          label="Line"
+          onClick={() => setTool("LINE")}
+        >
+          <Minus />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "POLYGON"}
+          label="Polygon"
+          onClick={() => setTool("POLYGON")}
+        >
+          <Triangle />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "STAR"}
+          label="Star"
+          onClick={() => setTool("STAR")}
+        >
+          <Star />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "TEXT"}
+          label="Text"
+          onClick={() => setTool("TEXT")}
+        >
+          <Type />
+        </ToolButton>
+        <ToolButton
+          active={viewport.activeTool === "PEN"}
+          label="Pen"
+          onClick={() => setTool("PEN")}
+        >
+          <PenTool />
         </ToolButton>
         <div className="mx-1 h-5 w-px bg-border" />
         <ToolButton
@@ -184,7 +262,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
           <Maximize2 />
         </ToolButton>
       </div>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
         <Scan className="size-3.5" />
         <span>{editor.state.documentName}</span>
       </div>

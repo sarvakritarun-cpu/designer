@@ -1,5 +1,6 @@
-import type { VectorNetwork } from "@open-pencil/core/scene-graph"
-import type { Rect } from "@open-pencil/core/types"
+import type { Tool } from "@open-pencil/core/editor"
+import type { NodeType, VectorNetwork } from "@open-pencil/core/scene-graph"
+import type { Rect, Vector } from "@open-pencil/core/types"
 
 export type HandlePosition = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w"
 
@@ -41,6 +42,14 @@ export type DragMarquee = {
   startY: number
 }
 
+export type DragDraw = {
+  type: "draw"
+  pointerId: number
+  startX: number
+  startY: number
+  nodeId: string
+}
+
 export type OrigChildState = {
   x: number
   y: number
@@ -73,7 +82,38 @@ export type DragRotate = {
   origRotation: number
 }
 
+export type DragPen = {
+  type: "pen-drag"
+  pointerId: number
+  startX: number
+  startY: number
+  modifierMode: "default" | "continuous" | "independent"
+  frozenOppositeTangent: Vector | null
+  spaceDown: boolean
+  spaceStartX: number
+  spaceStartY: number
+  knotStartX: number
+  knotStartY: number
+}
+
 export type DragState =
-  DragMove | DragPan | DragMarquee | DragResize | DragRotate
+  | DragMove
+  | DragPan
+  | DragMarquee
+  | DragResize
+  | DragRotate
+  | DragDraw
+  | DragPen
 
 export const MOVE_DRAG_START_THRESHOLD_PX = 3
+
+export const TOOL_TO_NODE: Partial<Record<Tool, NodeType>> = {
+  FRAME: "FRAME",
+  SECTION: "SECTION",
+  RECTANGLE: "RECTANGLE",
+  ELLIPSE: "ELLIPSE",
+  LINE: "LINE",
+  POLYGON: "POLYGON",
+  STAR: "STAR",
+  TEXT: "TEXT",
+}

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
 import { useEditor } from "../editor/context"
+import {
+  handleDrawMove,
+  handleDrawUp,
+  startShapeDraw,
+  startTextTool,
+  toolCursor,
+} from "../shared/input/draw"
 import { getPointerCoords } from "../shared/input/geometry"
 import {
   createHitTestFns,
@@ -14,6 +21,14 @@ import {
   handleMoveUp,
   selectionIsLocked,
 } from "../shared/input/move"
+import {
+  cancelPen,
+  commitOpenPen,
+  handlePenDragMove,
+  handlePenUp,
+  startPenInput,
+  updatePenHover,
+} from "../shared/input/pen"
 import {
   commitResizePreview,
   applyResize,
@@ -76,10 +91,14 @@ function setCanvasCursor(
     canvas.style.cursor = drag.cursor
   } else if (drag?.type === "pan") {
     canvas.style.cursor = "grabbing"
+  } else if (drag?.type === "draw" || drag?.type === "pen-drag") {
+    canvas.style.cursor = "crosshair"
   } else if (activeTool === "HAND" || spaceHeld) {
     canvas.style.cursor = "grab"
   } else if (cursorOverride) {
     canvas.style.cursor = cursorOverride
+  } else if (toolCursor(activeTool)) {
+    canvas.style.cursor = toolCursor(activeTool) ?? ""
   } else {
     canvas.style.cursor = ""
   }
@@ -224,6 +243,34 @@ export function useCanvasInput(
       }
 
       if (event.button !== 0 || editor.state.activeTool !== "SELECT") {
+        if (event.button !== 0) {
+          return
+        }
+
+        if (editor.state.activeTool === "TEXT") {
+          event.preventDefault()
+          startTextTool(cx, cy, editor)
+          updateCursorStyle()
+          return
+        }
+
+        if (editor.state.activeTool === "PEN") {
+          const penDrag = startPenInput(event, cx, cy, editor)
+          if (penDrag) {
+            event.preventDefault()
+            cursorOverrideRef.current = "crosshair"
+            setDrag(penDrag)
+            capturePointer(event)
+          }
+          return
+        }
+
+        const drawDrag = startShapeDraw(cx, cy, event.pointerId, editor)
+        if (drawDrag) {
+          event.preventDefault()
+          setDrag(drawDrag)
+          capturePointer(event)
+        }
         return
       }
 
@@ -240,8 +287,11 @@ export function useCanvasInput(
         if (editor.state.activeTool === "SELECT") {
           cursorOverrideRef.current = getTransformCursor(cx, cy, editor)
           updateHoveredNode(cx, cy, editor, currentHitTests())
+        } else if (editor.state.activeTool === "PEN") {
+          updatePenHover(cx, cy, editor)
+          cursorOverrideRef.current = "crosshair"
         } else {
-          cursorOverrideRef.current = null
+          cursorOverrideRef.current = toolCursor(editor.state.activeTool)
         }
         updateCursorStyle()
         return
@@ -275,6 +325,16 @@ export function useCanvasInput(
         return
       }
 
+      if (drag.type === "draw" && drag.pointerId === event.pointerId) {
+        handleDrawMove(drag, cx, cy, event.shiftKey, editor)
+        return
+      }
+
+      if (drag.type === "pen-drag" && drag.pointerId === event.pointerId) {
+        handlePenDragMove(drag, cx, cy, spaceHeldRef.current, event, editor)
+        return
+      }
+
       if (drag.type === "marquee" && drag.pointerId === event.pointerId) {
         handleMarqueeMove(drag, cx, cy, editor)
       }
@@ -290,7 +350,9 @@ export function useCanvasInput(
         (drag.type === "pan" ||
           drag.type === "marquee" ||
           drag.type === "resize" ||
-          drag.type === "rotate") &&
+          drag.type === "rotate" ||
+          drag.type === "draw" ||
+          drag.type === "pen-drag") &&
         drag.pointerId !== event.pointerId
       ) {
         return
@@ -304,6 +366,10 @@ export function useCanvasInput(
         commitResizePreview(drag, editor)
       } else if (drag.type === "rotate") {
         commitRotationPreview(drag, editor)
+      } else if (drag.type === "draw") {
+        handleDrawUp(drag, editor)
+      } else if (drag.type === "pen-drag") {
+        handlePenUp(editor)
       }
 
       releasePointer(event)
@@ -325,12 +391,29 @@ export function useCanvasInput(
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.code !== "Space" || isEditableTarget(event.target)) {
+      if (isEditableTarget(event.target)) {
         return
       }
-      event.preventDefault()
-      spaceHeldRef.current = true
-      updateCursorStyle()
+
+      if (event.code === "Space") {
+        event.preventDefault()
+        spaceHeldRef.current = true
+        updateCursorStyle()
+        return
+      }
+
+      if (event.code === "Enter" && commitOpenPen(editor)) {
+        event.preventDefault()
+        cursorOverrideRef.current = null
+        setDrag(null)
+        return
+      }
+
+      if (event.code === "Escape" && cancelPen(editor)) {
+        event.preventDefault()
+        cursorOverrideRef.current = null
+        setDrag(null)
+      }
     }
 
     function handleKeyUp(event: KeyboardEvent) {

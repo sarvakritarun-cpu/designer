@@ -1,11 +1,23 @@
 import { describe, expect, it, vi } from "vitest"
 
-import type { Editor } from "@open-pencil/core/editor"
+import { createEditor, type Editor } from "@open-pencil/core/editor"
 import type { SceneNode, VectorNetwork } from "@open-pencil/core/scene-graph"
 
+import {
+  handleDrawMove,
+  handleDrawUp,
+  startShapeDraw,
+  startTextTool,
+} from "./draw"
 import { getPointerCoords } from "./geometry"
 import { createHitTestFns, resolveHit } from "./hit-test"
 import { handleMoveMove } from "./move"
+import {
+  commitOpenPen,
+  handlePenDragMove,
+  handlePenUp,
+  startPenInput,
+} from "./pen"
 import {
   commitResizePreview,
   scaleVectorNetworkForResize,
@@ -13,7 +25,7 @@ import {
 } from "./resize"
 import { calculateResizeRect } from "./resize/rect"
 import { handleRotateMove, normalizeRotation } from "./rotation"
-import type { DragMove, DragResize, DragRotate } from "./types"
+import type { DragDraw, DragMove, DragResize, DragRotate } from "./types"
 import { normalizeWheelDelta, wheelZoomDelta } from "./wheel"
 
 type UndoEntry = {
@@ -369,6 +381,165 @@ describe("input rotation behavior", () => {
       nodeId: "a",
       angle: 45,
     })
+  })
+})
+
+describe("input draw behavior", () => {
+  it("draws normalized bounds and commits create undo state", () => {
+    const editor = createEditor()
+    editor.setTool("RECTANGLE")
+
+    const drag = startShapeDraw(10, 20, 1, editor)
+    expect(drag).not.toBeNull()
+
+    handleDrawMove(drag as DragDraw, 60, 80, false, editor)
+    const node = editor.graph.getNode((drag as DragDraw).nodeId)
+    expect(node?.type).toBe("RECTANGLE")
+    expect(node).toMatchObject({ x: 10, y: 20, width: 50, height: 60 })
+
+    handleDrawUp(drag as DragDraw, editor)
+    expect(editor.state.activeTool).toBe("SELECT")
+
+    editor.undoAction()
+    expect(editor.graph.getNode((drag as DragDraw).nodeId)).toBeUndefined()
+  })
+
+  it("supports negative shift-constrained drawing", () => {
+    const editor = createEditor()
+    editor.setTool("ELLIPSE")
+    const drag = startShapeDraw(100, 100, 1, editor) as DragDraw
+
+    handleDrawMove(drag, 70, 40, true, editor)
+
+    expect(editor.graph.getNode(drag.nodeId)).toMatchObject({
+      x: 40,
+      y: 40,
+      width: 60,
+      height: 60,
+    })
+  })
+
+  it("defaults tiny click-created shapes to 100 by 100", () => {
+    const editor = createEditor()
+    editor.setTool("STAR")
+    const drag = startShapeDraw(20, 30, 1, editor) as DragDraw
+
+    handleDrawUp(drag, editor)
+
+    expect(editor.graph.getNode(drag.nodeId)).toMatchObject({
+      x: 20,
+      y: 30,
+      width: 100,
+      height: 100,
+    })
+  })
+
+  it("adopts nodes when committing a section draw", () => {
+    const adoptNodesIntoSection = vi.fn()
+    const editor = {
+      graph: {
+        getNode: () => ({
+          id: "section",
+          type: "SECTION",
+          width: 30,
+          height: 40,
+        }),
+      },
+      adoptNodesIntoSection,
+      commitResize: vi.fn(),
+      undo: { commitBatch: vi.fn(), rollbackBatch: vi.fn() },
+      setTool: vi.fn(),
+      requestRender: vi.fn(),
+    } as unknown as Editor
+
+    handleDrawUp(
+      {
+        type: "draw",
+        pointerId: 1,
+        startX: 0,
+        startY: 0,
+        nodeId: "section",
+      },
+      editor
+    )
+
+    expect(adoptNodesIntoSection).toHaveBeenCalledWith("section")
+  })
+
+  it("starts text editing for the text tool", () => {
+    const editor = createEditor()
+    const nodeId = startTextTool(40, 50, editor)
+
+    expect(editor.graph.getNode(nodeId)).toMatchObject({
+      type: "TEXT",
+      x: 40,
+      y: 50,
+      text: "",
+    })
+    expect([...editor.state.selectedIds]).toEqual([nodeId])
+    expect(editor.state.editingTextId).toBe(nodeId)
+    expect(editor.state.activeTool).toBe("SELECT")
+  })
+})
+
+describe("input pen behavior", () => {
+  it("starts and commits an open pen path", () => {
+    const editor = createEditor()
+    editor.setTool("PEN")
+
+    startPenInput({ pointerId: 1 }, 10, 10, editor)
+    startPenInput({ pointerId: 1 }, 60, 10, editor)
+
+    expect(commitOpenPen(editor)).toBe(true)
+
+    const [nodeId] = editor.state.selectedIds
+    const node = editor.graph.getNode(nodeId)
+    expect(node?.type).toBe("VECTOR")
+    expect(node?.vectorNetwork?.vertices).toHaveLength(2)
+    expect(node?.vectorNetwork?.regions).toHaveLength(0)
+    expect(editor.state.activeTool).toBe("SELECT")
+  })
+
+  it("closes a pen path when pointer up follows pending close", () => {
+    const editor = createEditor()
+    editor.setTool("PEN")
+
+    startPenInput({ pointerId: 1 }, 10, 10, editor)
+    startPenInput({ pointerId: 1 }, 60, 10, editor)
+    startPenInput({ pointerId: 1 }, 60, 60, editor)
+    const closingDrag = startPenInput({ pointerId: 1 }, 12, 12, editor)
+
+    expect(closingDrag?.startX).toBe(10)
+    expect(editor.state.penState?.pendingClose).toBe(true)
+    expect(handlePenUp(editor)).toBe(true)
+
+    const [nodeId] = editor.state.selectedIds
+    const node = editor.graph.getNode(nodeId)
+    expect(node?.type).toBe("VECTOR")
+    expect(node?.vectorNetwork?.regions).toHaveLength(1)
+    expect(editor.state.penState).toBeNull()
+  })
+
+  it("applies modifier-aware pen tangent drags", () => {
+    const editor = createEditor()
+    editor.setTool("PEN")
+
+    startPenInput({ pointerId: 1 }, 10, 10, editor)
+    const drag = startPenInput({ pointerId: 1 }, 60, 10, editor)
+    expect(drag).not.toBeNull()
+
+    handlePenDragMove(
+      drag!,
+      90,
+      40,
+      false,
+      { altKey: true, ctrlKey: false, metaKey: false },
+      editor
+    )
+
+    expect(drag?.modifierMode).toBe("independent")
+    expect(editor.state.penState?.dragTangent).toEqual({ x: 30, y: 30 })
+    expect(editor.state.penState?.vertices[1].handleMirroring).toBe("NONE")
   })
 })
 
