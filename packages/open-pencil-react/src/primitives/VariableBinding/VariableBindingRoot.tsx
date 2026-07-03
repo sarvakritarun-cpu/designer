@@ -45,7 +45,7 @@ export function VariableBindingRoot({
 }: VariableBindingRootProps) {
   const binding = useVariableBinding({ path, search, type })
   const boundVariable =
-    binding.binding && !isMixed(binding.binding)
+    typeof binding.binding === "string" && !isMixed(binding.binding)
       ? (binding.editor.getVariable(binding.binding) ?? null)
       : null
   const actions = useMemo<VariableBindingActions>(
