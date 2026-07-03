@@ -20,13 +20,19 @@ export const PHASE_3_TOOL_NAMES = [
   "get_node",
   "list_pages",
 ] as const
+export const PHASE_4_TOOL_NAMES = [
+  "set_node_props",
+  "undo_agent_action",
+] as const
 export const AGENT_MCP_TOOL_NAMES = [
   ...PHASE_1_TOOL_NAMES,
   ...PHASE_3_TOOL_NAMES,
+  ...PHASE_4_TOOL_NAMES,
 ] as const
 
 export type Phase1ToolName = (typeof PHASE_1_TOOL_NAMES)[number]
 export type Phase3ToolName = (typeof PHASE_3_TOOL_NAMES)[number]
+export type Phase4ToolName = (typeof PHASE_4_TOOL_NAMES)[number]
 export type AgentMcpToolName = (typeof AGENT_MCP_TOOL_NAMES)[number]
 
 export type AgentMcpServerOptions = {
@@ -202,6 +208,21 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     tree: z.unknown().optional(),
     truncated: z.boolean().optional(),
   }
+  const setNodePropsOutputSchema = {
+    ...readToolOutputSchema,
+    canUndoAfter: z.boolean(),
+    canUndoBefore: z.boolean(),
+    changedNodeIds: z.array(z.string()),
+    sceneVersionAfter: z.number(),
+    sceneVersionBefore: z.number(),
+    success: z.boolean(),
+  }
+  const undoOutputSchema = {
+    ...readToolOutputSchema,
+    canUndoAfter: z.boolean(),
+    canUndoBefore: z.boolean(),
+    undoPerformed: z.boolean(),
+  }
 
   server.registerTool(
     "list_pages",
@@ -249,6 +270,30 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     },
     async (params = {}) =>
       forwardReadTool(sessions, "agent.describe_scene", params)
+  )
+
+  server.registerTool(
+    "set_node_props",
+    {
+      description:
+        "Mutate one or more node properties in the connected editor.",
+      inputSchema: {
+        ids: z.array(z.string().min(1)).optional(),
+        props: z.record(z.string(), z.unknown()),
+      },
+      outputSchema: setNodePropsOutputSchema,
+    },
+    async (args: { ids?: string[]; props: Record<string, unknown> }) =>
+      forwardReadTool(sessions, "agent.set_node_props", args)
+  )
+
+  server.registerTool(
+    "undo_agent_action",
+    {
+      description: "Undo the last agent-initiated mutation if available.",
+      outputSchema: undoOutputSchema,
+    },
+    async () => forwardReadTool(sessions, "agent.undo_agent_action")
   )
 
   return server

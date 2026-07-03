@@ -10,7 +10,7 @@ import {
   type AgentBridgeRequest,
   type AgentBridgeResponse,
 } from "./protocol"
-import { handleAgentReadRequest } from "./read"
+import { handleAgentRequest } from "./read"
 
 export type AgentBridgeStatus =
   | "disabled"
@@ -240,7 +240,7 @@ export function useAgentBridge(
         return
       }
 
-      const response = handleAgentReadRequest(editor, parsed)
+      const response = handleAgentRequest(editor, parsed)
       sendResponse(response)
     }
 

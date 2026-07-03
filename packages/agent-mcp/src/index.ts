@@ -11,10 +11,12 @@ export { BridgeErrorCode } from "./bridge/errors"
 export type { BridgeErrorCode as BridgeErrorCodeValue } from "./bridge/errors"
 export {
   PHASE_1_TOOL_NAMES,
+  PHASE_4_TOOL_NAMES,
   createAgentMcpServer,
   getPingResult,
   getServerInfo,
   type AgentMcpServerOptions,
   type Phase1ToolName,
+  type Phase4ToolName,
   type PingResult,
 } from "./server"

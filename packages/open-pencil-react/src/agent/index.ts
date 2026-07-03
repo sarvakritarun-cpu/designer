@@ -3,6 +3,8 @@ export {
   describeAgentScene,
   describeAgentSelection,
   getAgentNode,
+  handleAgentMutationRequest,
+  handleAgentRequest,
   handleAgentReadRequest,
   listAgentPages,
   serializeAgentNode,

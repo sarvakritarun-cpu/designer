@@ -7,6 +7,7 @@ import {
   type AgentBridgeRequest,
   type AgentBridgeResponse,
 } from "./protocol"
+import { handleAgentMutationRequest } from "./modify"
 
 const DEFAULT_MAX_DEPTH = 3
 const DEFAULT_MAX_NODES = 200
@@ -292,3 +293,17 @@ export function handleAgentReadRequest(
     `Unsupported agent bridge method: ${request.method}`
   )
 }
+
+export function handleAgentRequest(
+  editor: Editor,
+  request: AgentBridgeRequest
+): AgentBridgeResponse {
+  const mutationResponse = handleAgentMutationRequest(editor, request)
+  if (mutationResponse) {
+    return mutationResponse
+  }
+
+  return handleAgentReadRequest(editor, request)
+}
+
+export { handleAgentMutationRequest }

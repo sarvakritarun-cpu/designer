@@ -9,6 +9,7 @@ import {
 import {
   AGENT_MCP_TOOL_NAMES,
   PHASE_1_TOOL_NAMES,
+  PHASE_4_TOOL_NAMES,
   createAgentMcpServer,
   getPingResult,
   getServerInfo,
@@ -108,6 +109,10 @@ describe("agent MCP Phase 1 server", () => {
     expect(PHASE_1_TOOL_NAMES).toEqual(["ping", "server_info"])
   })
 
+  it("keeps Phase 4 tool names stable", () => {
+    expect(PHASE_4_TOOL_NAMES).toEqual(["set_node_props", "undo_agent_action"])
+  })
+
   it("registers exactly the supported MCP tools", async () => {
     const server = await createConnectedServer()
     servers.push(server)
@@ -190,6 +195,82 @@ describe("agent MCP Phase 1 server", () => {
 
     expect(result.structuredContent).toEqual({
       node: { id: "node_1", name: "Node 1", type: "RECTANGLE" },
+    })
+  })
+
+  it("forwards set_node_props to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.set_node_props",
+          params: { ids: ["node_1"], props: { name: "Updated" } },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            changedNodeIds: ["node_1"],
+            canUndoAfter: true,
+            canUndoBefore: false,
+            sceneVersionAfter: 2,
+            sceneVersionBefore: 1,
+            success: true,
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: { ids: ["node_1"], props: { name: "Updated" } },
+      name: "set_node_props",
+    })
+
+    expect(result.structuredContent).toEqual({
+      changedNodeIds: ["node_1"],
+      canUndoAfter: true,
+      canUndoBefore: false,
+      sceneVersionAfter: 2,
+      sceneVersionBefore: 1,
+      success: true,
+    })
+  })
+
+  it("forwards undo_agent_action to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.undo_agent_action",
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            canUndoAfter: false,
+            canUndoBefore: true,
+            undoPerformed: true,
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({ name: "undo_agent_action" })
+
+    expect(result.structuredContent).toEqual({
+      canUndoAfter: false,
+      canUndoBefore: true,
+      undoPerformed: true,
     })
   })
 })
