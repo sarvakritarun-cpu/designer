@@ -1,18 +1,27 @@
-import { useEffect, useMemo, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import {
+  ChevronDown,
+  ChevronRight,
   Circle,
+  Eye,
+  EyeOff,
+  FileText,
   Frame,
   Hand,
+  Layers,
+  Lock,
   Maximize2,
   Minus,
   MousePointer2,
   PanelTop,
   PenTool,
+  Plus,
   Scan,
   Square,
   Star,
   Triangle,
   Type,
+  Unlock,
   ZoomIn,
   ZoomOut,
 } from "lucide-react"
@@ -21,11 +30,19 @@ import {
   CanvasRoot,
   OpenPencilProvider,
   createEditor,
-  useSelectionState,
+  LayerTreeItem,
+  LayerTreeRoot,
+  PageListRoot,
+  ToolbarItem,
+  ToolbarRoot,
   useEditorCommands,
   useEditorShortcuts,
+  useSelectionState,
   useViewportState,
   type Editor,
+  type EditorToolDef,
+  type LayerDragInstruction,
+  type LayerNode,
   type Tool,
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
@@ -149,127 +166,387 @@ function ToolButton({
   )
 }
 
-function EditorToolbar({ editor }: { editor: Editor }) {
-  const viewport = useViewportState()
-  const { runCommand } = useEditorCommands()
-  const zoomPercent = Math.round(viewport.zoom * 100)
+const TOOL_ICONS: Partial<Record<Tool, ReactNode>> = {
+  ELLIPSE: <Circle />,
+  FRAME: <Frame />,
+  HAND: <Hand />,
+  LINE: <Minus />,
+  PEN: <PenTool />,
+  POLYGON: <Triangle />,
+  RECTANGLE: <Square />,
+  SECTION: <PanelTop />,
+  SELECT: <MousePointer2 />,
+  STAR: <Star />,
+  TEXT: <Type />,
+}
 
-  function setTool(tool: Tool) {
-    editor.setTool(tool)
-  }
+function toolIcon(tool: EditorToolDef) {
+  return TOOL_ICONS[tool.key] ?? <Square />
+}
+
+function EditorToolbar({ editor }: { editor: Editor }) {
+  const { runCommand } = useEditorCommands()
+  const viewport = useViewportState()
+  const zoomPercent = Math.round(viewport.zoom * 100)
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-background/95 px-3">
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
-        <ToolButton
-          active={viewport.activeTool === "SELECT"}
-          label="Select"
-          onClick={() => setTool("SELECT")}
-        >
-          <MousePointer2 />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "HAND"}
-          label="Hand"
-          onClick={() => setTool("HAND")}
-        >
-          <Hand />
-        </ToolButton>
-        <div className="mx-1 h-5 w-px bg-border" />
-        <ToolButton
-          active={viewport.activeTool === "FRAME"}
-          label="Frame"
-          onClick={() => setTool("FRAME")}
-        >
-          <Frame />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "SECTION"}
-          label="Section"
-          onClick={() => setTool("SECTION")}
-        >
-          <PanelTop />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "RECTANGLE"}
-          label="Rectangle"
-          onClick={() => setTool("RECTANGLE")}
-        >
-          <Square />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "ELLIPSE"}
-          label="Ellipse"
-          onClick={() => setTool("ELLIPSE")}
-        >
-          <Circle />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "LINE"}
-          label="Line"
-          onClick={() => setTool("LINE")}
-        >
-          <Minus />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "POLYGON"}
-          label="Polygon"
-          onClick={() => setTool("POLYGON")}
-        >
-          <Triangle />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "STAR"}
-          label="Star"
-          onClick={() => setTool("STAR")}
-        >
-          <Star />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "TEXT"}
-          label="Text"
-          onClick={() => setTool("TEXT")}
-        >
-          <Type />
-        </ToolButton>
-        <ToolButton
-          active={viewport.activeTool === "PEN"}
-          label="Pen"
-          onClick={() => setTool("PEN")}
-        >
-          <PenTool />
-        </ToolButton>
-        <div className="mx-1 h-5 w-px bg-border" />
-        <ToolButton
-          label="Zoom out"
-          onClick={() => editor.applyZoom(120, 400, 300)}
-        >
-          <ZoomOut />
-        </ToolButton>
-        <Button
-          className="min-w-16 tabular-nums"
-          onClick={() => runCommand("view.zoom100")}
-          size="sm"
-          type="button"
-          variant="ghost"
-        >
-          {zoomPercent}%
-        </Button>
-        <ToolButton
-          label="Zoom in"
-          onClick={() => editor.applyZoom(-120, 400, 300)}
-        >
-          <ZoomIn />
-        </ToolButton>
-        <ToolButton label="Fit" onClick={() => runCommand("view.zoomFit")}>
-          <Maximize2 />
-        </ToolButton>
-      </div>
+      <ToolbarRoot>
+        {({ tools }) => (
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+            {tools.map((tool, index) => (
+              <ToolbarItem key={tool.key} tool={tool.key}>
+                {({ actions, active }) => (
+                  <>
+                    {index === 2 && <div className="mx-1 h-5 w-px bg-border" />}
+                    <ToolButton
+                      active={active}
+                      label={tool.label}
+                      onClick={actions.select}
+                    >
+                      {toolIcon(tool)}
+                    </ToolButton>
+                  </>
+                )}
+              </ToolbarItem>
+            ))}
+            <div className="mx-1 h-5 w-px bg-border" />
+            <ToolButton
+              label="Zoom out"
+              onClick={() => editor.applyZoom(120, 400, 300)}
+            >
+              <ZoomOut />
+            </ToolButton>
+            <Button
+              className="min-w-16 tabular-nums"
+              onClick={() => runCommand("view.zoom100")}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              {zoomPercent}%
+            </Button>
+            <ToolButton
+              label="Zoom in"
+              onClick={() => editor.applyZoom(-120, 400, 300)}
+            >
+              <ZoomIn />
+            </ToolButton>
+            <ToolButton label="Fit" onClick={() => runCommand("view.zoomFit")}>
+              <Maximize2 />
+            </ToolButton>
+          </div>
+        )}
+      </ToolbarRoot>
       <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
         <Scan className="size-3.5" />
         <span>{editor.state.documentName}</span>
       </div>
     </header>
+  )
+}
+
+function SidebarSection({
+  children,
+  icon,
+  title,
+}: {
+  children: ReactNode
+  icon: ReactNode
+  title: string
+}) {
+  return (
+    <section className="flex min-h-0 flex-1 flex-col border-b border-border last:border-b-0">
+      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {icon}
+        {title}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function PageRow({
+  actions,
+  currentPageId,
+  page,
+  pageCount,
+}: {
+  actions: {
+    delete: (pageId: string) => void
+    rename: (pageId: string, name: string) => void
+    switch: (pageId: string) => Promise<void>
+  }
+  currentPageId: string
+  page: { id: string; name: string }
+  pageCount: number
+}) {
+  const [renaming, setRenaming] = useState(false)
+  const [draft, setDraft] = useState(page.name)
+  const active = currentPageId === page.id
+
+  function commit() {
+    const name = draft.trim()
+    if (name && name !== page.name) {
+      actions.rename(page.id, name)
+    }
+    setRenaming(false)
+  }
+
+  return (
+    <div
+      className={`flex h-8 items-center gap-2 rounded px-2 text-sm ${
+        active ? "bg-secondary text-secondary-foreground" : "hover:bg-muted"
+      }`}
+    >
+      <button
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        data-layer-tree-control="true"
+        onClick={() => void actions.switch(page.id)}
+        onDoubleClick={() => {
+          setDraft(page.name)
+          setRenaming(true)
+        }}
+        type="button"
+      >
+        <FileText className="size-3.5 shrink-0" />
+        {renaming ? (
+          <input
+            autoFocus
+            className="h-6 min-w-0 flex-1 rounded border border-border bg-background px-1"
+            data-layer-tree-control="true"
+            onBlur={commit}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                commit()
+              } else if (event.key === "Escape") {
+                setRenaming(false)
+              }
+            }}
+            value={draft}
+          />
+        ) : (
+          <span className="truncate">{page.name}</span>
+        )}
+      </button>
+      {pageCount > 1 && !active && (
+        <button
+          aria-label={`Delete ${page.name}`}
+          className="rounded px-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          data-layer-tree-control="true"
+          onClick={() => actions.delete(page.id)}
+          type="button"
+        >
+          x
+        </button>
+      )}
+    </div>
+  )
+}
+
+function PageListPanel() {
+  return (
+    <PageListRoot>
+      {({ actions, currentPageId, isDivider, pages }) => (
+        <SidebarSection icon={<FileText className="size-3.5" />} title="Pages">
+          <div className="flex min-h-0 flex-col gap-1 overflow-auto p-2">
+            {pages.map((page) =>
+              isDivider(page) ? (
+                <div
+                  className="my-1 h-px bg-border"
+                  key={page.id}
+                  title={page.name}
+                />
+              ) : (
+                <PageRow
+                  actions={actions}
+                  currentPageId={currentPageId}
+                  key={page.id}
+                  page={page}
+                  pageCount={pages.length}
+                />
+              )
+            )}
+          </div>
+          <div className="border-t border-border p-2">
+            <Button
+              className="w-full justify-start gap-2"
+              onClick={() => actions.add()}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <Plus className="size-3.5" />
+              Add page
+            </Button>
+          </div>
+        </SidebarSection>
+      )}
+    </PageListRoot>
+  )
+}
+
+function dropIndicatorClass(instruction: LayerDragInstruction | null) {
+  if (instruction === "make-child") {
+    return "ring-1 ring-primary"
+  }
+  if (instruction === "reorder-above") {
+    return "before:absolute before:left-2 before:right-2 before:top-0 before:h-0.5 before:bg-primary"
+  }
+  if (instruction === "reorder-below") {
+    return "after:absolute after:bottom-0 after:left-2 after:right-2 after:h-0.5 after:bg-primary"
+  }
+  return ""
+}
+
+function LayerRow({ node }: { node: LayerNode }) {
+  const [renaming, setRenaming] = useState(false)
+  const [draft, setDraft] = useState(node.name)
+
+  function commit(actions: { rename: (name: string) => void }) {
+    const name = draft.trim()
+    if (name && name !== node.name) {
+      actions.rename(name)
+    }
+    setRenaming(false)
+  }
+
+  return (
+    <LayerTreeItem node={node}>
+      {({
+        actions,
+        dropInstruction,
+        hasChildren,
+        isDragging,
+        isExpanded,
+        isSelected,
+        node: item,
+        padLeft,
+        rowProps,
+      }) => (
+        <div
+          {...rowProps}
+          className={`relative flex h-8 items-center gap-1 rounded pr-1 text-sm select-none ${
+            isSelected
+              ? "bg-secondary text-secondary-foreground"
+              : "hover:bg-muted"
+          } ${isDragging ? "opacity-45" : ""} ${dropIndicatorClass(
+            dropInstruction
+          )}`}
+          onClick={(event) =>
+            actions.select(event.metaKey || event.ctrlKey || event.shiftKey)
+          }
+          onDoubleClick={() => {
+            setDraft(item.name)
+            setRenaming(true)
+          }}
+          style={{ paddingLeft: padLeft }}
+        >
+          <button
+            aria-label={hasChildren ? `Toggle ${item.name}` : undefined}
+            className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-background/80"
+            data-layer-tree-control="true"
+            disabled={!hasChildren}
+            onClick={actions.toggleExpand}
+            type="button"
+          >
+            {hasChildren ? (
+              isExpanded || dropInstruction === "make-child" ? (
+                <ChevronDown className="size-3.5" />
+              ) : (
+                <ChevronRight className="size-3.5" />
+              )
+            ) : null}
+          </button>
+          <span className="w-16 shrink-0 text-[10px] text-muted-foreground uppercase">
+            {item.type}
+          </span>
+          {renaming ? (
+            <input
+              autoFocus
+              className="h-6 min-w-0 flex-1 rounded border border-border bg-background px-1"
+              data-layer-tree-control="true"
+              onBlur={() => commit(actions)}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  commit(actions)
+                } else if (event.key === "Escape") {
+                  setRenaming(false)
+                }
+              }}
+              value={draft}
+            />
+          ) : (
+            <span className="min-w-0 flex-1 truncate">{item.name}</span>
+          )}
+          <button
+            aria-label={
+              item.visible ? `Hide ${item.name}` : `Show ${item.name}`
+            }
+            className="grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-background/80"
+            data-layer-tree-control="true"
+            onClick={actions.toggleVisibility}
+            type="button"
+          >
+            {item.visible ? (
+              <Eye className="size-3.5" />
+            ) : (
+              <EyeOff className="size-3.5" />
+            )}
+          </button>
+          <button
+            aria-label={
+              item.locked ? `Unlock ${item.name}` : `Lock ${item.name}`
+            }
+            className="grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-background/80"
+            data-layer-tree-control="true"
+            onClick={actions.toggleLock}
+            type="button"
+          >
+            {item.locked ? (
+              <Lock className="size-3.5" />
+            ) : (
+              <Unlock className="size-3.5" />
+            )}
+          </button>
+        </div>
+      )}
+    </LayerTreeItem>
+  )
+}
+
+function LayerTreePanel() {
+  return (
+    <LayerTreeRoot>
+      {({ flatItems }) => (
+        <SidebarSection icon={<Layers className="size-3.5" />} title="Layers">
+          <div className="min-h-0 flex-1 overflow-auto p-2">
+            {flatItems.length === 0 ? (
+              <div className="px-2 py-6 text-center text-xs text-muted-foreground">
+                No layers on this page
+              </div>
+            ) : (
+              <div className="space-y-0.5">
+                {flatItems.map((node) => (
+                  <LayerRow key={node.id} node={node} />
+                ))}
+              </div>
+            )}
+          </div>
+        </SidebarSection>
+      )}
+    </LayerTreeRoot>
+  )
+}
+
+function EditorSidebar() {
+  return (
+    <aside className="hidden w-80 shrink-0 flex-col border-r border-border bg-background/95 md:flex">
+      <PageListPanel />
+      <LayerTreePanel />
+    </aside>
   )
 }
 
@@ -328,7 +605,10 @@ function EditorDemo({ editor }: { editor: Editor }) {
   return (
     <div className="flex h-dvh w-dvw flex-col overflow-hidden bg-background text-foreground">
       <EditorToolbar editor={editor} />
-      <EditorCanvas />
+      <div className="flex min-h-0 flex-1">
+        <EditorSidebar />
+        <EditorCanvas />
+      </div>
       <EditorStatus editor={editor} />
     </div>
   )
