@@ -24,6 +24,7 @@ export type LayerTreeItemRenderProps = {
   node: LayerNode
   padLeft: string
   rowProps: HTMLAttributes<HTMLDivElement> & {
+    "data-layer-node-id": string
     ref: (element: HTMLDivElement | null) => void
   }
 }

@@ -212,6 +212,10 @@ export function LayerTreeRoot({
         return { instruction: null, targetId: null }
       }
 
+      if (!element) {
+        return { instruction: null, targetId: null }
+      }
+
       const rect = element.getBoundingClientRect()
       const localY = clientY - rect.top
       const canMakeChild = editor.graph.isContainer(targetId)
