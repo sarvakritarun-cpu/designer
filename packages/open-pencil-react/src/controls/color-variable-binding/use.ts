@@ -16,7 +16,7 @@ export function useColorVariableBinding({
   return {
     ...binding,
     createColorVariable(name: string, color: Color) {
-      return binding.createVariable(name, color)
+      return binding.createVariable(name, color, "Colors")
     },
   }
 }

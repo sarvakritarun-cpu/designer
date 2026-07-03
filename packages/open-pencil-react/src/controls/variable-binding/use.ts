@@ -85,7 +85,10 @@ export function useVariableBinding({
     value: VariableValue,
     collectionName = "Local variables"
   ): Variable {
-    let collection = state.editor.getCollections()[0]
+    const collections = state.editor.getCollections()
+    let collection =
+      collections.find((candidate) => candidate.name === collectionName) ??
+      (collectionName === "Local variables" ? collections[0] : undefined)
     if (!collection) {
       collection = createCollection(collectionName)
       state.editor.addCollection(collection)

@@ -66,6 +66,13 @@
       "source": "./src/primitives/index.ts",
       "import": "./dist/primitives/index.js",
       "default": "./dist/primitives/index.js"
+    },
+    "./variables": {
+      "types": "./src/variables/index.ts",
+      "development": "./src/variables/index.ts",
+      "source": "./src/variables/index.ts",
+      "import": "./dist/variables/index.js",
+      "default": "./dist/variables/index.js"
     }
   }
 }

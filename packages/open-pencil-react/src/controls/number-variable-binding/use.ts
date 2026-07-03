@@ -4,7 +4,13 @@ export type NumberVariablePath =
   | "bottomLeftRadius"
   | "bottomRightRadius"
   | "cornerRadius"
+  | "counterAxisSpacing"
+  | "fontSize"
+  | "fontWeight"
   | "height"
+  | "itemSpacing"
+  | "letterSpacing"
+  | "lineHeight"
   | "maxHeight"
   | "maxWidth"
   | "minHeight"
@@ -35,7 +41,7 @@ export function useNumberVariableBinding({
   return {
     ...binding,
     createNumberVariable(name: string, value: number) {
-      return binding.createVariable(name, value)
+      return binding.createVariable(name, value, "Numbers")
     },
   }
 }
