@@ -46,6 +46,8 @@ import {
   ScrubInputRoot,
   TypographyControlsRoot,
   ColorVariableBindingRoot,
+  ExportRoot,
+  ExportSettingItem,
   NumberVariableBindingRoot,
   VariableValueCell,
   VariablesRoot,
@@ -987,6 +989,88 @@ function EditorVariablesPanel() {
   )
 }
 
+function EditorExportPanel() {
+  return (
+    <InspectorSection title="Export">
+      <ExportRoot>
+        {({ activeName, activeSettings, addSetting, formats, mixed }) => (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="min-w-0 truncate text-muted-foreground">
+                {activeName}
+              </span>
+              <Button
+                onClick={addSetting}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Add
+              </Button>
+            </div>
+
+            {mixed && (
+              <div className="rounded border border-dashed border-border p-2 text-xs text-muted-foreground">
+                Mixed export settings
+              </div>
+            )}
+
+            {activeSettings.length === 0 ? (
+              <div className="rounded border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                No export settings.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {activeSettings.map((setting, index) => (
+                  <ExportSettingItem index={index} key={index}>
+                    {({ actions, supportsScale }) => (
+                      <div className="grid grid-cols-[1fr_4.5rem_auto] items-center gap-2 rounded border border-border p-2">
+                        <select
+                          className="h-8 rounded border border-border bg-background px-2 text-xs uppercase"
+                          onChange={(event) =>
+                            actions.updateFormat(
+                              event.target.value as typeof setting.format
+                            )
+                          }
+                          value={setting.format}
+                        >
+                          {formats.map((format) => (
+                            <option key={format} value={format}>
+                              {format}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          className="h-8 rounded border border-border bg-background px-2 text-xs tabular-nums"
+                          disabled={!supportsScale}
+                          min={0.01}
+                          onBlur={(event) =>
+                            actions.updateScale(Number(event.target.value))
+                          }
+                          step={0.25}
+                          type="number"
+                          defaultValue={setting.scale}
+                        />
+                        <button
+                          className="rounded px-1 text-xs text-muted-foreground hover:text-destructive"
+                          onClick={actions.remove}
+                          type="button"
+                        >
+                          x
+                        </button>
+                      </div>
+                    )}
+                  </ExportSettingItem>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </ExportRoot>
+    </InspectorSection>
+  )
+}
+
 function EditorInspector() {
   const panelMessages = usePanelMessages()
   const selection = useSelectionState()
@@ -1296,6 +1380,7 @@ function EditorInspector() {
               ) : null
             }
           </TypographyControlsRoot>
+          <EditorExportPanel />
           <EditorVariablesPanel />
         </>
       )}

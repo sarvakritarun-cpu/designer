@@ -60,6 +60,13 @@
       "import": "./dist/controls/index.js",
       "default": "./dist/controls/index.js"
     },
+    "./document": {
+      "types": "./src/document/index.ts",
+      "development": "./src/document/index.ts",
+      "source": "./src/document/index.ts",
+      "import": "./dist/document/index.js",
+      "default": "./dist/document/index.js"
+    },
     "./primitives": {
       "types": "./src/primitives/index.ts",
       "development": "./src/primitives/index.ts",

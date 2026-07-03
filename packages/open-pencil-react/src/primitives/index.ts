@@ -1,5 +1,6 @@
 export * from "./AppearanceControls"
 export * from "./ColorPicker"
+export * from "./Export"
 export * from "./FillPicker"
 export * from "./LayerTree"
 export * from "./LayoutControls"
