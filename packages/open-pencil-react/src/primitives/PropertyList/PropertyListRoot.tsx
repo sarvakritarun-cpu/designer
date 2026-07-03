@@ -1,0 +1,239 @@
+import { useMemo, type ReactNode } from "react"
+
+import type { SceneNode } from "@open-pencil/core/scene-graph"
+
+import { isMixed, useNodeProps } from "../../controls"
+import {
+  PropertyListContext,
+  type ArrayPropKey,
+  type PropertyListItem,
+} from "./context"
+
+export type PropertyListActions = {
+  add: (item: PropertyListItem) => void
+  remove: (index: number) => void
+  update: (index: number, item: PropertyListItem) => void
+  patch: (index: number, changes: Partial<PropertyListItem>) => void
+  toggleVisibility: (index: number) => void
+}
+
+export type PropertyListRenderProps = {
+  actions: PropertyListActions
+  active: boolean
+  activeNode: SceneNode | null
+  isMixed: boolean
+  isMulti: boolean
+  items: PropertyListItem[]
+  propKey: ArrayPropKey
+}
+
+export type PropertyListRootProps = {
+  children: (props: PropertyListRenderProps) => ReactNode
+  propKey: ArrayPropKey
+}
+
+function propArray(node: SceneNode, propKey: ArrayPropKey): PropertyListItem[] {
+  return node[propKey] as PropertyListItem[]
+}
+
+function updateNodeArray(
+  propKey: ArrayPropKey,
+  items: PropertyListItem[]
+): Partial<SceneNode> {
+  return { [propKey]: items } as Partial<SceneNode>
+}
+
+export function PropertyListRoot({ children, propKey }: PropertyListRootProps) {
+  const state = useNodeProps()
+  const merged = state.merged(propKey)
+  const mixed = isMixed(merged)
+  const activeNode = state.activeNode
+  const items = mixed
+    ? []
+    : ((activeNode?.[propKey] ?? []) as PropertyListItem[])
+
+  function targetNodes() {
+    return state.isMulti ? state.nodes : activeNode ? [activeNode] : []
+  }
+
+  function add(item: PropertyListItem) {
+    const nodes = targetNodes()
+    if (nodes.length === 0) {
+      return
+    }
+    const run = () => {
+      for (const node of nodes) {
+        const nextItems = state.isMulti
+          ? [item]
+          : [...propArray(node, propKey), item]
+        state.editor.updateNodeWithUndo(
+          node.id,
+          updateNodeArray(propKey, nextItems),
+          state.isMulti ? `Set ${propKey}` : `Add ${propKey}`
+        )
+      }
+    }
+    if (nodes.length > 1) {
+      state.editor.undo.runBatch(`Add ${propKey}`, run)
+      return
+    }
+    run()
+  }
+
+  function remove(index: number) {
+    const nodes = targetNodes()
+    if (nodes.length === 0) {
+      return
+    }
+    const run = () => {
+      for (const node of nodes) {
+        state.editor.updateNodeWithUndo(
+          node.id,
+          updateNodeArray(
+            propKey,
+            propArray(node, propKey).filter(
+              (_, itemIndex) => itemIndex !== index
+            )
+          ),
+          `Remove ${propKey}`
+        )
+      }
+    }
+    if (nodes.length > 1) {
+      state.editor.undo.runBatch(`Remove ${propKey}`, run)
+      return
+    }
+    run()
+  }
+
+  function update(index: number, item: PropertyListItem) {
+    const nodes = targetNodes()
+    if (nodes.length === 0) {
+      return
+    }
+    const run = () => {
+      for (const node of nodes) {
+        const nextItems = [...propArray(node, propKey)]
+        if (!nextItems[index]) {
+          continue
+        }
+        nextItems[index] = item
+        state.editor.updateNodeWithUndo(
+          node.id,
+          updateNodeArray(propKey, nextItems),
+          `Change ${propKey}`
+        )
+      }
+    }
+    if (nodes.length > 1) {
+      state.editor.undo.runBatch(`Change ${propKey}`, run)
+      return
+    }
+    run()
+  }
+
+  function patch(index: number, changes: Partial<PropertyListItem>) {
+    const nodes = targetNodes()
+    if (nodes.length === 0) {
+      return
+    }
+    const run = () => {
+      for (const node of nodes) {
+        const nextItems = [...propArray(node, propKey)]
+        if (!nextItems[index]) {
+          continue
+        }
+        nextItems[index] = {
+          ...nextItems[index],
+          ...changes,
+        } as PropertyListItem
+        state.editor.updateNodeWithUndo(
+          node.id,
+          updateNodeArray(propKey, nextItems),
+          `Change ${propKey}`
+        )
+      }
+    }
+    if (nodes.length > 1) {
+      state.editor.undo.runBatch(`Change ${propKey}`, run)
+      return
+    }
+    run()
+  }
+
+  function toggleVisibility(index: number) {
+    const nodes = targetNodes()
+    if (nodes.length === 0) {
+      return
+    }
+    const run = () => {
+      for (const node of nodes) {
+        const liveNode = state.editor.getNode(node.id)
+        if (!liveNode) {
+          continue
+        }
+        const nextItems = [...propArray(liveNode, propKey)]
+        const item = nextItems[index]
+        if (!item) {
+          continue
+        }
+        nextItems[index] = {
+          ...item,
+          visible: !item.visible,
+        } as PropertyListItem
+        state.editor.updateNodeWithUndo(
+          node.id,
+          updateNodeArray(propKey, nextItems),
+          `Toggle ${propKey} visibility`
+        )
+      }
+    }
+    if (nodes.length > 1) {
+      state.editor.undo.runBatch(`Toggle ${propKey} visibility`, run)
+      return
+    }
+    run()
+  }
+
+  const actions = useMemo<PropertyListActions>(
+    () => ({ add, patch, remove, toggleVisibility, update }),
+    [activeNode, propKey, state]
+  )
+
+  const context = useMemo(
+    () => ({
+      active: state.active,
+      activeNode,
+      editor: state.editor,
+      isMixed: mixed,
+      isMulti: state.isMulti,
+      items,
+      propKey,
+      ...actions,
+    }),
+    [
+      actions,
+      activeNode,
+      items,
+      mixed,
+      propKey,
+      state.active,
+      state.editor,
+      state.isMulti,
+    ]
+  )
+
+  return (
+    <PropertyListContext.Provider value={context}>
+      {children({
+        actions,
+        active: state.active,
+        activeNode,
+        isMixed: mixed,
+        isMulti: state.isMulti,
+        items,
+        propKey,
+      })}
+    </PropertyListContext.Provider>
+  )
+}

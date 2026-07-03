@@ -59,6 +59,13 @@
       "source": "./src/controls/index.ts",
       "import": "./dist/controls/index.js",
       "default": "./dist/controls/index.js"
+    },
+    "./primitives": {
+      "types": "./src/primitives/index.ts",
+      "development": "./src/primitives/index.ts",
+      "source": "./src/primitives/index.ts",
+      "import": "./dist/primitives/index.js",
+      "default": "./dist/primitives/index.js"
     }
   }
 }

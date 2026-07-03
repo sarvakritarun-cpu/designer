@@ -60,6 +60,12 @@ async function nodeSnapshot(page: Page, name: string) {
   }, name)
 }
 
+async function fillInspectorNumber(page: Page, label: string, value: string) {
+  await page.getByLabel(label).click()
+  await page.getByLabel(label).fill(value)
+  await page.getByLabel(label).press("Enter")
+}
+
 test.describe("React adapter Phase 7 property panel", () => {
   test.beforeEach(async ({ page }) => {
     await waitForEditor(page)
@@ -71,14 +77,10 @@ test.describe("React adapter Phase 7 property panel", () => {
     await selectLayer(page, "Blue card")
     await expect(page.getByText("Inspector")).toBeVisible()
 
-    await page.getByLabel("X").fill("144")
-    await page.getByLabel("X").press("Enter")
-    await page.getByLabel("W").fill("320")
-    await page.getByLabel("W").press("Enter")
-    await page.getByLabel("R").fill("28")
-    await page.getByLabel("R").press("Enter")
-    await page.getByLabel("Weight").fill("6")
-    await page.getByLabel("Weight").press("Enter")
+    await fillInspectorNumber(page, "X", "144")
+    await fillInspectorNumber(page, "W", "320")
+    await fillInspectorNumber(page, "R", "28")
+    await fillInspectorNumber(page, "Weight", "6")
 
     await expect
       .poll(async () => await nodeSnapshot(page, "Blue card"))
@@ -107,8 +109,7 @@ test.describe("React adapter Phase 7 property panel", () => {
     })
 
     await expect(page.getByText("Typography")).toBeVisible()
-    await page.getByLabel("Size").fill("36")
-    await page.getByLabel("Size").press("Enter")
+    await fillInspectorNumber(page, "Size", "36")
     await page.getByRole("button", { name: "B" }).click()
 
     await expect
