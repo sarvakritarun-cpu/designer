@@ -11,7 +11,7 @@ import {
 } from "./draw"
 import { getPointerCoords } from "./geometry"
 import { createHitTestFns, resolveHit } from "./hit-test"
-import { handleMoveMove } from "./move"
+import { handleMoveMove, handleMoveUp } from "./move"
 import {
   commitOpenPen,
   handlePenDragMove,
@@ -144,11 +144,28 @@ describe("input move behavior", () => {
   it("does not preview movement before the drag threshold", () => {
     const updateNodePositionPreview = vi.fn()
     const editor = {
+      state: {
+        currentPageId: "page",
+        selectedIds: new Set(["a"]),
+      },
       graph: {
         runPreviewUpdates: (fn: () => void) => fn(),
+        getAbsolutePosition: vi.fn(() => ({ x: 10, y: 20 })),
+        getChildren: vi.fn(() => []),
+        getNode: vi.fn(() => ({
+          height: 20,
+          id: "a",
+          parentId: "page",
+          rotation: 0,
+          width: 20,
+          x: 10,
+          y: 20,
+        })),
         updateNodePositionPreview,
       },
+      isTopLevel: vi.fn(() => true),
       requestRepaint: vi.fn(),
+      setSnapGuides: vi.fn(),
     } as unknown as Editor
     const drag: DragMove = {
       type: "move",
@@ -171,11 +188,28 @@ describe("input move behavior", () => {
   it("previews movement after the drag threshold", () => {
     const updateNodePositionPreview = vi.fn()
     const editor = {
+      state: {
+        currentPageId: "page",
+        selectedIds: new Set(["a"]),
+      },
       graph: {
         runPreviewUpdates: (fn: () => void) => fn(),
+        getAbsolutePosition: vi.fn(() => ({ x: 10, y: 20 })),
+        getChildren: vi.fn(() => []),
+        getNode: vi.fn(() => ({
+          height: 20,
+          id: "a",
+          parentId: "page",
+          rotation: 0,
+          width: 20,
+          x: 10,
+          y: 20,
+        })),
         updateNodePositionPreview,
       },
+      isTopLevel: vi.fn(() => true),
       requestRepaint: vi.fn(),
+      setSnapGuides: vi.fn(),
     } as unknown as Editor
     const drag: DragMove = {
       type: "move",
@@ -193,6 +227,36 @@ describe("input move behavior", () => {
 
     expect(drag.dragStarted).toBe(true)
     expect(updateNodePositionPreview).toHaveBeenCalledWith("a", 18, 24)
+  })
+
+  it("snaps movement previews and commits to sibling edges", () => {
+    const editor = createEditor()
+    const movingId = editor.createShape("RECTANGLE", 0, 0, 20, 20)
+    editor.createShape("RECTANGLE", 100, 0, 50, 50)
+    editor.select([movingId])
+    const parentId =
+      editor.graph.getNode(movingId)?.parentId ?? editor.state.currentPageId
+    const drag: DragMove = {
+      type: "move",
+      startX: 0,
+      startY: 0,
+      currentX: 0,
+      currentY: 0,
+      startScreenX: 100,
+      startScreenY: 100,
+      dragStarted: false,
+      originals: new Map([[movingId, { x: 0, y: 0, parentId }]]),
+    }
+
+    handleMoveMove(drag, 78, 0, 178, 100, editor)
+
+    expect(editor.graph.getNode(movingId)?.x).toBe(80)
+    expect(editor.state.snapGuides.length).toBeGreaterThan(0)
+
+    handleMoveUp(drag, editor)
+
+    expect(editor.graph.getNode(movingId)?.x).toBe(80)
+    expect(editor.state.snapGuides).toEqual([])
   })
 })
 

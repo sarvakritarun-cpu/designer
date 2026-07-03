@@ -52,6 +52,13 @@
       "source": "./src/editor/index.ts",
       "import": "./dist/editor/index.js",
       "default": "./dist/editor/index.js"
+    },
+    "./controls": {
+      "types": "./src/controls/index.ts",
+      "development": "./src/controls/index.ts",
+      "source": "./src/controls/index.ts",
+      "import": "./dist/controls/index.js",
+      "default": "./dist/controls/index.js"
     }
   }
 }

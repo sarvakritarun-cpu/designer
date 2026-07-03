@@ -105,9 +105,49 @@ export const toolMessageDefaults = {
   pen: "Pen",
 } as const
 
+export const panelMessageDefaults = {
+  inspector: "Inspector",
+  noSelection: "No selection",
+  multiSelection: "Multiple selection",
+  position: "Position",
+  appearance: "Appearance",
+  layout: "Layout",
+  typography: "Typography",
+  fill: "Fill",
+  stroke: "Stroke",
+  effects: "Effects",
+  variables: "Variables",
+  x: "X",
+  y: "Y",
+  width: "W",
+  height: "H",
+  rotation: "Rotation",
+  opacity: "Opacity",
+  visible: "Visible",
+  hidden: "Hidden",
+  cornerRadius: "Corner",
+  independentCorners: "Independent corners",
+  fontFamily: "Font",
+  fontSize: "Size",
+  fontWeight: "Weight",
+  bold: "Bold",
+  italic: "Italic",
+  underline: "Underline",
+  strikethrough: "Strike",
+  color: "Color",
+  strokeWeight: "Weight",
+  mixed: "Mixed",
+  bindVariable: "Bind variable",
+  unbindVariable: "Unbind variable",
+  addFill: "Add fill",
+  addStroke: "Add stroke",
+  addEffect: "Add effect",
+} as const
+
 export const messageDefaults = {
   commands: commandMessageDefaults,
   menu: menuMessageDefaults,
+  panels: panelMessageDefaults,
   tools: toolMessageDefaults,
 } as const
 
@@ -117,16 +157,19 @@ type MessageMap<T extends Record<string, string>> = {
 
 export type CommandMessages = MessageMap<typeof commandMessageDefaults>
 export type MenuMessages = MessageMap<typeof menuMessageDefaults>
+export type PanelMessages = MessageMap<typeof panelMessageDefaults>
 export type ToolMessages = MessageMap<typeof toolMessageDefaults>
 
 export type OpenPencilMessages = {
   commands: CommandMessages
   menu: MenuMessages
+  panels: PanelMessages
   tools: ToolMessages
 }
 
 export type OpenPencilMessageOverrides = {
   commands?: Partial<CommandMessages>
   menu?: Partial<MenuMessages>
+  panels?: Partial<PanelMessages>
   tools?: Partial<ToolMessages>
 }

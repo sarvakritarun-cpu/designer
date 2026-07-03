@@ -1,5 +1,6 @@
 import type { Editor } from "@open-pencil/core/editor"
 
+import { applyMoveSnap } from "./move-snap"
 import type { DragMove, DragOriginal } from "./types"
 import { MOVE_DRAG_START_THRESHOLD_PX } from "./types"
 
@@ -151,8 +152,12 @@ export function handleMoveMove(
     d.dragStarted = true
   }
 
-  const dx = cx - d.startX
-  const dy = cy - d.startY
+  const snapped = applyMoveSnap(d, cx - d.startX, cy - d.startY, editor)
+  const dx = snapped.dx
+  const dy = snapped.dy
+
+  d.snappedDx = dx
+  d.snappedDy = dy
 
   editor.graph.runPreviewUpdates(() => {
     for (const [id, original] of d.originals) {
@@ -182,8 +187,8 @@ function restoreOriginalPositions(d: DragMove, editor: Editor) {
 }
 
 function applyFinalPositions(d: DragMove, editor: Editor) {
-  const dx = d.currentX - d.startX
-  const dy = d.currentY - d.startY
+  const dx = d.snappedDx ?? d.currentX - d.startX
+  const dy = d.snappedDy ?? d.currentY - d.startY
 
   for (const [id, original] of d.originals) {
     editor.updateNode(id, {
@@ -195,10 +200,12 @@ function applyFinalPositions(d: DragMove, editor: Editor) {
 
 export function handleMoveUp(d: DragMove, editor: Editor) {
   if (!d.dragStarted) {
+    editor.setSnapGuides([])
     return
   }
 
   const moved = hasMoved(d, editor)
+  editor.setSnapGuides([])
 
   if (!moved) {
     if (d.duplicated) {

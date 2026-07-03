@@ -4,6 +4,7 @@ export {
   useCommandMessages,
   useI18n,
   useMenuMessages,
+  usePanelMessages,
   useToolMessages,
 } from "./context"
 export type {
@@ -15,6 +16,7 @@ export {
   commandMessageDefaults,
   menuMessageDefaults,
   messageDefaults,
+  panelMessageDefaults,
   toolMessageDefaults,
 } from "./messages"
 export type {
@@ -22,5 +24,6 @@ export type {
   MenuMessages,
   OpenPencilMessageOverrides,
   OpenPencilMessages,
+  PanelMessages,
   ToolMessages,
 } from "./messages"

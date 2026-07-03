@@ -22,6 +22,8 @@ export type DragMove = {
   startScreenY: number
   dragStarted: boolean
   originals: Map<string, DragOriginal>
+  snappedDx?: number
+  snappedDy?: number
   duplicated?: boolean
   duplicatedPreviousSelection?: Set<string>
 }

@@ -35,9 +35,18 @@ import {
   PageListRoot,
   ToolbarItem,
   ToolbarRoot,
+  MIXED,
+  isMixed,
+  useAppearance,
   useEditorCommands,
   useEditorShortcuts,
+  useFillControls,
+  useNodeProps,
+  usePanelMessages,
+  usePosition,
   useSelectionState,
+  useStrokeControls,
+  useTypography,
   useViewportState,
   type Editor,
   type EditorToolDef,
@@ -46,7 +55,7 @@ import {
   type Tool,
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
-import type { Fill, Stroke } from "@open-pencil/core/scene-graph"
+import type { Color, Fill, Stroke } from "@open-pencil/core/scene-graph"
 
 declare global {
   interface Window {
@@ -72,6 +81,30 @@ function solidStroke(r: number, g: number, b: number, a = 1): Stroke {
     visible: true,
     weight: 3,
     align: "INSIDE",
+  }
+}
+
+function colorToHex(color: Color) {
+  const toHex = (value: number) =>
+    Math.round(Math.max(0, Math.min(1, value)) * 255)
+      .toString(16)
+      .padStart(2, "0")
+
+  return `#${toHex(color.r)}${toHex(color.g)}${toHex(color.b)}`
+}
+
+function hexToColor(value: string): Color | null {
+  const match = /^#?([0-9a-f]{6})$/i.exec(value.trim())
+  if (!match) {
+    return null
+  }
+
+  const raw = match[1]
+  return {
+    a: 1,
+    b: Number.parseInt(raw.slice(4, 6), 16) / 255,
+    g: Number.parseInt(raw.slice(2, 4), 16) / 255,
+    r: Number.parseInt(raw.slice(0, 2), 16) / 255,
   }
 }
 
@@ -599,6 +632,349 @@ function EditorStatus({ editor }: { editor: Editor }) {
   )
 }
 
+function InspectorSection({
+  children,
+  title,
+}: {
+  children: ReactNode
+  title: string
+}) {
+  return (
+    <section className="border-b border-border p-3">
+      <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+function InspectorNumberField({
+  label,
+  min,
+  onCommit,
+  step = 1,
+  value,
+}: {
+  label: string
+  min?: number
+  onCommit: (value: number) => void
+  step?: number
+  value: number | typeof MIXED
+}) {
+  const [draft, setDraft] = useState(isMixed(value) ? "" : String(value))
+
+  useEffect(() => {
+    setDraft(isMixed(value) ? "" : String(Math.round(value * 100) / 100))
+  }, [value])
+
+  function commit() {
+    const next = Number(draft)
+    if (Number.isFinite(next)) {
+      onCommit(next)
+    }
+  }
+
+  return (
+    <label className="grid grid-cols-[3rem_1fr] items-center gap-2 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <input
+        className="h-8 rounded border border-border bg-background px-2 tabular-nums"
+        min={min}
+        onBlur={commit}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commit()
+          }
+        }}
+        placeholder="Mixed"
+        step={step}
+        type="number"
+        value={draft}
+      />
+    </label>
+  )
+}
+
+function InspectorColorField({
+  label,
+  onCommit,
+  value,
+}: {
+  label: string
+  onCommit: (value: Color) => void
+  value: Color | null | typeof MIXED
+}) {
+  const [draft, setDraft] = useState(
+    value && value !== MIXED ? colorToHex(value) : "#000000"
+  )
+
+  useEffect(() => {
+    if (value && value !== MIXED) {
+      setDraft(colorToHex(value))
+    }
+  }, [value])
+
+  function commit(nextValue: string) {
+    const color = hexToColor(nextValue)
+    if (color) {
+      onCommit(color)
+    }
+  }
+
+  return (
+    <label className="grid grid-cols-[3rem_1fr] items-center gap-2 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <input
+        className="h-8 w-full rounded border border-border bg-background p-1"
+        onBlur={() => commit(draft)}
+        onChange={(event) => {
+          setDraft(event.target.value)
+          commit(event.target.value)
+        }}
+        type="color"
+        value={draft}
+      />
+    </label>
+  )
+}
+
+function ToggleButton({
+  active,
+  children,
+  onClick,
+}: {
+  active: boolean
+  children: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <Button
+      aria-pressed={active}
+      className="h-8 flex-1"
+      onClick={onClick}
+      size="sm"
+      type="button"
+      variant={active ? "secondary" : "ghost"}
+    >
+      {children}
+    </Button>
+  )
+}
+
+function EditorInspector() {
+  const panelMessages = usePanelMessages()
+  const selection = useNodeProps()
+  const position = usePosition()
+  const appearance = useAppearance()
+  const fills = useFillControls()
+  const strokes = useStrokeControls()
+  const typography = useTypography()
+  const firstFill = fills.firstFill
+  const firstStroke = strokes.firstStroke
+  const solidFillColor =
+    firstFill && firstFill !== MIXED && firstFill.type === "SOLID"
+      ? firstFill.color
+      : firstFill === MIXED
+        ? MIXED
+        : null
+  const strokeColor =
+    firstStroke && firstStroke !== MIXED
+      ? firstStroke.color
+      : firstStroke === MIXED
+        ? MIXED
+        : null
+
+  return (
+    <aside className="hidden w-80 shrink-0 overflow-auto border-l border-border bg-background/95 lg:block">
+      <div className="border-b border-border p-3">
+        <h1 className="text-sm font-semibold">{panelMessages.inspector}</h1>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {!selection.active
+            ? panelMessages.noSelection
+            : selection.isMulti
+              ? `${selection.ids.length} selected`
+              : selection.node?.name}
+        </p>
+      </div>
+
+      {!selection.active ? (
+        <div className="p-6 text-center text-xs text-muted-foreground">
+          Select a layer to edit its properties.
+        </div>
+      ) : (
+        <>
+          <InspectorSection title={panelMessages.position}>
+            <div className="grid grid-cols-2 gap-2">
+              <InspectorNumberField
+                label={panelMessages.x}
+                onCommit={(value) => position.updateProp("x", value)}
+                value={position.x}
+              />
+              <InspectorNumberField
+                label={panelMessages.y}
+                onCommit={(value) => position.updateProp("y", value)}
+                value={position.y}
+              />
+              <InspectorNumberField
+                label={panelMessages.width}
+                min={1}
+                onCommit={(value) => position.updateProp("width", value)}
+                value={position.width}
+              />
+              <InspectorNumberField
+                label={panelMessages.height}
+                min={1}
+                onCommit={(value) => position.updateProp("height", value)}
+                value={position.height}
+              />
+              <InspectorNumberField
+                label="Rot"
+                onCommit={(value) => position.updateProp("rotation", value)}
+                value={position.rotation}
+              />
+            </div>
+          </InspectorSection>
+
+          <InspectorSection title={panelMessages.appearance}>
+            <div className="space-y-2">
+              <InspectorNumberField
+                label="%"
+                min={0}
+                onCommit={(value) => appearance.updateOpacity(value)}
+                value={appearance.opacityPercent}
+              />
+              {appearance.canEditCornerRadius && (
+                <InspectorNumberField
+                  label="R"
+                  min={0}
+                  onCommit={(value) =>
+                    appearance.updateCornerProp("cornerRadius", value)
+                  }
+                  value={appearance.cornerRadius}
+                />
+              )}
+              <Button
+                className="w-full justify-start"
+                onClick={appearance.toggleVisibility}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {appearance.visibilityState === "hidden" ? (
+                  <EyeOff className="mr-2 size-3.5" />
+                ) : (
+                  <Eye className="mr-2 size-3.5" />
+                )}
+                {appearance.visibilityState === "hidden"
+                  ? panelMessages.hidden
+                  : panelMessages.visible}
+              </Button>
+            </div>
+          </InspectorSection>
+
+          <InspectorSection title={panelMessages.fill}>
+            <div className="space-y-2">
+              <InspectorColorField
+                label={panelMessages.color}
+                onCommit={(color) => fills.setSolidColor(0, color)}
+                value={solidFillColor}
+              />
+              {firstFill && firstFill !== MIXED && (
+                <Button
+                  className="w-full justify-start"
+                  onClick={() => fills.setFillVisible(0, !firstFill.visible)}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  {firstFill.visible ? "Hide fill" : "Show fill"}
+                </Button>
+              )}
+            </div>
+          </InspectorSection>
+
+          <InspectorSection title={panelMessages.stroke}>
+            <div className="space-y-2">
+              <InspectorColorField
+                label={panelMessages.color}
+                onCommit={(color) => strokes.setStrokeColor(0, color)}
+                value={strokeColor}
+              />
+              <InspectorNumberField
+                label={panelMessages.strokeWeight}
+                min={0}
+                onCommit={(value) => strokes.setStrokeWeight(0, value)}
+                value={
+                  firstStroke && firstStroke !== MIXED
+                    ? firstStroke.weight
+                    : MIXED
+                }
+              />
+              {firstStroke && firstStroke !== MIXED && (
+                <Button
+                  className="w-full justify-start"
+                  onClick={() =>
+                    strokes.setStrokeVisible(0, !firstStroke.visible)
+                  }
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  {firstStroke.visible ? "Hide stroke" : "Show stroke"}
+                </Button>
+              )}
+            </div>
+          </InspectorSection>
+
+          {typography.active && (
+            <InspectorSection title={panelMessages.typography}>
+              <div className="space-y-2">
+                <InspectorNumberField
+                  label={panelMessages.fontSize}
+                  min={1}
+                  onCommit={(value) =>
+                    typography.updateProp("fontSize", value, "Update font size")
+                  }
+                  value={typography.fontSize}
+                />
+                <InspectorNumberField
+                  label={panelMessages.fontWeight}
+                  min={100}
+                  onCommit={(value) => typography.setWeight(value)}
+                  step={100}
+                  value={typography.fontWeight}
+                />
+                <div className="flex gap-1">
+                  <ToggleButton
+                    active={typography.activeFormatting.bold === true}
+                    onClick={typography.toggleBold}
+                  >
+                    B
+                  </ToggleButton>
+                  <ToggleButton
+                    active={typography.activeFormatting.italic === true}
+                    onClick={typography.toggleItalic}
+                  >
+                    I
+                  </ToggleButton>
+                  <ToggleButton
+                    active={typography.activeFormatting.underline === true}
+                    onClick={() => typography.toggleDecoration("UNDERLINE")}
+                  >
+                    U
+                  </ToggleButton>
+                </div>
+              </div>
+            </InspectorSection>
+          )}
+        </>
+      )}
+    </aside>
+  )
+}
+
 function EditorDemo({ editor }: { editor: Editor }) {
   useEditorShortcuts()
 
@@ -608,6 +984,7 @@ function EditorDemo({ editor }: { editor: Editor }) {
       <div className="flex min-h-0 flex-1">
         <EditorSidebar />
         <EditorCanvas />
+        <EditorInspector />
       </div>
       <EditorStatus editor={editor} />
     </div>

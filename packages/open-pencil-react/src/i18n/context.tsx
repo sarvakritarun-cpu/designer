@@ -9,10 +9,12 @@ import {
 import {
   commandMessageDefaults,
   menuMessageDefaults,
+  panelMessageDefaults,
   toolMessageDefaults,
   type CommandMessages,
   type MenuMessages,
   type OpenPencilMessageOverrides,
+  type PanelMessages,
   type ToolMessages,
 } from "./messages"
 
@@ -22,6 +24,7 @@ export type Locale = (typeof AVAILABLE_LOCALES)[number] | (string & {})
 export type OpenPencilI18nContextValue = {
   commands: CommandMessages
   menu: MenuMessages
+  panels: PanelMessages
   tools: ToolMessages
   locale: Locale
   availableLocales: readonly Locale[]
@@ -41,6 +44,7 @@ export type OpenPencilI18nProviderProps = {
 const defaultI18n: OpenPencilI18nContextValue = {
   commands: commandMessageDefaults,
   menu: menuMessageDefaults,
+  panels: panelMessageDefaults,
   tools: toolMessageDefaults,
   locale: "en",
   availableLocales: AVAILABLE_LOCALES,
@@ -73,6 +77,10 @@ export function OpenPencilI18nProvider({
       menu: {
         ...menuMessageDefaults,
         ...messages?.menu,
+      },
+      panels: {
+        ...panelMessageDefaults,
+        ...messages?.panels,
       },
       tools: {
         ...toolMessageDefaults,
@@ -109,6 +117,10 @@ export function useCommandMessages() {
 
 export function useMenuMessages() {
   return useI18n().menu
+}
+
+export function usePanelMessages() {
+  return useI18n().panels
 }
 
 export function useToolMessages() {
