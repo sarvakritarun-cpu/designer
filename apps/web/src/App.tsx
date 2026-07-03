@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react"
+import { useEffect, useMemo, type ReactNode } from "react"
 import {
   Hand,
   Maximize2,
@@ -18,6 +18,14 @@ import {
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
 import type { Fill, Stroke } from "@open-pencil/core/scene-graph"
+
+declare global {
+  interface Window {
+    openPencilReactPhase1?: {
+      editor: Editor
+    }
+  }
+}
 
 function solidFill(r: number, g: number, b: number, a = 1): Fill {
   return {
@@ -54,6 +62,14 @@ function createDemoEditor() {
     strokes: [solidStroke(0.08, 0.18, 0.42)],
   })
 
+  const overlapId = editor.createShape("RECTANGLE", 245, 185, 230, 145)
+  editor.updateNode(overlapId, {
+    name: "Coral overlap",
+    cornerRadius: 16,
+    fills: [solidFill(0.96, 0.24, 0.24, 0.88)],
+    strokes: [solidStroke(0.52, 0.08, 0.1)],
+  })
+
   const circleId = editor.createShape("ELLIPSE", 470, 120, 180, 180)
   editor.updateNode(circleId, {
     name: "Green circle",
@@ -74,6 +90,22 @@ function createDemoEditor() {
     name: "Purple star",
     fills: [solidFill(0.58, 0.28, 0.92)],
     strokes: [solidStroke(0.26, 0.12, 0.48)],
+  })
+
+  const frameId = editor.createShape("FRAME", 620, 350, 280, 190)
+  editor.updateNode(frameId, {
+    name: "Nested frame",
+    cornerRadius: 18,
+    fills: [solidFill(0.96, 0.98, 1)],
+    strokes: [solidStroke(0.16, 0.28, 0.42)],
+  })
+
+  const childId = editor.createShape("RECTANGLE", 38, 42, 104, 78, frameId)
+  editor.updateNode(childId, {
+    name: "Frame child",
+    cornerRadius: 12,
+    fills: [solidFill(0.18, 0.62, 0.88)],
+    strokes: [solidStroke(0.04, 0.24, 0.38)],
   })
 
   editor.pan(80, 80)
@@ -170,6 +202,7 @@ function EditorCanvas() {
               className="block h-full w-full touch-none bg-muted/40 outline-none"
               data-panning={isPanning ? "true" : "false"}
               data-ready={ready ? "true" : "false"}
+              data-testid="open-pencil-canvas"
               ref={canvasRef}
               tabIndex={0}
             />
@@ -206,6 +239,44 @@ function EditorStatus({ editor }: { editor: Editor }) {
 }
 
 function EditorDemo({ editor }: { editor: Editor }) {
+  useEffect(() => {
+    function isEditableTarget(target: EventTarget | null) {
+      if (!(target instanceof HTMLElement)) {
+        return false
+      }
+
+      return (
+        target.isContentEditable ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT"
+      )
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (isEditableTarget(event.target) || (!event.metaKey && !event.ctrlKey)) {
+        return
+      }
+
+      const key = event.key.toLowerCase()
+      if (key === "z" && event.shiftKey) {
+        event.preventDefault()
+        editor.redoAction()
+      } else if (key === "z") {
+        event.preventDefault()
+        editor.undoAction()
+      } else if (key === "y") {
+        event.preventDefault()
+        editor.redoAction()
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [editor])
+
   return (
     <div className="flex h-dvh w-dvw flex-col overflow-hidden bg-background text-foreground">
       <EditorToolbar editor={editor} />
@@ -217,6 +288,18 @@ function EditorDemo({ editor }: { editor: Editor }) {
 
 export function App() {
   const editor = useMemo(() => createDemoEditor(), [])
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("test")) {
+      return undefined
+    }
+
+    window.openPencilReactPhase1 = { editor }
+
+    return () => {
+      delete window.openPencilReactPhase1
+    }
+  }, [editor])
 
   return (
     <OpenPencilProvider editor={editor}>

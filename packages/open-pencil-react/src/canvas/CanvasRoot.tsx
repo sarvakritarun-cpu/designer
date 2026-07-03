@@ -10,8 +10,21 @@ export function CanvasRoot({
   ...canvasOptions
 }: CanvasRootProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const inputOptions = useMemo(() => ({ enabled: input }), [input])
   const canvas = useCanvas(canvasRef, canvasOptions)
+  const inputOptions = useMemo(
+    () => ({
+      enabled: input,
+      hitTestSectionTitle: canvas.hitTestSectionTitle,
+      hitTestComponentLabel: canvas.hitTestComponentLabel,
+      hitTestFrameTitle: canvas.hitTestFrameTitle,
+    }),
+    [
+      canvas.hitTestComponentLabel,
+      canvas.hitTestFrameTitle,
+      canvas.hitTestSectionTitle,
+      input,
+    ]
+  )
   const inputState = useCanvasInput(canvasRef, inputOptions)
 
   const renderProps = useMemo(
