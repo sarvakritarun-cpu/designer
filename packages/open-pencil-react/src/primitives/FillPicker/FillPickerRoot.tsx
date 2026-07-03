@@ -25,6 +25,15 @@ export type FillPickerRootProps = {
   onUpdate?: (fill: Fill) => void
 }
 
+const DEFAULT_LINEAR_GRADIENT_TRANSFORM = {
+  m00: 1,
+  m01: 0,
+  m02: 0,
+  m10: 0,
+  m11: 0,
+  m12: 0.5,
+} satisfies NonNullable<Fill["gradientTransform"]>
+
 function fillCategory(fill: Fill): FillPickerCategory {
   if (fill.type === "SOLID") {
     return "solid"
@@ -73,6 +82,8 @@ export function FillPickerRoot({
             { color: fill.color, position: 0 },
             { color: { ...fill.color, a: 0 }, position: 1 },
           ],
+          gradientTransform:
+            fill.gradientTransform ?? DEFAULT_LINEAR_GRADIENT_TRANSFORM,
           type: "GRADIENT_LINEAR",
         })
       },

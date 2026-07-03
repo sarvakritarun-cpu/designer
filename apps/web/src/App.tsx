@@ -49,6 +49,10 @@ import {
   ExportRoot,
   ExportSettingItem,
   NumberVariableBindingRoot,
+  FontPickerRoot,
+  GradientEditorBar,
+  GradientEditorRoot,
+  GradientEditorStop,
   VariableValueCell,
   VariablesRoot,
   useEditorCommands,
@@ -63,7 +67,7 @@ import {
   type Tool,
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
-import type { Fill, Stroke } from "@open-pencil/core/scene-graph"
+import type { Color, Fill, Stroke } from "@open-pencil/core/scene-graph"
 
 declare global {
   interface Window {
@@ -90,6 +94,21 @@ function solidStroke(r: number, g: number, b: number, a = 1): Stroke {
     weight: 3,
     align: "INSIDE",
   }
+}
+
+const DEMO_FONT_FAMILIES = [
+  "Inter",
+  "Avenir Next",
+  "Helvetica Neue",
+  "Georgia",
+  "IBM Plex Sans",
+  "JetBrains Mono",
+]
+
+function cssColor(color: Color) {
+  return `rgba(${Math.round(color.r * 255)}, ${Math.round(
+    color.g * 255
+  )}, ${Math.round(color.b * 255)}, ${color.a})`
 }
 
 function createDemoEditor() {
@@ -136,6 +155,14 @@ function createDemoEditor() {
     name: "Purple star",
     fills: [solidFill(0.58, 0.28, 0.92)],
     strokes: [solidStroke(0.26, 0.12, 0.48)],
+  })
+
+  const textId = editor.createShape("TEXT", 118, 620, 360, 84)
+  editor.updateNode(textId, {
+    name: "Headline text",
+    fontFamily: "Inter",
+    fontSize: 32,
+    fontWeight: 700,
   })
 
   const frameId = editor.createShape("FRAME", 620, 350, 280, 190)
@@ -1191,7 +1218,7 @@ function EditorInspector() {
                         fill={firstFill}
                         onUpdate={(fill) => actions.update(0, fill)}
                       >
-                        {({ swatchBg }) => (
+                        {({ actions: fillActions, category, swatchBg }) => (
                           <div className="space-y-2">
                             <div className="flex items-center gap-2 text-xs">
                               <span className="w-12 text-muted-foreground">
@@ -1229,6 +1256,190 @@ function EditorInspector() {
                                 </ColorInputRoot>
                               )}
                             </div>
+                            <div className="flex gap-1">
+                              <Button
+                                className="flex-1"
+                                onClick={fillActions.toSolid}
+                                size="sm"
+                                type="button"
+                                variant={
+                                  category === "solid" ? "secondary" : "ghost"
+                                }
+                              >
+                                Solid
+                              </Button>
+                              <Button
+                                className="flex-1"
+                                onClick={fillActions.toGradient}
+                                size="sm"
+                                type="button"
+                                variant={
+                                  category === "gradient"
+                                    ? "secondary"
+                                    : "ghost"
+                                }
+                              >
+                                Gradient
+                              </Button>
+                            </div>
+                            {category === "gradient" && (
+                              <GradientEditorRoot
+                                fill={firstFill}
+                                onUpdate={(fill) => actions.update(0, fill)}
+                              >
+                                {({
+                                  actions: gradientActions,
+                                  activeStopIndex,
+                                  stops,
+                                  subtype,
+                                  subtypes,
+                                }) => (
+                                  <div className="space-y-2 rounded border border-border p-2">
+                                    <div className="flex gap-2">
+                                      <select
+                                        className="h-8 min-w-0 flex-1 rounded border border-border bg-background px-2 text-xs"
+                                        onChange={(event) =>
+                                          gradientActions.setSubtype(
+                                            event.target.value as typeof subtype
+                                          )
+                                        }
+                                        value={subtype}
+                                      >
+                                        {subtypes.map((option) => (
+                                          <option
+                                            key={option.value}
+                                            value={option.value}
+                                          >
+                                            {option.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <Button
+                                        onClick={gradientActions.addStop}
+                                        size="sm"
+                                        type="button"
+                                        variant="ghost"
+                                      >
+                                        Stop
+                                      </Button>
+                                    </div>
+                                    <GradientEditorBar className="relative h-8 rounded border border-border">
+                                      {({ actions: barActions }) => (
+                                        <>
+                                          {stops.map((stop, index) => (
+                                            <button
+                                              aria-label={`Gradient stop ${
+                                                index + 1
+                                              }`}
+                                              className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border ${
+                                                activeStopIndex === index
+                                                  ? "border-foreground"
+                                                  : "border-background"
+                                              } shadow`}
+                                              key={index}
+                                              onClick={() =>
+                                                gradientActions.selectStop(
+                                                  index
+                                                )
+                                              }
+                                              onPointerDown={(event) =>
+                                                barActions.stopPointerDown(
+                                                  index,
+                                                  event
+                                                )
+                                              }
+                                              style={{
+                                                backgroundColor: cssColor(
+                                                  stop.color
+                                                ),
+                                                left: `${stop.position * 100}%`,
+                                              }}
+                                              type="button"
+                                            />
+                                          ))}
+                                        </>
+                                      )}
+                                    </GradientEditorBar>
+                                    <GradientEditorStop index={activeStopIndex}>
+                                      {({
+                                        actions: stopActions,
+                                        canRemove,
+                                        stop,
+                                      }) =>
+                                        stop ? (
+                                          <div className="grid grid-cols-[2rem_1fr_1fr_auto] items-center gap-2">
+                                            <ColorInputRoot
+                                              color={stop.color}
+                                              onUpdate={
+                                                gradientActions.updateActiveColor
+                                              }
+                                            >
+                                              {({
+                                                actions: colorActions,
+                                                hex,
+                                              }) => (
+                                                <input
+                                                  className="h-8 rounded border border-border bg-background p-1"
+                                                  onChange={(event) =>
+                                                    colorActions.updateFromHex(
+                                                      event.target.value
+                                                    )
+                                                  }
+                                                  type="color"
+                                                  value={
+                                                    hex.startsWith("#")
+                                                      ? hex
+                                                      : `#${hex}`
+                                                  }
+                                                />
+                                              )}
+                                            </ColorInputRoot>
+                                            <input
+                                              className="h-8 rounded border border-border bg-background px-2 text-xs"
+                                              defaultValue={Math.round(
+                                                stop.position * 100
+                                              )}
+                                              key={`position-${activeStopIndex}-${stop.position}`}
+                                              max={100}
+                                              min={0}
+                                              onBlur={(event) =>
+                                                stopActions.updatePosition(
+                                                  Number(event.target.value)
+                                                )
+                                              }
+                                              type="number"
+                                            />
+                                            <input
+                                              className="h-8 rounded border border-border bg-background px-2 text-xs"
+                                              defaultValue={Math.round(
+                                                stop.color.a * 100
+                                              )}
+                                              key={`opacity-${activeStopIndex}-${stop.color.a}`}
+                                              max={100}
+                                              min={0}
+                                              onBlur={(event) =>
+                                                stopActions.updateOpacity(
+                                                  Number(event.target.value)
+                                                )
+                                              }
+                                              type="number"
+                                            />
+                                            <button
+                                              className="text-xs text-muted-foreground hover:text-destructive disabled:opacity-40"
+                                              disabled={!canRemove}
+                                              onClick={stopActions.remove}
+                                              type="button"
+                                            >
+                                              x
+                                            </button>
+                                          </div>
+                                        ) : null
+                                      }
+                                    </GradientEditorStop>
+                                  </div>
+                                )}
+                              </GradientEditorRoot>
+                            )}
                             <Button
                               className="w-full justify-start"
                               onClick={() => actions.toggleVisibility(0)}
@@ -1332,10 +1543,88 @@ function EditorInspector() {
           </PropertyListRoot>
 
           <TypographyControlsRoot>
-            {({ actions, active, activeFormatting, fontSize, fontWeight }) =>
-              active ? (
+            {({
+              actions,
+              active,
+              activeFormatting,
+              fontFamily,
+              fontSize,
+              fontWeight,
+            }) => {
+              const familyValue =
+                typeof fontFamily === "string" ? fontFamily : ""
+
+              return active ? (
                 <InspectorSection title={panelMessages.typography}>
                   <div className="space-y-2">
+                    <FontPickerRoot
+                      listFamilies={() => Promise.resolve(DEMO_FONT_FAMILIES)}
+                      onSelect={actions.setFamily}
+                      value={familyValue}
+                    >
+                      {({
+                        actions: fontActions,
+                        filtered,
+                        loading,
+                        open,
+                        searchTerm,
+                        value,
+                      }) => (
+                        <div className="space-y-1">
+                          <button
+                            className="flex h-8 w-full items-center justify-between rounded border border-border bg-background px-2 text-left text-xs"
+                            onClick={fontActions.toggle}
+                            type="button"
+                          >
+                            <span className="truncate">
+                              {fontFamily === MIXED
+                                ? "Mixed"
+                                : value || "Choose font"}
+                            </span>
+                            <ChevronDown className="size-3" />
+                          </button>
+                          {open && (
+                            <div className="space-y-1 rounded border border-border p-1">
+                              <input
+                                className="h-8 w-full rounded border border-border bg-background px-2 text-xs"
+                                onChange={(event) =>
+                                  fontActions.setSearchTerm(event.target.value)
+                                }
+                                placeholder="Search fonts"
+                                value={searchTerm}
+                              />
+                              <div className="max-h-40 overflow-auto">
+                                {loading ? (
+                                  <div className="p-2 text-xs text-muted-foreground">
+                                    Loading fonts...
+                                  </div>
+                                ) : filtered.length ? (
+                                  filtered.map((option) => (
+                                    <button
+                                      className="block h-8 w-full truncate rounded px-2 text-left text-xs hover:bg-muted"
+                                      key={option.family}
+                                      onClick={() =>
+                                        fontActions.select(option.family)
+                                      }
+                                      style={{
+                                        fontFamily: `'${option.family}', sans-serif`,
+                                      }}
+                                      type="button"
+                                    >
+                                      {option.family}
+                                    </button>
+                                  ))
+                                ) : (
+                                  <div className="p-2 text-xs text-muted-foreground">
+                                    No fonts found
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </FontPickerRoot>
                     <InspectorNumberField
                       label={panelMessages.fontSize}
                       min={1}
@@ -1378,7 +1667,7 @@ function EditorInspector() {
                   </div>
                 </InspectorSection>
               ) : null
-            }
+            }}
           </TypographyControlsRoot>
           <EditorExportPanel />
           <EditorVariablesPanel />
