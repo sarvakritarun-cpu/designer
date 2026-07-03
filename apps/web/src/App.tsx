@@ -22,6 +22,8 @@ import {
   OpenPencilProvider,
   createEditor,
   useSelectionState,
+  useEditorCommands,
+  useEditorShortcuts,
   useViewportState,
   type Editor,
   type Tool,
@@ -149,6 +151,7 @@ function ToolButton({
 
 function EditorToolbar({ editor }: { editor: Editor }) {
   const viewport = useViewportState()
+  const { runCommand } = useEditorCommands()
   const zoomPercent = Math.round(viewport.zoom * 100)
 
   function setTool(tool: Tool) {
@@ -245,7 +248,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         </ToolButton>
         <Button
           className="min-w-16 tabular-nums"
-          onClick={() => editor.zoomTo100()}
+          onClick={() => runCommand("view.zoom100")}
           size="sm"
           type="button"
           variant="ghost"
@@ -258,7 +261,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         >
           <ZoomIn />
         </ToolButton>
-        <ToolButton label="Fit" onClick={() => editor.zoomToFit()}>
+        <ToolButton label="Fit" onClick={() => runCommand("view.zoomFit")}>
           <Maximize2 />
         </ToolButton>
       </div>
@@ -320,46 +323,7 @@ function EditorStatus({ editor }: { editor: Editor }) {
 }
 
 function EditorDemo({ editor }: { editor: Editor }) {
-  useEffect(() => {
-    function isEditableTarget(target: EventTarget | null) {
-      if (!(target instanceof HTMLElement)) {
-        return false
-      }
-
-      return (
-        target.isContentEditable ||
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.tagName === "SELECT"
-      )
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (
-        isEditableTarget(event.target) ||
-        (!event.metaKey && !event.ctrlKey)
-      ) {
-        return
-      }
-
-      const key = event.key.toLowerCase()
-      if (key === "z" && event.shiftKey) {
-        event.preventDefault()
-        editor.redoAction()
-      } else if (key === "z") {
-        event.preventDefault()
-        editor.undoAction()
-      } else if (key === "y") {
-        event.preventDefault()
-        editor.redoAction()
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown)
-    }
-  }, [editor])
+  useEditorShortcuts()
 
   return (
     <div className="flex h-dvh w-dvw flex-col overflow-hidden bg-background text-foreground">

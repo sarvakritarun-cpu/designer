@@ -9,6 +9,10 @@ export type SelectionState = {
   hasSelection: boolean
   selectedNode: SceneNode | null
   selectedNodeType: SceneNode["type"] | null
+  canCreateComponentSet: boolean
+  isComponent: boolean
+  isGroup: boolean
+  isInstance: boolean
 }
 
 export function useSelectionState(): SelectionState {
@@ -17,12 +21,19 @@ export function useSelectionState(): SelectionState {
 
   const selectedIds = Object.freeze([...editor.state.selectedIds])
   const selectedNode = editor.getSelectedNode() ?? null
+  const selectedNodeType = selectedNode?.type ?? null
 
   return {
     selectedIds,
     selectedCount: selectedIds.length,
     hasSelection: selectedIds.length > 0,
     selectedNode,
-    selectedNodeType: selectedNode?.type ?? null,
+    selectedNodeType,
+    canCreateComponentSet:
+      selectedIds.length >= 2 &&
+      selectedIds.every((id) => editor.graph.getNode(id)?.type === "COMPONENT"),
+    isComponent: selectedNodeType === "COMPONENT",
+    isGroup: selectedNodeType === "GROUP",
+    isInstance: selectedNodeType === "INSTANCE",
   }
 }
