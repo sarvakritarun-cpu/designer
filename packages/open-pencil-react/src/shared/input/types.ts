@@ -1,3 +1,10 @@
+import type { VectorNetwork } from "@open-pencil/core/scene-graph"
+import type { Rect } from "@open-pencil/core/types"
+
+export type HandlePosition = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w"
+
+export type CornerPosition = "nw" | "ne" | "se" | "sw"
+
 export type DragOriginal = {
   x: number
   y: number
@@ -34,6 +41,39 @@ export type DragMarquee = {
   startY: number
 }
 
-export type DragState = DragMove | DragPan | DragMarquee
+export type OrigChildState = {
+  x: number
+  y: number
+  width: number
+  height: number
+  vectorNetwork: VectorNetwork | null
+}
+
+export type DragResize = {
+  type: "resize"
+  pointerId: number
+  cursor: string
+  handle: HandlePosition
+  startX: number
+  startY: number
+  origRect: Rect
+  nodeId: string
+  origVectorNetwork: VectorNetwork | null
+  origChildren: Map<string, OrigChildState> | null
+}
+
+export type DragRotate = {
+  type: "rotate"
+  pointerId: number
+  cursor: string
+  nodeId: string
+  centerX: number
+  centerY: number
+  startAngle: number
+  origRotation: number
+}
+
+export type DragState =
+  DragMove | DragPan | DragMarquee | DragResize | DragRotate
 
 export const MOVE_DRAG_START_THRESHOLD_PX = 3

@@ -14,6 +14,17 @@ import {
   handleMoveUp,
   selectionIsLocked,
 } from "../shared/input/move"
+import {
+  commitResizePreview,
+  applyResize,
+  tryStartResize,
+} from "../shared/input/resize"
+import {
+  commitRotationPreview,
+  handleRotateMove,
+  tryStartRotation,
+} from "../shared/input/rotation"
+import { getTransformCursor } from "../shared/input/transform-hover"
 import type { DragPan, DragState } from "../shared/input/types"
 import { createWheelPanZoom } from "../shared/input/wheel"
 import type { UseCanvasInputOptions, UseCanvasInputReturn } from "./types"
@@ -58,12 +69,17 @@ function setCanvasCursor(
   canvas: HTMLCanvasElement,
   drag: DragState | null,
   activeTool: string,
-  spaceHeld: boolean
+  spaceHeld: boolean,
+  cursorOverride: string | null
 ) {
-  if (drag?.type === "pan") {
+  if (drag?.type === "resize" || drag?.type === "rotate") {
+    canvas.style.cursor = drag.cursor
+  } else if (drag?.type === "pan") {
     canvas.style.cursor = "grabbing"
   } else if (activeTool === "HAND" || spaceHeld) {
     canvas.style.cursor = "grab"
+  } else if (cursorOverride) {
+    canvas.style.cursor = cursorOverride
   } else {
     canvas.style.cursor = ""
   }
@@ -76,6 +92,7 @@ export function useCanvasInput(
   const editor = useEditor()
   const optionsRef = useRef(options)
   const dragRef = useRef<DragState | null>(null)
+  const cursorOverrideRef = useRef<string | null>(null)
   const spaceHeldRef = useRef(false)
   const [isPanning, setIsPanning] = useState(false)
   const [cursor, setCursor] = useState<{
@@ -109,12 +126,16 @@ export function useCanvasInput(
         targetCanvas,
         dragRef.current,
         editor.state.activeTool,
-        spaceHeldRef.current
+        spaceHeldRef.current,
+        cursorOverrideRef.current
       )
     }
 
     function setDrag(drag: DragState | null) {
       dragRef.current = drag
+      if (drag) {
+        cursorOverrideRef.current = null
+      }
       setIsPanning(drag?.type === "pan")
       updateCursorStyle()
     }
@@ -138,6 +159,22 @@ export function useCanvasInput(
       sx: number,
       sy: number
     ) {
+      const rotationDrag = tryStartRotation(cx, cy, event.pointerId, editor)
+      if (rotationDrag) {
+        event.preventDefault()
+        setDrag(rotationDrag)
+        capturePointer(event)
+        return
+      }
+
+      const resizeDrag = tryStartResize(cx, cy, event.pointerId, editor)
+      if (resizeDrag) {
+        event.preventDefault()
+        setDrag(resizeDrag)
+        capturePointer(event)
+        return
+      }
+
       const hit = resolveHit(cx, cy, editor, currentHitTests())
 
       if (!hit) {
@@ -201,7 +238,10 @@ export function useCanvasInput(
       const drag = dragRef.current
       if (!drag) {
         if (editor.state.activeTool === "SELECT") {
+          cursorOverrideRef.current = getTransformCursor(cx, cy, editor)
           updateHoveredNode(cx, cy, editor, currentHitTests())
+        } else {
+          cursorOverrideRef.current = null
         }
         updateCursorStyle()
         return
@@ -225,6 +265,16 @@ export function useCanvasInput(
         return
       }
 
+      if (drag.type === "resize" && drag.pointerId === event.pointerId) {
+        applyResize(drag, cx, cy, event.shiftKey, editor)
+        return
+      }
+
+      if (drag.type === "rotate" && drag.pointerId === event.pointerId) {
+        handleRotateMove(drag, cx, cy, event.shiftKey, editor)
+        return
+      }
+
       if (drag.type === "marquee" && drag.pointerId === event.pointerId) {
         handleMarqueeMove(drag, cx, cy, editor)
       }
@@ -237,7 +287,10 @@ export function useCanvasInput(
       }
 
       if (
-        (drag.type === "pan" || drag.type === "marquee") &&
+        (drag.type === "pan" ||
+          drag.type === "marquee" ||
+          drag.type === "resize" ||
+          drag.type === "rotate") &&
         drag.pointerId !== event.pointerId
       ) {
         return
@@ -247,9 +300,14 @@ export function useCanvasInput(
         handleMoveUp(drag, editor)
       } else if (drag.type === "marquee") {
         editor.setMarquee(null)
+      } else if (drag.type === "resize") {
+        commitResizePreview(drag, editor)
+      } else if (drag.type === "rotate") {
+        commitRotationPreview(drag, editor)
       }
 
       releasePointer(event)
+      cursorOverrideRef.current = null
       setDrag(null)
     }
 
@@ -260,6 +318,8 @@ export function useCanvasInput(
 
     function handleMouseLeave() {
       if (!dragRef.current) {
+        cursorOverrideRef.current = null
+        updateCursorStyle()
         editor.setHoveredNode(null)
       }
     }
