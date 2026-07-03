@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
 import { createEditor } from "@open-pencil/core/editor"
 import type { SceneNode } from "@open-pencil/core/scene-graph"
@@ -10,6 +10,8 @@ import { ExportFormatItem, ExportRoot, ExportSettingItem } from "./Export"
 import type { ExportSetting } from "../document"
 
 type ExportNode = SceneNode & { exportSettings?: ExportSetting[] }
+
+afterEach(cleanup)
 
 function wrapper(editor: ReturnType<typeof createEditor>) {
   return function TestWrapper({ children }: { children: ReactNode }) {
