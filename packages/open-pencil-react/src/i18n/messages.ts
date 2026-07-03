@@ -111,9 +111,13 @@ export const messageDefaults = {
   tools: toolMessageDefaults,
 } as const
 
-export type CommandMessages = typeof commandMessageDefaults
-export type MenuMessages = typeof menuMessageDefaults
-export type ToolMessages = typeof toolMessageDefaults
+type MessageMap<T extends Record<string, string>> = {
+  [K in keyof T]: string
+}
+
+export type CommandMessages = MessageMap<typeof commandMessageDefaults>
+export type MenuMessages = MessageMap<typeof menuMessageDefaults>
+export type ToolMessages = MessageMap<typeof toolMessageDefaults>
 
 export type OpenPencilMessages = {
   commands: CommandMessages

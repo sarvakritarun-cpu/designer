@@ -2,7 +2,8 @@ import { useEffect } from "react"
 
 import { useEditor } from "../context"
 import { matchesKeybinding } from "./keybinding"
-import { EDITOR_COMMAND_METADATA } from "./registry"
+import { EDITOR_COMMAND_METADATA, editorCommandMetadata } from "./registry"
+import type { EditorCommandId } from "./types"
 import { useEditorCommands } from "./use"
 
 export type UseEditorShortcutsOptions = {
@@ -39,12 +40,15 @@ export function useEditorShortcuts(options?: UseEditorShortcutsOptions) {
         return
       }
 
-      for (const [id, metadata] of Object.entries(EDITOR_COMMAND_METADATA)) {
+      for (const id of Object.keys(
+        EDITOR_COMMAND_METADATA
+      ) as EditorCommandId[]) {
+        const metadata = editorCommandMetadata(id)
         if (!matchesKeybinding(event, metadata.keybinding)) {
           continue
         }
 
-        if (runCommand(id as keyof typeof EDITOR_COMMAND_METADATA)) {
+        if (runCommand(id)) {
           event.preventDefault()
         }
         return
