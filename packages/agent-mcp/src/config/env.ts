@@ -18,7 +18,9 @@ function readNumber(value: string | undefined, fallback: number) {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-export function readAgentMcpConfig(env: NodeJS.ProcessEnv = process.env) {
+export function readAgentMcpConfig(
+  env: Record<string, string | undefined> = process.env
+) {
   return {
     bridgeHost: env.AGENT_MCP_BRIDGE_HOST ?? DEFAULT_BRIDGE_HOST,
     bridgePort: readNumber(env.AGENT_MCP_BRIDGE_PORT, DEFAULT_BRIDGE_PORT),
