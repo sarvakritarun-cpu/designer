@@ -67,7 +67,7 @@ export function ScrubInputRoot({
   const [draft, setDraft] = useState("")
   const inputRef = useRef<HTMLInputElement | null>(null)
   const mixed = isMixed(value)
-  const numericValue = mixed ? 0 : value
+  const numericValue = typeof value === "number" ? value : 0
   const displayValue = mixed ? "" : String(Math.round(numericValue * 100) / 100)
 
   useEffect(() => {
