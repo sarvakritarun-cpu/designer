@@ -25,6 +25,9 @@ export type UseCanvasReturn = {
 export type UseCanvasInputOptions = {
   enabled?: boolean
   onCursorMove?: (canvasX: number, canvasY: number) => void
+  hitTestSectionTitle?: (canvasX: number, canvasY: number) => SceneNode | null
+  hitTestComponentLabel?: (canvasX: number, canvasY: number) => SceneNode | null
+  hitTestFrameTitle?: (canvasX: number, canvasY: number) => SceneNode | null
 }
 
 export type UseCanvasInputReturn = {

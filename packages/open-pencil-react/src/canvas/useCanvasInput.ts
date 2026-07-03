@@ -1,31 +1,64 @@
-import { useEffect, useMemo, useState, type RefObject } from "react"
-
-import type { Editor } from "@open-pencil/core/editor"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
 import { useEditor } from "../editor/context"
+import { getPointerCoords } from "../shared/input/geometry"
+import { createHitTestFns, resolveHit, updateHoveredNode } from "../shared/input/hit-test"
+import { handleMarqueeMove } from "../shared/input/marquee"
+import {
+  createSelectionMoveDrag,
+  handleMoveMove,
+  handleMoveUp,
+  selectionIsLocked,
+} from "../shared/input/move"
+import type { DragPan, DragState } from "../shared/input/types"
+import { createWheelPanZoom } from "../shared/input/wheel"
 import type { UseCanvasInputOptions, UseCanvasInputReturn } from "./types"
 
-type PanDrag = {
-  pointerId: number
-  lastScreenX: number
-  lastScreenY: number
+function isEditableTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+
+  return (
+    target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT"
+  )
 }
 
-function getPointerCoords(
-  event: PointerEvent | WheelEvent,
-  canvas: HTMLCanvasElement,
-  editor: Editor
+function shouldStartPan(
+  event: PointerEvent,
+  activeTool: string,
+  spaceHeld: boolean
 ) {
-  const rect = canvas.getBoundingClientRect()
-  const sx = event.clientX - rect.left
-  const sy = event.clientY - rect.top
-  const { x: cx, y: cy } = editor.screenToCanvas(sx, sy)
-
-  return { sx, sy, cx, cy }
+  return event.button === 1 || activeTool === "HAND" || spaceHeld
 }
 
-function shouldStartPan(event: PointerEvent, activeTool: string) {
-  return event.button === 1 || activeTool === "HAND" || event.altKey
+function startPanDrag(event: PointerEvent, editorPanX: number, editorPanY: number): DragPan {
+  return {
+    type: "pan",
+    pointerId: event.pointerId,
+    startScreenX: event.clientX,
+    startScreenY: event.clientY,
+    startPanX: editorPanX,
+    startPanY: editorPanY,
+  }
+}
+
+function setCanvasCursor(
+  canvas: HTMLCanvasElement,
+  drag: DragState | null,
+  activeTool: string,
+  spaceHeld: boolean
+) {
+  if (drag?.type === "pan") {
+    canvas.style.cursor = "grabbing"
+  } else if (activeTool === "HAND" || spaceHeld) {
+    canvas.style.cursor = "grab"
+  } else {
+    canvas.style.cursor = ""
+  }
 }
 
 export function useCanvasInput(
@@ -33,6 +66,9 @@ export function useCanvasInput(
   options?: UseCanvasInputOptions
 ): UseCanvasInputReturn {
   const editor = useEditor()
+  const optionsRef = useRef(options)
+  const dragRef = useRef<DragState | null>(null)
+  const spaceHeldRef = useRef(false)
   const [isPanning, setIsPanning] = useState(false)
   const [cursor, setCursor] = useState<{
     canvasX: number | null
@@ -40,29 +76,90 @@ export function useCanvasInput(
   }>({ canvasX: null, canvasY: null })
 
   useEffect(() => {
+    optionsRef.current = options
+  }, [options])
+
+  useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || options?.enabled === false) {
+    if (!canvas || optionsRef.current?.enabled === false) {
       return undefined
     }
+
     const targetCanvas = canvas
+    const wheel = createWheelPanZoom(editor)
 
-    let panDrag: PanDrag | null = null
+    function currentHitTests() {
+      return createHitTestFns(editor, {
+        hitTestSectionTitle: optionsRef.current?.hitTestSectionTitle,
+        hitTestComponentLabel: optionsRef.current?.hitTestComponentLabel,
+        hitTestFrameTitle: optionsRef.current?.hitTestFrameTitle,
+      })
+    }
 
-    function selectAt(event: PointerEvent) {
-      const currentCanvas = canvasRef.current
-      if (!currentCanvas) {
-        return
+    function updateCursorStyle() {
+      setCanvasCursor(
+        targetCanvas,
+        dragRef.current,
+        editor.state.activeTool,
+        spaceHeldRef.current
+      )
+    }
+
+    function setDrag(drag: DragState | null) {
+      dragRef.current = drag
+      setIsPanning(drag?.type === "pan")
+      updateCursorStyle()
+    }
+
+    function capturePointer(event: PointerEvent) {
+      if (!targetCanvas.hasPointerCapture(event.pointerId)) {
+        targetCanvas.setPointerCapture(event.pointerId)
       }
+    }
 
-      const { cx, cy } = getPointerCoords(event, currentCanvas, editor)
-      const hit = editor.graph.hitTestDeep(cx, cy, editor.state.currentPageId)
+    function releasePointer(event: PointerEvent) {
+      if (targetCanvas.hasPointerCapture(event.pointerId)) {
+        targetCanvas.releasePointerCapture(event.pointerId)
+      }
+    }
+
+    function handleSelectPointerDown(
+      event: PointerEvent,
+      cx: number,
+      cy: number,
+      sx: number,
+      sy: number
+    ) {
+      const hit = resolveHit(cx, cy, editor, currentHitTests())
 
       if (!hit) {
-        editor.clearSelection()
+        if (!editor.state.enteredContainerId) {
+          editor.clearSelection()
+          setDrag({
+            type: "marquee",
+            pointerId: event.pointerId,
+            startX: cx,
+            startY: cy,
+          })
+          capturePointer(event)
+        }
         return
       }
 
-      editor.select([hit.id], event.shiftKey)
+      if (!editor.state.selectedIds.has(hit.id) && !event.shiftKey) {
+        editor.select([hit.id])
+      } else if (event.shiftKey) {
+        editor.select([hit.id], true)
+      }
+
+      if (selectionIsLocked(editor)) {
+        return
+      }
+
+      setDrag(
+        createSelectionMoveDrag(cx, cy, sx, sy, editor, event.altKey)
+      )
+      capturePointer(event)
     }
 
     function handlePointerDown(event: PointerEvent) {
@@ -71,88 +168,139 @@ export function useCanvasInput(
       }
 
       targetCanvas.focus()
+      editor.setHoveredNode(null)
+      const { sx, sy, cx, cy } = getPointerCoords(event, targetCanvas, editor)
 
-      if (shouldStartPan(event, editor.state.activeTool)) {
+      if (
+        shouldStartPan(
+          event,
+          editor.state.activeTool,
+          spaceHeldRef.current
+        )
+      ) {
         event.preventDefault()
-        panDrag = {
-          pointerId: event.pointerId,
-          lastScreenX: event.clientX,
-          lastScreenY: event.clientY,
-        }
-        setIsPanning(true)
-        targetCanvas.setPointerCapture(event.pointerId)
+        setDrag(startPanDrag(event, editor.state.panX, editor.state.panY))
+        capturePointer(event)
         return
       }
 
-      if (event.button === 0) {
-        selectAt(event)
+      if (event.button !== 0 || editor.state.activeTool !== "SELECT") {
+        return
       }
+
+      handleSelectPointerDown(event, cx, cy, sx, sy)
     }
 
     function handlePointerMove(event: PointerEvent) {
-      const currentCanvas = canvasRef.current
-      if (!currentCanvas) {
-        return
-      }
-
-      const { cx, cy } = getPointerCoords(event, currentCanvas, editor)
+      const { sx, sy, cx, cy } = getPointerCoords(event, targetCanvas, editor)
       setCursor({ canvasX: cx, canvasY: cy })
-      options?.onCursorMove?.(cx, cy)
+      optionsRef.current?.onCursorMove?.(cx, cy)
 
-      if (!panDrag || panDrag.pointerId !== event.pointerId) {
+      const drag = dragRef.current
+      if (!drag) {
+        if (editor.state.activeTool === "SELECT") {
+          updateHoveredNode(cx, cy, editor, currentHitTests())
+        }
+        updateCursorStyle()
         return
       }
 
       event.preventDefault()
-      editor.pan(
-        event.clientX - panDrag.lastScreenX,
-        event.clientY - panDrag.lastScreenY
-      )
-      panDrag = {
-        pointerId: event.pointerId,
-        lastScreenX: event.clientX,
-        lastScreenY: event.clientY,
-      }
-    }
 
-    function stopPan(event: PointerEvent) {
-      if (!panDrag || panDrag.pointerId !== event.pointerId) {
+      if (drag.type === "pan" && drag.pointerId === event.pointerId) {
+        editor.pan(
+          event.clientX - drag.startScreenX + drag.startPanX - editor.state.panX,
+          event.clientY - drag.startScreenY + drag.startPanY - editor.state.panY
+        )
         return
       }
 
-      if (targetCanvas.hasPointerCapture(event.pointerId)) {
-        targetCanvas.releasePointerCapture(event.pointerId)
+      if (drag.type === "move") {
+        handleMoveMove(drag, cx, cy, sx, sy, editor)
+        return
       }
-      panDrag = null
-      setIsPanning(false)
+
+      if (drag.type === "marquee" && drag.pointerId === event.pointerId) {
+        handleMarqueeMove(drag, cx, cy, editor)
+      }
+    }
+
+    function stopDrag(event: PointerEvent) {
+      const drag = dragRef.current
+      if (!drag) {
+        return
+      }
+
+      if (
+        (drag.type === "pan" || drag.type === "marquee") &&
+        drag.pointerId !== event.pointerId
+      ) {
+        return
+      }
+
+      if (drag.type === "move") {
+        handleMoveUp(drag, editor)
+      } else if (drag.type === "marquee") {
+        editor.setMarquee(null)
+      }
+
+      releasePointer(event)
+      setDrag(null)
     }
 
     function handleWheel(event: WheelEvent) {
-      const currentCanvas = canvasRef.current
-      if (!currentCanvas) {
+      event.preventDefault()
+      wheel.handleWheel(event, targetCanvas)
+    }
+
+    function handleMouseLeave() {
+      if (!dragRef.current) {
+        editor.setHoveredNode(null)
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.code !== "Space" || isEditableTarget(event.target)) {
         return
       }
-
       event.preventDefault()
-      const { sx, sy } = getPointerCoords(event, currentCanvas, editor)
-      editor.applyZoom(event.deltaY, sx, sy)
+      spaceHeldRef.current = true
+      updateCursorStyle()
+    }
+
+    function handleKeyUp(event: KeyboardEvent) {
+      if (event.code !== "Space") {
+        return
+      }
+      spaceHeldRef.current = false
+      updateCursorStyle()
     }
 
     targetCanvas.addEventListener("pointerdown", handlePointerDown)
     targetCanvas.addEventListener("pointermove", handlePointerMove)
-    targetCanvas.addEventListener("pointerup", stopPan)
-    targetCanvas.addEventListener("pointercancel", stopPan)
+    targetCanvas.addEventListener("pointerup", stopDrag)
+    targetCanvas.addEventListener("pointercancel", stopDrag)
+    targetCanvas.addEventListener("mouseleave", handleMouseLeave)
     targetCanvas.addEventListener("wheel", handleWheel, { passive: false })
+    window.addEventListener("pointerup", stopDrag)
+    window.addEventListener("keydown", handleKeyDown)
+    window.addEventListener("keyup", handleKeyUp)
 
     return () => {
       targetCanvas.removeEventListener("pointerdown", handlePointerDown)
       targetCanvas.removeEventListener("pointermove", handlePointerMove)
-      targetCanvas.removeEventListener("pointerup", stopPan)
-      targetCanvas.removeEventListener("pointercancel", stopPan)
+      targetCanvas.removeEventListener("pointerup", stopDrag)
+      targetCanvas.removeEventListener("pointercancel", stopDrag)
+      targetCanvas.removeEventListener("mouseleave", handleMouseLeave)
       targetCanvas.removeEventListener("wheel", handleWheel)
+      window.removeEventListener("pointerup", stopDrag)
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("keyup", handleKeyUp)
+      wheel.cancel()
+      targetCanvas.style.cursor = ""
       setIsPanning(false)
     }
-  }, [canvasRef, editor, options])
+  }, [canvasRef, editor])
 
   return useMemo(
     () => ({
