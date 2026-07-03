@@ -38,6 +38,17 @@ export function isAgentBridgeResponse(
   return typeof response.id === "string" && typeof response.ok === "boolean"
 }
 
+export function isAgentBridgeRequest(
+  value: unknown
+): value is AgentBridgeRequest {
+  if (!value || typeof value !== "object") {
+    return false
+  }
+
+  const request = value as Partial<AgentBridgeRequest>
+  return typeof request.id === "string" && typeof request.method === "string"
+}
+
 export function isAuthenticateResult(
   value: unknown
 ): value is AgentBridgeAuthenticateResult {
@@ -50,4 +61,19 @@ export function isAuthenticateResult(
     typeof result.sessionId === "string" &&
     typeof result.heartbeatIntervalMs === "number"
   )
+}
+
+export function createAgentBridgeSuccessResponse(
+  id: string,
+  result: unknown
+): AgentBridgeSuccessResponse {
+  return { id, ok: true, result }
+}
+
+export function createAgentBridgeErrorResponse(
+  id: string,
+  code: string,
+  message: string
+): AgentBridgeErrorResponse {
+  return { error: { code, message }, id, ok: false }
 }

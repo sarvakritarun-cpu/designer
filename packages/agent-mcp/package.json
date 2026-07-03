@@ -17,13 +17,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "ws": "^8.21.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@eslint/js": "^10",
     "@types/node": "^24",
-    "@types/ws": "^8.18.1",
     "eslint": "^10",
     "globals": "^17",
     "tsdown": "^0.21.7",

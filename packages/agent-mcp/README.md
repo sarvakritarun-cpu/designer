@@ -1,34 +1,50 @@
 # Agent MCP
 
-`@workspace/agent-mcp` is the MCP and local bridge package for external agent harnesses such as Codex, Claude, and Cursor.
+`@workspace/agent-mcp` is the MCP server and browser bridge package used by Designer for external agent runtimes (Codex, Claude, Cursor).
 
-Phase 1 and Phase 2 provide a local MCP stdio server plus a local browser
-WebSocket bridge. The bridge connects one active React editor tab to
-external MCP clients. Design read and mutation tools start in later phases.
+The transport layer is HTTP + SSE only. The bridge exposes a tiny read-only RPC surface for one active editor session.
 
 ## Architecture
 
-```plain text
+```text
 Codex / Claude / Cursor
         |
         | MCP stdio or streamable HTTP
         v
-Agent MCP Server
+Agent MCP Server (stdio process)
         |
-        | WebSocket RPC bridge
+        | HTTP: /agent-bridge/*
         v
-React editor tab
+Browser Bridge Endpoint (local or PartyKit)
         |
-        | React adapter hooks
+        | SSE events + HTTP POST handoff
         v
-OpenPencil core editor
+React editor tab (useAgentBridge)
+        |
+        | read-only handler layer
+        v
+OpenPencil editor model
 ```
+
+## Local endpoints
+
+The HTTP bridge exposes:
+
+- `POST /agent-bridge/auth`
+- `POST /agent-bridge/heartbeat`
+- `POST /agent-bridge/request`
+- `POST /agent-bridge/response`
+- `GET /agent-bridge/stream?sessionId=<session>`
+- `GET /agent-bridge/session`
+
+`/agent-bridge/stream` is an SSE connection for MCP->browser requests.
+`/agent-bridge/request` and `/agent-bridge/response` carry request/response payloads.
 
 ## Package boundaries
 
-- `packages/agent-mcp` owns MCP startup, tool registration, bridge sessions, auth, protocol validation, and server-side forwarding.
-- `packages/open-pencil-react/src/agent` will own active-editor bridge handlers in a later phase.
-- `apps/web/src/agent` will own product wiring and visible connection status in a later phase.
+- `packages/agent-mcp` owns MCP startup, tool registration, bridge session coordinator, and request/response protocol validation.
+- `packages/open-pencil-react/src/agent` owns the browser-side bridge client and read tool handlers.
+- `apps/web/src/agent` owns runtime wiring and status wiring in the app.
 
 ## Local development
 
@@ -46,37 +62,42 @@ bun -F web dev
 
 Defaults:
 
-- Bridge URL: `ws://127.0.0.1:7631`
-- Server host/port env: `AGENT_MCP_BRIDGE_HOST`, `AGENT_MCP_BRIDGE_PORT`
+- Bridge URL: `http://127.0.0.1:7631`
+- Optional remote bridge URL env: `AGENT_MCP_BRIDGE_URL` (example: `https://...`)
+- Bridge host/port env: `AGENT_MCP_BRIDGE_HOST`, `AGENT_MCP_BRIDGE_PORT`
 - Web URL env: `VITE_AGENT_MCP_BRIDGE_URL`
 - Heartbeat env: `AGENT_MCP_HEARTBEAT_INTERVAL_MS`
 - Request timeout env: `AGENT_MCP_REQUEST_TIMEOUT_MS`
 
-The bridge is intended for local development and binds to `127.0.0.1` by
-default. Browser connections are accepted from local origins.
+## PartyKit-ready deployment
 
-## Phase 1-2 scope
+The bridge layer is transport-compatible with external hosts, so you can move it from local loopback to a hosted PartyKit handler without changing client protocol.
+A hosted deployment should keep the same `/agent-bridge/*` route shape and return the same request/response envelopes. Point
+`VITE_AGENT_MCP_BRIDGE_URL` to the deployed HTTPS base for web clients and
+`AGENT_MCP_BRIDGE_URL` for MCP so it sends bridge traffic to the same remote endpoint.
+
+Current phase intentionally has no auth layer and expects secure/private network boundaries.
+
+## Phase 1 scope
 
 Included:
 
-- Workspace package scaffold.
+- Workspace package setup.
 - TypeScript, Vitest, ESLint, and tsdown config.
 - Protocol constants and zod schemas.
 - MCP stdio entrypoint with `ping` and `server_info`.
-- WebSocket bridge server for local browser sessions.
-- One active editor session for v1.
-- Heartbeat, reconnect support, and live bridge status metadata.
+- HTTP/SSE bridge server for local browser sessions.
+- One active editor session with heartbeat + replace behavior.
+- Read-only MCP tools: `describe_scene`, `describe_selection`, `get_node`, and
+  `list_pages`.
 
 Not included:
 
-- Design tools.
-- Document mutations.
-- HTTP MCP transport.
-- Multi-session SaaS routing.
+- Mutation tools.
+- HTTP MCP transport (stdio-first in this phase).
+- AuthN/Z and multi-tenant routing.
 
 ## Protocol contract
-
-The bridge uses JSON-RPC-style request/response messages.
 
 ```ts
 type BridgeRequest = {
@@ -90,18 +111,4 @@ type BridgeResponse =
   | { id: string; ok: false; error: { code: string; message: string } }
 ```
 
-Every request must receive exactly one response with the same `id`. Unknown methods and malformed payloads must return structured errors in later phases.
-
-## First implementation milestone
-
-The first useful product milestone is:
-
-```plain text
-External harness connects to MCP
-+ editor bridge is connected
-+ describe_scene works
-+ set_node_props works
-+ undo_agent_action works
-```
-
-Do not build `render_design` before the read/mutate/undo loop is reliable.
+Every request must receive one response with a matching `id`. Unknown methods and malformed payloads return structured bridge errors.

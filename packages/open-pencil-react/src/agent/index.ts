@@ -1,4 +1,12 @@
 export { useAgentBridge } from "./useAgentBridge"
+export {
+  describeAgentScene,
+  describeAgentSelection,
+  getAgentNode,
+  handleAgentReadRequest,
+  listAgentPages,
+  serializeAgentNode,
+} from "./read"
 export type {
   AgentBridgeOptions,
   AgentBridgeState,
@@ -10,4 +18,11 @@ export type {
   AgentBridgeRequest,
   AgentBridgeResponse,
   AgentBridgeSuccessResponse,
+} from "./protocol"
+export {
+  createAgentBridgeErrorResponse,
+  createAgentBridgeSuccessResponse,
+  isAgentBridgeRequest,
+  isAgentBridgeResponse,
+  isAuthenticateResult,
 } from "./protocol"

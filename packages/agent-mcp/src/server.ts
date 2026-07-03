@@ -6,19 +6,32 @@ import {
   AGENT_MCP_SERVER_NAME,
 } from "./config/constants"
 import { readAgentMcpConfig, type AgentMcpConfig } from "./config/env"
+import { BridgeErrorCode } from "./bridge/errors"
 import { ServerInfoSchema, type ServerInfo } from "./bridge/protocol"
 import {
-  BridgeSessionManager,
   EmptyBridgeSessionSummary,
+  type BridgeSessionCoordinator,
 } from "./bridge/sessions"
 
 export const PHASE_1_TOOL_NAMES = ["ping", "server_info"] as const
+export const PHASE_3_TOOL_NAMES = [
+  "describe_scene",
+  "describe_selection",
+  "get_node",
+  "list_pages",
+] as const
+export const AGENT_MCP_TOOL_NAMES = [
+  ...PHASE_1_TOOL_NAMES,
+  ...PHASE_3_TOOL_NAMES,
+] as const
 
 export type Phase1ToolName = (typeof PHASE_1_TOOL_NAMES)[number]
+export type Phase3ToolName = (typeof PHASE_3_TOOL_NAMES)[number]
+export type AgentMcpToolName = (typeof AGENT_MCP_TOOL_NAMES)[number]
 
 export type AgentMcpServerOptions = {
   config?: AgentMcpConfig
-  sessions?: BridgeSessionManager
+  sessions?: BridgeSessionCoordinator
 }
 
 export type PingResult = {
@@ -39,9 +52,63 @@ function toToolResult(structuredContent: Record<string, unknown>) {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value)
+}
+
+function errorToolResult(code: string, message: string) {
+  return toToolResult({
+    error: { code, message },
+    ok: false,
+  })
+}
+
+function createBridgeRequest(method: string, params?: unknown) {
+  return {
+    id: `mcp_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+    method,
+    params,
+  }
+}
+
+async function forwardReadTool(
+  sessions: BridgeSessionCoordinator | undefined,
+  method: string,
+  params?: unknown
+) {
+  const responsePromise = sessions?.sendToActive(
+    createBridgeRequest(method, params)
+  )
+  if (!responsePromise) {
+    return errorToolResult(
+      BridgeErrorCode.BridgeDisconnected,
+      "No active editor bridge session is connected."
+    )
+  }
+
+  try {
+    const response = await responsePromise
+    if (!response.ok) {
+      return errorToolResult(response.error.code, response.error.message)
+    }
+
+    return toToolResult(
+      isRecord(response.result) ? response.result : { result: response.result }
+    )
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return errorToolResult(
+      message.toLowerCase().includes("timed out")
+        ? BridgeErrorCode.Timeout
+        : BridgeErrorCode.BridgeDisconnected,
+      message
+    )
+  }
+}
+
 export function getServerInfo(
   config = readAgentMcpConfig(),
-  sessions?: BridgeSessionManager
+  sessions?: BridgeSessionCoordinator
 ): ServerInfo {
   const sessionSummary = sessions?.getSummary() ?? EmptyBridgeSessionSummary
 
@@ -107,6 +174,81 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       },
     },
     async () => toToolResult(getServerInfo(config, sessions))
+  )
+
+  const readToolOutputSchema = {
+    children: z.unknown().optional(),
+    currentPage: z.unknown().optional(),
+    currentPageId: z.string().optional(),
+    documentName: z.string().optional(),
+    error: z
+      .object({
+        code: z.string(),
+        message: z.string(),
+      })
+      .optional(),
+    node: z.unknown().optional(),
+    nodeCountsByType: z.record(z.string(), z.number()).optional(),
+    nodes: z.unknown().optional(),
+    ok: z.boolean().optional(),
+    pageCount: z.number().optional(),
+    pages: z.unknown().optional(),
+    parent: z.unknown().nullable().optional(),
+    result: z.unknown().optional(),
+    selectedCount: z.number().optional(),
+    selectedIds: z.array(z.string()).optional(),
+    selection: z.unknown().optional(),
+    totalNodesOnPage: z.number().optional(),
+    tree: z.unknown().optional(),
+    truncated: z.boolean().optional(),
+  }
+
+  server.registerTool(
+    "list_pages",
+    {
+      description:
+        "List available editor pages and identify the active page without mutating editor state.",
+      outputSchema: readToolOutputSchema,
+    },
+    async () => forwardReadTool(sessions, "agent.list_pages")
+  )
+
+  server.registerTool(
+    "get_node",
+    {
+      description: "Return read-only details for one editor scene node by id.",
+      inputSchema: {
+        id: z.string().min(1),
+      },
+      outputSchema: readToolOutputSchema,
+    },
+    async ({ id }) => forwardReadTool(sessions, "agent.get_node", { id })
+  )
+
+  server.registerTool(
+    "describe_selection",
+    {
+      description: "Return read-only details for the current editor selection.",
+      outputSchema: readToolOutputSchema,
+    },
+    async () => forwardReadTool(sessions, "agent.describe_selection")
+  )
+
+  server.registerTool(
+    "describe_scene",
+    {
+      description:
+        "Summarize the current page scene tree, node counts, and selection without mutating editor state.",
+      inputSchema: z
+        .object({
+          maxDepth: z.number().int().positive().max(20).optional(),
+          maxNodes: z.number().int().positive().max(2_000).optional(),
+        })
+        .optional(),
+      outputSchema: readToolOutputSchema,
+    },
+    async (params = {}) =>
+      forwardReadTool(sessions, "agent.describe_scene", params)
   )
 
   return server

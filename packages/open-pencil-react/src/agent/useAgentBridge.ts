@@ -5,9 +5,12 @@ import type { Editor } from "@open-pencil/core/editor"
 
 import {
   isAgentBridgeResponse,
+  isAgentBridgeRequest,
   isAuthenticateResult,
   type AgentBridgeRequest,
+  type AgentBridgeResponse,
 } from "./protocol"
+import { handleAgentReadRequest } from "./read"
 
 export type AgentBridgeStatus =
   | "disabled"
@@ -31,11 +34,15 @@ export type AgentBridgeOptions = {
   reconnect?: boolean
   sessionId?: string
   url?: string | null
-  webSocketFactory?: (url: string) => WebSocket
 }
 
 const DEFAULT_PROTOCOL_VERSION = "0.1.0"
 const DEFAULT_RECONNECT_DELAYS = [250, 500, 1_000, 2_000, 5_000] as const
+
+const BRIDGE_AUTH_PATH = "/agent-bridge/auth"
+const BRIDGE_HEARTBEAT_PATH = "/agent-bridge/heartbeat"
+const BRIDGE_REQUEST_PATH = "/agent-bridge/response"
+const BRIDGE_STREAM_PATH = "/agent-bridge/stream"
 
 function createSessionId() {
   const random =
@@ -53,8 +60,33 @@ function createRequest(method: string, params?: unknown): AgentBridgeRequest {
   }
 }
 
-function defaultWebSocketFactory(url: string) {
-  return new WebSocket(url)
+function normalizeBridgeUrl(url: string) {
+  return url.replace(/\/$/, "")
+}
+
+function toErrorState(error: string, sessionId: string) {
+  return {
+    connectedAt: null,
+    error,
+    sessionId,
+    status: "error" as const,
+  }
+}
+
+async function postBridgeMessage(url: string, path: string, message: unknown) {
+  const response = await fetch(`${normalizeBridgeUrl(url)}${path}`, {
+    body: JSON.stringify(message),
+    headers: {
+      "content-type": "application/json",
+    },
+    method: "POST",
+  })
+
+  if (!response.ok) {
+    throw new Error(`Bridge request failed with status ${response.status}`)
+  }
+
+  return response.json()
 }
 
 export function useAgentBridge(
@@ -80,7 +112,6 @@ export function useAgentBridge(
     const url = options.url
     const clientName = options.clientName ?? "open-pencil-react"
     const protocolVersion = options.protocolVersion ?? DEFAULT_PROTOCOL_VERSION
-    const webSocketFactory = options.webSocketFactory ?? defaultWebSocketFactory
 
     if (!enabled) {
       setState({
@@ -102,13 +133,13 @@ export function useAgentBridge(
       return undefined
     }
 
-    const bridgeUrl = url
-    let stopped = false
-    let socket: WebSocket | null = null
+    const bridgeUrl = normalizeBridgeUrl(url)
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+    let stopped = false
+    let stream: EventSource | null = null
     let reconnectAttempt = 0
-    let authRequestId: string | null = null
+    let activeSessionId: string | null = null
     let shouldReconnect = true
 
     function clearTimers() {
@@ -120,25 +151,6 @@ export function useAgentBridge(
         clearTimeout(reconnectTimer)
         reconnectTimer = null
       }
-    }
-
-    function send(request: AgentBridgeRequest) {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify(request))
-      }
-    }
-
-    function startHeartbeat(intervalMs: number) {
-      if (heartbeatTimer) {
-        clearInterval(heartbeatTimer)
-      }
-      heartbeatTimer = setInterval(() => {
-        send(
-          createRequest("bridge.heartbeat", {
-            sessionId,
-          })
-        )
-      }, intervalMs)
     }
 
     function scheduleReconnect() {
@@ -154,7 +166,133 @@ export function useAgentBridge(
       reconnectTimer = setTimeout(connect, delay)
     }
 
-    function connect() {
+    function closeStream() {
+      if (stream) {
+        stream.close()
+        stream = null
+      }
+    }
+
+    function startHeartbeat(intervalMs: number) {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer)
+      }
+
+      heartbeatTimer = setInterval(() => {
+        if (stopped || !activeSessionId) {
+          return
+        }
+
+        void postBridgeMessage(bridgeUrl, BRIDGE_HEARTBEAT_PATH, {
+          id: `hb_${Date.now()}`,
+          method: "bridge.heartbeat",
+          params: { sessionId: activeSessionId },
+        })
+      }, intervalMs)
+    }
+
+    function sendResponse(response: AgentBridgeResponse) {
+      if (stopped || !activeSessionId) {
+        return
+      }
+
+      void postBridgeMessage(bridgeUrl, BRIDGE_REQUEST_PATH, response).catch(
+        (error) => {
+          if (stopped) {
+            return
+          }
+
+          setState((current) =>
+            current.status === "error"
+              ? current
+              : toErrorState(String(error), sessionId)
+          )
+        }
+      )
+    }
+
+    function handleBridgeRequest(event: MessageEvent) {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(event.data)
+      } catch {
+        setState((current) =>
+          current.status === "error"
+            ? current
+            : toErrorState(
+                "Agent bridge returned invalid request payload.",
+                sessionId
+              )
+        )
+        return
+      }
+
+      if (!isAgentBridgeRequest(parsed)) {
+        setState((current) =>
+          current.status === "error"
+            ? current
+            : toErrorState("Agent bridge sent an invalid request.", sessionId)
+        )
+        return
+      }
+
+      if (!activeSessionId) {
+        return
+      }
+
+      const response = handleAgentReadRequest(editor, parsed)
+      sendResponse(response)
+    }
+
+    function connectToStream(authenticatedSessionId: string) {
+      const query = encodeURIComponent(authenticatedSessionId)
+      const streamUrl = `${bridgeUrl}${BRIDGE_STREAM_PATH}?sessionId=${query}`
+      const eventSource = new EventSource(streamUrl)
+      stream = eventSource
+
+      eventSource.addEventListener("request", handleBridgeRequest)
+
+      eventSource.addEventListener("session-replaced", () => {
+        shouldReconnect = false
+        closeStream()
+        setState({
+          connectedAt: null,
+          error: "Agent bridge session was replaced by a newer client.",
+          sessionId,
+          status: "error",
+        })
+      })
+
+      eventSource.addEventListener("open", () => {
+        if (stopped) {
+          return
+        }
+        setState({
+          connectedAt: Date.now(),
+          error: null,
+          sessionId,
+          status: "connected",
+        })
+      })
+
+      eventSource.onerror = () => {
+        if (stopped) {
+          return
+        }
+
+        closeStream()
+
+        setState((current) => ({
+          connectedAt: null,
+          error: current.status === "error" ? current.error : null,
+          sessionId,
+          status: current.status === "error" ? "error" : "disconnected",
+        }))
+        scheduleReconnect()
+      }
+    }
+
+    async function connect() {
       if (stopped) {
         return
       }
@@ -166,139 +304,96 @@ export function useAgentBridge(
         status: "connecting",
       })
 
-      socket = webSocketFactory(bridgeUrl)
-
-      socket.addEventListener("open", () => {
-        if (stopped) {
-          return
-        }
-
-        setState({
-          connectedAt: null,
-          error: null,
-          sessionId,
-          status: "authenticating",
-        })
-
-        const request = createRequest("bridge.authenticate", {
+      try {
+        const authRequest = createRequest("bridge.authenticate", {
           clientName,
           protocolVersion,
           sessionId,
         })
-        authRequestId = request.id
-        send(request)
-      })
+        const parsed = await postBridgeMessage(
+          bridgeUrl,
+          BRIDGE_AUTH_PATH,
+          authRequest
+        )
 
-      socket.addEventListener("message", (event) => {
         if (stopped) {
-          return
-        }
-
-        let parsed: unknown
-        try {
-          parsed = JSON.parse(String(event.data))
-        } catch {
-          shouldReconnect = false
-          setState({
-            connectedAt: null,
-            error: "Agent bridge returned malformed JSON.",
-            sessionId,
-            status: "error",
-          })
-          socket?.close()
           return
         }
 
         if (!isAgentBridgeResponse(parsed)) {
-          shouldReconnect = false
-          setState({
-            connectedAt: null,
-            error: "Agent bridge returned an invalid response.",
-            sessionId,
-            status: "error",
-          })
-          socket?.close()
+          setState(
+            toErrorState(
+              "Agent bridge returned an invalid authentication response.",
+              sessionId
+            )
+          )
           return
         }
 
-        if (parsed.id !== authRequestId) {
+        if (parsed.id !== authRequest.id) {
+          setState(
+            toErrorState(
+              "Agent bridge returned an unexpected response id.",
+              sessionId
+            )
+          )
           return
         }
 
         if (!parsed.ok) {
-          shouldReconnect = false
-          setState({
-            connectedAt: null,
-            error: parsed.error.message,
-            sessionId,
-            status: "error",
-          })
-          socket?.close()
+          setState(toErrorState(parsed.error.message, sessionId))
           return
         }
 
         if (!isAuthenticateResult(parsed.result)) {
-          shouldReconnect = false
-          setState({
-            connectedAt: null,
-            error: "Agent bridge returned an invalid auth result.",
-            sessionId,
-            status: "error",
-          })
-          socket?.close()
+          setState(
+            toErrorState(
+              "Agent bridge returned an invalid auth result.",
+              sessionId
+            )
+          )
           return
         }
 
         reconnectAttempt = 0
-        setState({
-          connectedAt: Date.now(),
-          error: null,
-          sessionId,
-          status: "connected",
-        })
+        activeSessionId = parsed.result.sessionId
+        shouldReconnect = true
+
+        connectToStream(activeSessionId)
         startHeartbeat(parsed.result.heartbeatIntervalMs)
-      })
-
-      socket.addEventListener("close", () => {
+      } catch (error) {
         if (stopped) {
           return
         }
 
-        if (heartbeatTimer) {
-          clearInterval(heartbeatTimer)
-          heartbeatTimer = null
-        }
-
-        setState((current) => ({
-          connectedAt: null,
-          error: current.status === "error" ? current.error : null,
-          sessionId,
-          status: current.status === "error" ? "error" : "disconnected",
-        }))
-        scheduleReconnect()
-      })
-
-      socket.addEventListener("error", () => {
-        if (stopped) {
-          return
-        }
+        const message =
+          error instanceof Error
+            ? error.message
+            : `Agent bridge ${error ? String(error) : "failed"}`
 
         setState({
           connectedAt: null,
-          error: "Agent bridge WebSocket error.",
+          error: message,
           sessionId,
           status: "error",
         })
-      })
+        scheduleReconnect()
+      }
     }
 
-    connect()
+    setState({
+      connectedAt: null,
+      error: null,
+      sessionId,
+      status: "authenticating",
+    })
+    void connect()
 
     return () => {
       stopped = true
+      shouldReconnect = false
       clearTimers()
-      socket?.close()
-      socket = null
+      closeStream()
     }
   }, [
     editor,
@@ -307,7 +402,6 @@ export function useAgentBridge(
     options.protocolVersion,
     options.reconnect,
     options.url,
-    options.webSocketFactory,
     sessionId,
   ])
 

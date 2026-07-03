@@ -7,6 +7,7 @@ import {
   AGENT_MCP_SERVER_NAME,
 } from "../src/config/constants"
 import {
+  AGENT_MCP_TOOL_NAMES,
   PHASE_1_TOOL_NAMES,
   createAgentMcpServer,
   getPingResult,
@@ -17,7 +18,7 @@ import { BridgeSessionManager } from "../src/bridge/sessions"
 const clients: Client[] = []
 const servers: Awaited<ReturnType<typeof createConnectedServer>>[] = []
 
-async function createConnectedServer() {
+async function createConnectedServer(sessions?: BridgeSessionManager) {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair()
   const server = createAgentMcpServer({
@@ -27,6 +28,7 @@ async function createConnectedServer() {
       heartbeatIntervalMs: 5_000,
       requestTimeoutMs: 15_000,
     },
+    sessions,
   })
   const client = new Client({ name: "agent-mcp-test-client", version: "0.0.0" })
   await Promise.all([
@@ -75,7 +77,7 @@ describe("agent MCP Phase 1 server", () => {
 
   it("returns connected bridge session metadata", () => {
     const sessions = new BridgeSessionManager()
-    sessions.activate("session_1", () => {}, 100)
+    sessions.activate("session_1", () => {}, undefined, 100)
     sessions.touch("session_1", 150)
 
     expect(
@@ -102,14 +104,18 @@ describe("agent MCP Phase 1 server", () => {
     })
   })
 
-  it("registers exactly the Phase 1 tools", async () => {
+  it("keeps Phase 1 tool names stable", () => {
+    expect(PHASE_1_TOOL_NAMES).toEqual(["ping", "server_info"])
+  })
+
+  it("registers exactly the supported MCP tools", async () => {
     const server = await createConnectedServer()
     servers.push(server)
     const client = clients[0]
     const listed = await client.listTools()
 
     expect(listed.tools.map((tool) => tool.name).sort()).toEqual(
-      [...PHASE_1_TOOL_NAMES].sort()
+      [...AGENT_MCP_TOOL_NAMES].sort()
     )
   })
 
@@ -137,5 +143,53 @@ describe("agent MCP Phase 1 server", () => {
         requestTimeoutMs: 15_000,
       })
     )
+  })
+
+  it("returns bridge disconnected for read tools without an active editor", async () => {
+    const server = await createConnectedServer(new BridgeSessionManager())
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({ name: "list_pages" })
+
+    expect(result.structuredContent).toEqual({
+      error: {
+        code: "BRIDGE_DISCONNECTED",
+        message: "No active editor bridge session is connected.",
+      },
+      ok: false,
+    })
+  })
+
+  it("forwards read tools to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.get_node",
+          params: { id: "node_1" },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            node: { id: "node_1", name: "Node 1", type: "RECTANGLE" },
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: { id: "node_1" },
+      name: "get_node",
+    })
+
+    expect(result.structuredContent).toEqual({
+      node: { id: "node_1", name: "Node 1", type: "RECTANGLE" },
+    })
   })
 })

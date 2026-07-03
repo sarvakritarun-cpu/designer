@@ -1,3 +1,5 @@
+import type { BridgeRequest, BridgeResponse } from "./protocol"
+
 export type BridgeSessionState = "connected" | "disconnected"
 
 export type BridgeSessionSummary = {
@@ -14,19 +16,34 @@ export const EmptyBridgeSessionSummary = {
   state: "disconnected",
 } satisfies BridgeSessionSummary
 
+export interface BridgeSessionCoordinator {
+  getSummary(): BridgeSessionSummary
+  sendToActive(request: BridgeRequest): Promise<BridgeResponse> | null
+}
+
 export type BridgeSessionClose = (code: number, reason: string) => void
+
+export type BridgeSessionSender = (
+  request: BridgeRequest
+) => Promise<BridgeResponse>
 
 type ActiveBridgeSession = {
   close: BridgeSessionClose
   connectedAt: number
   lastSeenAt: number
+  send?: BridgeSessionSender
   sessionId: string
 }
 
 export class BridgeSessionManager {
   private active: ActiveBridgeSession | null = null
 
-  activate(sessionId: string, close: BridgeSessionClose, now = Date.now()) {
+  activate(
+    sessionId: string,
+    close: BridgeSessionClose,
+    sender?: BridgeSessionSender,
+    now = Date.now()
+  ) {
     const previous = this.active
     if (previous && previous.sessionId !== sessionId) {
       previous.close(4000, "SESSION_REPLACED")
@@ -36,12 +53,16 @@ export class BridgeSessionManager {
       close,
       connectedAt: now,
       lastSeenAt: now,
+      send: sender,
       sessionId,
     }
   }
 
-  clear(sessionId: string) {
-    if (this.active?.sessionId === sessionId) {
+  clear(sessionId: string, close?: BridgeSessionClose) {
+    if (
+      this.active?.sessionId === sessionId &&
+      (!close || this.active.close === close)
+    ) {
       this.active = null
     }
   }
@@ -59,6 +80,10 @@ export class BridgeSessionManager {
 
   getActiveSessionId() {
     return this.active?.sessionId ?? null
+  }
+
+  sendToActive(request: BridgeRequest) {
+    return this.active?.send?.(request) ?? null
   }
 
   getSummary(): BridgeSessionSummary {
