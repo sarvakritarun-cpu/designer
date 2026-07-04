@@ -25,17 +25,20 @@ export const PHASE_4_TOOL_NAMES = [
   "undo_agent_action",
 ] as const
 export const PHASE_5_TOOL_NAMES = ["batch_update"] as const
+export const PHASE_6_TOOL_NAMES = ["create_node", "delete_node"] as const
 export const AGENT_MCP_TOOL_NAMES = [
   ...PHASE_1_TOOL_NAMES,
   ...PHASE_3_TOOL_NAMES,
   ...PHASE_4_TOOL_NAMES,
   ...PHASE_5_TOOL_NAMES,
+  ...PHASE_6_TOOL_NAMES,
 ] as const
 
 export type Phase1ToolName = (typeof PHASE_1_TOOL_NAMES)[number]
 export type Phase3ToolName = (typeof PHASE_3_TOOL_NAMES)[number]
 export type Phase4ToolName = (typeof PHASE_4_TOOL_NAMES)[number]
 export type Phase5ToolName = (typeof PHASE_5_TOOL_NAMES)[number]
+export type Phase6ToolName = (typeof PHASE_6_TOOL_NAMES)[number]
 export type AgentMcpToolName = (typeof AGENT_MCP_TOOL_NAMES)[number]
 
 export type AgentMcpServerOptions = {
@@ -231,6 +234,28 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       })
     ),
   }
+  const createNodeOutputSchema = {
+    ...readToolOutputSchema,
+    canUndoAfter: z.boolean(),
+    canUndoBefore: z.boolean(),
+    createdNodeId: z.string(),
+    node: z.unknown().nullable(),
+    parentId: z.string(),
+    sceneVersionAfter: z.number(),
+    sceneVersionBefore: z.number(),
+    selectedIds: z.array(z.string()),
+    success: z.boolean(),
+  }
+  const deleteNodeOutputSchema = {
+    ...readToolOutputSchema,
+    canUndoAfter: z.boolean(),
+    canUndoBefore: z.boolean(),
+    deletedNodeIds: z.array(z.string()),
+    sceneVersionAfter: z.number(),
+    sceneVersionBefore: z.number(),
+    skippedLockedNodeIds: z.array(z.string()),
+    success: z.boolean(),
+  }
   const undoOutputSchema = {
     ...readToolOutputSchema,
     canUndoAfter: z.boolean(),
@@ -321,6 +346,56 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     async (args: {
       operations: Array<{ id: string; props: Record<string, unknown> }>
     }) => forwardReadTool(sessions, "agent.batch_update", args)
+  )
+
+  server.registerTool(
+    "create_node",
+    {
+      description:
+        "Create one basic design node in the connected editor and select it.",
+      inputSchema: {
+        height: z.number().optional(),
+        parentId: z.string().min(1).optional(),
+        props: z.record(z.string(), z.unknown()).optional(),
+        type: z.enum([
+          "FRAME",
+          "RECTANGLE",
+          "ELLIPSE",
+          "LINE",
+          "POLYGON",
+          "STAR",
+          "TEXT",
+        ]),
+        width: z.number().optional(),
+        x: z.number().optional(),
+        y: z.number().optional(),
+      },
+      outputSchema: createNodeOutputSchema,
+    },
+    async (args: {
+      height?: number
+      parentId?: string
+      props?: Record<string, unknown>
+      type:
+        "FRAME" | "RECTANGLE" | "ELLIPSE" | "LINE" | "POLYGON" | "STAR" | "TEXT"
+      width?: number
+      x?: number
+      y?: number
+    }) => forwardReadTool(sessions, "agent.create_node", args)
+  )
+
+  server.registerTool(
+    "delete_node",
+    {
+      description:
+        "Delete one or more explicit node ids from the connected editor.",
+      inputSchema: {
+        ids: z.array(z.string().min(1)).min(1),
+      },
+      outputSchema: deleteNodeOutputSchema,
+    },
+    async (args: { ids: string[] }) =>
+      forwardReadTool(sessions, "agent.delete_node", args)
   )
 
   server.registerTool(

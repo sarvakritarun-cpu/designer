@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   handleAgentBatchUpdate,
+  handleAgentCreateNode,
+  handleAgentDeleteNode,
   handleAgentSetNodeProps,
   handleAgentUndoAction,
 } from "./modify"
@@ -29,6 +31,333 @@ function createFixtureEditor() {
 }
 
 describe("agent mutation handlers", () => {
+  it("creates each supported node type on the current page and selects it", () => {
+    const editor = createEditor()
+    const supportedTypes = [
+      "FRAME",
+      "RECTANGLE",
+      "ELLIPSE",
+      "LINE",
+      "POLYGON",
+      "STAR",
+      "TEXT",
+    ] as const
+
+    editor.undo.clear()
+
+    for (const type of supportedTypes) {
+      const response = handleAgentCreateNode(editor, {
+        id: `req_create_${type}`,
+        method: "agent.create_node",
+        params: { type, x: 12, y: 24 },
+      })
+
+      expect(response).toMatchObject({
+        id: `req_create_${type}`,
+        ok: true,
+        result: {
+          canUndoAfter: true,
+          canUndoBefore: expect.any(Boolean),
+          createdNodeId: expect.any(String),
+          parentId: editor.state.currentPageId,
+          success: true,
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error("expected create_node to succeed")
+      }
+
+      const { createdNodeId } = response.result as { createdNodeId: string }
+      const node = editor.graph.getNode(createdNodeId)
+      expect(node).toMatchObject({
+        parentId: editor.state.currentPageId,
+        type,
+        x: 12,
+        y: 24,
+        width: type === "TEXT" ? 160 : 100,
+        height: type === "TEXT" ? 40 : 100,
+      })
+      expect([...editor.state.selectedIds]).toEqual([createdNodeId])
+    }
+  })
+
+  it("creates a child text node with safe props and undoes the creation", () => {
+    const editor = createEditor()
+    const frameId = editor.createShape("FRAME", 0, 0, 320, 200)
+    editor.select([frameId])
+    editor.undo.clear()
+
+    const response = handleAgentCreateNode(editor, {
+      id: "req_create_text",
+      method: "agent.create_node",
+      params: {
+        parentId: frameId,
+        props: {
+          fontFamily: "Inter",
+          fontSize: 18,
+          name: "Title",
+          text: "Hello Phase 6",
+        },
+        type: "TEXT",
+        x: 20,
+        y: 16,
+        width: 180,
+      },
+    })
+
+    expect(response).toMatchObject({
+      ok: true,
+      result: {
+        canUndoAfter: true,
+        canUndoBefore: false,
+        parentId: frameId,
+        selectedIds: [expect.any(String)],
+      },
+    })
+    if (!response.ok) {
+      throw new Error("expected create_node to succeed")
+    }
+
+    const { createdNodeId } = response.result as { createdNodeId: string }
+    expect(editor.graph.getNode(createdNodeId)).toMatchObject({
+      fontSize: 18,
+      name: "Title",
+      parentId: frameId,
+      text: "Hello Phase 6",
+      type: "TEXT",
+      width: 180,
+      height: 40,
+    })
+    expect(editor.graph.getNode(frameId)?.childIds).toContain(createdNodeId)
+
+    const undoResponse = handleAgentUndoAction(editor, {
+      id: "req_create_undo",
+      method: "agent.undo_agent_action",
+    })
+
+    expect(undoResponse).toMatchObject({
+      ok: true,
+      result: { undoPerformed: true },
+    })
+    expect(editor.graph.getNode(createdNodeId)).toBeUndefined()
+    expect([...editor.state.selectedIds]).toEqual([frameId])
+  })
+
+  it("rejects invalid create_node requests before mutating the scene", () => {
+    const editor = createEditor()
+    const rectId = editor.createShape("RECTANGLE", 0, 0, 100, 100)
+    const frameId = editor.createShape("FRAME", 120, 0, 100, 100)
+    editor.updateNode(frameId, { locked: true })
+    editor.undo.clear()
+    const beforeScene = JSON.stringify(
+      [...editor.graph.getAllNodes()].map((node) => ({
+        id: node.id,
+        childIds: node.childIds,
+        locked: node.locked,
+        parentId: node.parentId,
+        type: node.type,
+      }))
+    )
+
+    const invalidRequests = [
+      {
+        params: { type: "VECTOR" },
+        message:
+          "create_node type must be one of FRAME, RECTANGLE, ELLIPSE, LINE, POLYGON, STAR, or TEXT.",
+      },
+      {
+        params: { type: "RECTANGLE", width: 0 },
+        message: "create_node width must be greater than 0.",
+      },
+      {
+        params: { parentId: "missing", type: "RECTANGLE" },
+        code: "NODE_NOT_FOUND",
+        message: "Parent node not found: missing",
+      },
+      {
+        params: { parentId: rectId, type: "TEXT" },
+        message: `Parent node ${rectId} cannot contain created nodes.`,
+      },
+      {
+        params: { parentId: frameId, type: "TEXT" },
+        code: "LOCKED_NODE",
+        message: `Parent node is locked: ${frameId}`,
+      },
+      {
+        params: { props: { text: "Nope" }, type: "RECTANGLE" },
+        message: "Property text is not allowed for node type RECTANGLE.",
+      },
+    ]
+
+    for (const [index, item] of invalidRequests.entries()) {
+      const response = handleAgentCreateNode(editor, {
+        id: `req_create_invalid_${index}`,
+        method: "agent.create_node",
+        params: item.params,
+      })
+
+      expect(response).toEqual({
+        error: {
+          code: item.code ?? "INVALID_REQUEST",
+          message: item.message,
+        },
+        id: `req_create_invalid_${index}`,
+        ok: false,
+      })
+    }
+
+    expect(
+      JSON.stringify(
+        [...editor.graph.getAllNodes()].map((node) => ({
+          id: node.id,
+          childIds: node.childIds,
+          locked: node.locked,
+          parentId: node.parentId,
+          type: node.type,
+        }))
+      )
+    ).toBe(beforeScene)
+    expect(editor.undo.canUndo).toBe(false)
+  })
+
+  it("deletes explicit node ids, skips locked targets, and restores on undo", () => {
+    const { editor, rectId, textId } = createFixtureEditor()
+    editor.updateNode(textId, { locked: true })
+    editor.select([rectId, textId])
+    editor.undo.clear()
+
+    const response = handleAgentDeleteNode(editor, {
+      id: "req_delete_1",
+      method: "agent.delete_node",
+      params: { ids: [rectId, textId] },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_delete_1",
+      ok: true,
+      result: {
+        canUndoAfter: true,
+        canUndoBefore: false,
+        deletedNodeIds: [rectId],
+        skippedLockedNodeIds: [textId],
+        success: true,
+      },
+    })
+    expect(editor.graph.getNode(rectId)).toBeUndefined()
+    expect(editor.graph.getNode(textId)).toBeDefined()
+    expect([...editor.state.selectedIds]).toEqual([textId])
+
+    const undoResponse = handleAgentUndoAction(editor, {
+      id: "req_delete_undo",
+      method: "agent.undo_agent_action",
+    })
+
+    expect(undoResponse).toMatchObject({
+      ok: true,
+      result: { undoPerformed: true },
+    })
+    expect(editor.graph.getNode(rectId)).toMatchObject({
+      name: "Card",
+      type: "RECTANGLE",
+    })
+    expect([...editor.state.selectedIds]).toEqual([rectId, textId])
+  })
+
+  it("deletes multiple sibling subtrees and restores parent order", () => {
+    const editor = createEditor()
+    const firstId = editor.createShape("RECTANGLE", 0, 0, 100, 80)
+    const frameId = editor.createShape("FRAME", 120, 0, 120, 100)
+    const childId = editor.createShape("TEXT", 10, 10, 80, 40, frameId)
+    const thirdId = editor.createShape("ELLIPSE", 260, 0, 100, 80)
+    const pageId = editor.state.currentPageId
+    const beforeOrder = [...(editor.graph.getNode(pageId)?.childIds ?? [])]
+    editor.select([childId, thirdId])
+    editor.undo.clear()
+
+    const response = handleAgentDeleteNode(editor, {
+      id: "req_delete_order",
+      method: "agent.delete_node",
+      params: { ids: [firstId, frameId] },
+    })
+
+    expect(response).toMatchObject({
+      ok: true,
+      result: {
+        deletedNodeIds: [firstId, frameId],
+        skippedLockedNodeIds: [],
+      },
+    })
+    expect(editor.graph.getNode(firstId)).toBeUndefined()
+    expect(editor.graph.getNode(frameId)).toBeUndefined()
+    expect(editor.graph.getNode(childId)).toBeUndefined()
+    expect(editor.graph.getNode(pageId)?.childIds).toEqual([thirdId])
+    expect([...editor.state.selectedIds]).toEqual([thirdId])
+
+    handleAgentUndoAction(editor, {
+      id: "req_delete_order_undo",
+      method: "agent.undo_agent_action",
+    })
+
+    expect(editor.graph.getNode(pageId)?.childIds).toEqual(beforeOrder)
+    expect(editor.graph.getNode(childId)).toMatchObject({
+      parentId: frameId,
+      type: "TEXT",
+    })
+    expect([...editor.state.selectedIds]).toEqual([childId, thirdId])
+  })
+
+  it("rejects unsafe delete_node requests before mutating the scene", () => {
+    const editor = createEditor()
+    const frameId = editor.createShape("FRAME", 0, 0, 200, 160)
+    const childId = editor.createShape("RECTANGLE", 10, 10, 40, 40, frameId)
+    const beforeScene = JSON.stringify([...editor.graph.getAllNodes()])
+
+    const invalidRequests = [
+      {
+        params: { ids: [] },
+        message:
+          "delete_node ids must be a non-empty array of non-empty strings.",
+      },
+      {
+        params: { ids: [frameId, frameId] },
+        message: `delete_node ids contains duplicate node id ${frameId}.`,
+      },
+      {
+        params: { ids: ["missing"] },
+        code: "NODE_NOT_FOUND",
+        message: "Node not found: missing",
+      },
+      {
+        params: { ids: [editor.state.currentPageId] },
+        message: `delete_node cannot delete root or page node: ${editor.state.currentPageId}`,
+      },
+      {
+        params: { ids: [frameId, childId] },
+        message: `delete_node cannot target both ancestor ${frameId} and descendant ${childId}.`,
+      },
+    ]
+
+    for (const [index, item] of invalidRequests.entries()) {
+      const response = handleAgentDeleteNode(editor, {
+        id: `req_delete_invalid_${index}`,
+        method: "agent.delete_node",
+        params: item.params,
+      })
+
+      expect(response).toEqual({
+        error: {
+          code: item.code ?? "INVALID_REQUEST",
+          message: item.message,
+        },
+        id: `req_delete_invalid_${index}`,
+        ok: false,
+      })
+    }
+
+    expect(JSON.stringify([...editor.graph.getAllNodes()])).toBe(beforeScene)
+  })
+
   it("batch updates multiple nodes and reports per-operation results", () => {
     const { editor, rectId, textId } = createFixtureEditor()
 

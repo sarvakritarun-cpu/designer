@@ -11,6 +11,7 @@ import {
   PHASE_1_TOOL_NAMES,
   PHASE_4_TOOL_NAMES,
   PHASE_5_TOOL_NAMES,
+  PHASE_6_TOOL_NAMES,
   createAgentMcpServer,
   getPingResult,
   getServerInfo,
@@ -116,6 +117,10 @@ describe("agent MCP Phase 1 server", () => {
 
   it("keeps Phase 5 tool names stable", () => {
     expect(PHASE_5_TOOL_NAMES).toEqual(["batch_update"])
+  })
+
+  it("keeps Phase 6 tool names stable", () => {
+    expect(PHASE_6_TOOL_NAMES).toEqual(["create_node", "delete_node"])
   })
 
   it("registers exactly the supported MCP tools", async () => {
@@ -323,6 +328,114 @@ describe("agent MCP Phase 1 server", () => {
       ],
       sceneVersionAfter: 3,
       sceneVersionBefore: 1,
+      success: true,
+    })
+  })
+
+  it("forwards create_node to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.create_node",
+          params: {
+            parentId: "page_1",
+            props: { name: "Title", text: "Hello" },
+            type: "TEXT",
+            width: 200,
+            x: 10,
+            y: 20,
+          },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            canUndoAfter: true,
+            canUndoBefore: false,
+            createdNodeId: "node_1",
+            node: { id: "node_1", type: "TEXT" },
+            parentId: "page_1",
+            sceneVersionAfter: 2,
+            sceneVersionBefore: 1,
+            selectedIds: ["node_1"],
+            success: true,
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: {
+        parentId: "page_1",
+        props: { name: "Title", text: "Hello" },
+        type: "TEXT",
+        width: 200,
+        x: 10,
+        y: 20,
+      },
+      name: "create_node",
+    })
+
+    expect(result.structuredContent).toEqual({
+      canUndoAfter: true,
+      canUndoBefore: false,
+      createdNodeId: "node_1",
+      node: { id: "node_1", type: "TEXT" },
+      parentId: "page_1",
+      sceneVersionAfter: 2,
+      sceneVersionBefore: 1,
+      selectedIds: ["node_1"],
+      success: true,
+    })
+  })
+
+  it("forwards delete_node to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.delete_node",
+          params: { ids: ["node_1", "node_2"] },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            canUndoAfter: true,
+            canUndoBefore: false,
+            deletedNodeIds: ["node_1"],
+            sceneVersionAfter: 4,
+            sceneVersionBefore: 3,
+            skippedLockedNodeIds: ["node_2"],
+            success: true,
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: { ids: ["node_1", "node_2"] },
+      name: "delete_node",
+    })
+
+    expect(result.structuredContent).toEqual({
+      canUndoAfter: true,
+      canUndoBefore: false,
+      deletedNodeIds: ["node_1"],
+      sceneVersionAfter: 4,
+      sceneVersionBefore: 3,
+      skippedLockedNodeIds: ["node_2"],
       success: true,
     })
   })

@@ -30,6 +30,26 @@ type BatchUpdateOperationResult = {
   index: number
 }
 
+type CreateNodeType =
+  "FRAME" | "RECTANGLE" | "ELLIPSE" | "LINE" | "POLYGON" | "STAR" | "TEXT"
+
+type CreateNodeParams = {
+  height: number
+  parentId: string
+  props: Record<string, unknown>
+  type: CreateNodeType
+  width: number
+  x: number
+  y: number
+}
+
+type DeletedNodeEntry = {
+  id: string
+  parentId: string
+  parentIndex: number
+  snapshots: Map<string, SceneNode>
+}
+
 const ALLOWED_TEXT_KEYS = new Set([
   "fills",
   "fontFamily",
@@ -61,6 +81,18 @@ const ALLOWED_COMMON_KEYS = new Set([
   "width",
   "height",
 ])
+
+const CREATE_NODE_TYPES = new Set<CreateNodeType>([
+  "FRAME",
+  "RECTANGLE",
+  "ELLIPSE",
+  "LINE",
+  "POLYGON",
+  "STAR",
+  "TEXT",
+])
+
+const CREATE_PARENT_TYPES = new Set(["CANVAS", "FRAME", "GROUP", "SECTION"])
 
 const VALIDATORS: Record<string, (value: unknown) => value is unknown> = {
   fills: Array.isArray,
@@ -132,10 +164,41 @@ type ValidateNodePatchResult =
       error: AgentBridgeResponse
     }
 
+type ValidatePropsResult =
+  | {
+      ok: true
+      changedKeys: string[]
+      patch: NodePatch
+    }
+  | {
+      ok: false
+      error: AgentBridgeResponse
+    }
+
 type BatchUpdateParamsResult =
   | {
       ok: true
       operations: BatchUpdateOperationInput[]
+    }
+  | {
+      ok: false
+      error: AgentBridgeResponse
+    }
+
+type CreateNodeParamsResult =
+  | {
+      ok: true
+      params: CreateNodeParams
+    }
+  | {
+      ok: false
+      error: AgentBridgeResponse
+    }
+
+type DeleteNodeParamsResult =
+  | {
+      ok: true
+      ids: string[]
     }
   | {
       ok: false
@@ -213,6 +276,39 @@ function ensureSetNodePropsParams(
   }
 }
 
+function allowedPropsForNodeType(type: SceneNode["type"]) {
+  return type === "TEXT" ? ALLOWED_TEXT_KEYS : ALLOWED_COMMON_KEYS
+}
+
+function validateAllowedProps(
+  request: AgentBridgeRequest,
+  nodeType: SceneNode["type"],
+  props: Record<string, unknown>
+) {
+  const allowed = allowedPropsForNodeType(nodeType)
+
+  for (const [key, value] of Object.entries(props)) {
+    if (!allowed.has(key)) {
+      return createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        `Property ${key} is not allowed for node type ${nodeType}.`
+      )
+    }
+
+    const validate = VALIDATORS[key]
+    if (!validate?.(value)) {
+      return createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        `Invalid value for property ${key}.`
+      )
+    }
+  }
+
+  return null
+}
+
 function isJsonEqual(left: unknown, right: unknown) {
   if (Object.is(left, right)) {
     return true
@@ -237,25 +333,12 @@ function isJsonEqual(left: unknown, right: unknown) {
   }
 }
 
-function validateNodePatch(
-  editor: Editor,
+function validatePropsForNodeType(
   request: AgentBridgeRequest,
-  nodeId: string,
+  node: SceneNode,
   props: Record<string, unknown>
-): ValidateNodePatchResult {
-  const node = editor.graph.getNode(nodeId)
-  if (!node) {
-    return {
-      ok: false,
-      error: createAgentBridgeErrorResponse(
-        request.id,
-        "NODE_NOT_FOUND",
-        `Node not found: ${nodeId}`
-      ),
-    }
-  }
-
-  const allowed = node.type === "TEXT" ? ALLOWED_TEXT_KEYS : ALLOWED_COMMON_KEYS
+): ValidatePropsResult {
+  const allowed = allowedPropsForNodeType(node.type)
 
   for (const [key, value] of Object.entries(props)) {
     if (!allowed.has(key)) {
@@ -292,14 +375,329 @@ function validateNodePatch(
     }
   }
 
+  return { changedKeys, ok: true, patch }
+}
+
+function validateNodePatch(
+  editor: Editor,
+  request: AgentBridgeRequest,
+  nodeId: string,
+  props: Record<string, unknown>
+): ValidateNodePatchResult {
+  const node = editor.graph.getNode(nodeId)
+  if (!node) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "NODE_NOT_FOUND",
+        `Node not found: ${nodeId}`
+      ),
+    }
+  }
+
+  const propsResult = validatePropsForNodeType(request, node, props)
+  if (!propsResult.ok) {
+    return propsResult
+  }
+
   return {
     ok: true,
     operation: {
-      changedKeys,
+      changedKeys: propsResult.changedKeys,
       id: nodeId,
-      patch,
+      patch: propsResult.patch,
     },
   }
+}
+
+function finiteNumberOrDefault(value: unknown, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback
+}
+
+function positiveNumberOrDefault(value: unknown, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : fallback
+}
+
+function ensureCreateNodeParams(
+  editor: Editor,
+  request: AgentBridgeRequest
+): CreateNodeParamsResult {
+  if (!isRecord(request.params)) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "create_node requires a type."
+      ),
+    }
+  }
+
+  const params = request.params
+  if (
+    typeof params.type !== "string" ||
+    !CREATE_NODE_TYPES.has(params.type as CreateNodeType)
+  ) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "create_node type must be one of FRAME, RECTANGLE, ELLIPSE, LINE, POLYGON, STAR, or TEXT."
+      ),
+    }
+  }
+
+  const parentId =
+    params.parentId === undefined
+      ? editor.state.currentPageId
+      : typeof params.parentId === "string" && params.parentId.length > 0
+        ? params.parentId
+        : null
+
+  if (!parentId) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "create_node parentId must be a non-empty string when provided."
+      ),
+    }
+  }
+
+  const parent = editor.graph.getNode(parentId)
+  if (!parent) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "NODE_NOT_FOUND",
+        `Parent node not found: ${parentId}`
+      ),
+    }
+  }
+
+  if (!CREATE_PARENT_TYPES.has(parent.type)) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        `Parent node ${parentId} cannot contain created nodes.`
+      ),
+    }
+  }
+
+  if (parent.locked) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "LOCKED_NODE",
+        `Parent node is locked: ${parentId}`
+      ),
+    }
+  }
+
+  for (const [key, value] of [
+    ["x", params.x],
+    ["y", params.y],
+    ["width", params.width],
+    ["height", params.height],
+  ] as const) {
+    if (
+      value !== undefined &&
+      (typeof value !== "number" || !Number.isFinite(value))
+    ) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `create_node ${key} must be a finite number.`
+        ),
+      }
+    }
+  }
+
+  for (const [key, value] of [
+    ["width", params.width],
+    ["height", params.height],
+  ] as const) {
+    if (value !== undefined && typeof value === "number" && value <= 0) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `create_node ${key} must be greater than 0.`
+        ),
+      }
+    }
+  }
+
+  if (params.props !== undefined && !isRecord(params.props)) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "create_node props must be an object when provided."
+      ),
+    }
+  }
+
+  const type = params.type as CreateNodeType
+  const defaultWidth = type === "TEXT" ? 160 : 100
+  const defaultHeight = type === "TEXT" ? 40 : 100
+
+  return {
+    ok: true,
+    params: {
+      height: positiveNumberOrDefault(params.height, defaultHeight),
+      parentId,
+      props: params.props ? { ...params.props } : {},
+      type,
+      width: positiveNumberOrDefault(params.width, defaultWidth),
+      x: finiteNumberOrDefault(params.x, 0),
+      y: finiteNumberOrDefault(params.y, 0),
+    },
+  }
+}
+
+function ensureDeleteNodeParams(
+  request: AgentBridgeRequest
+): DeleteNodeParamsResult {
+  if (!isRecord(request.params) || !Array.isArray(request.params.ids)) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "delete_node requires a non-empty ids array."
+      ),
+    }
+  }
+
+  const ids = request.params.ids
+  if (
+    ids.length === 0 ||
+    ids.some((id) => typeof id !== "string" || id.length === 0)
+  ) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "delete_node ids must be a non-empty array of non-empty strings."
+      ),
+    }
+  }
+
+  const uniqueIds: string[] = []
+  const seenIds = new Set<string>()
+  for (const id of ids) {
+    if (seenIds.has(id)) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `delete_node ids contains duplicate node id ${id}.`
+        ),
+      }
+    }
+    seenIds.add(id)
+    uniqueIds.push(id)
+  }
+
+  return { ids: uniqueIds, ok: true }
+}
+
+function serializeMutationNode(node: SceneNode) {
+  return {
+    childIds: [...node.childIds],
+    height: node.height,
+    id: node.id,
+    locked: node.locked,
+    name: node.name,
+    parentId: node.parentId,
+    type: node.type,
+    visible: node.visible,
+    width: node.width,
+    x: node.x,
+    y: node.y,
+  }
+}
+
+function snapshotSubtree(editor: Editor, rootId: string) {
+  const snapshots = new Map<string, SceneNode>()
+  const walk = (id: string) => {
+    const node = editor.graph.getNode(id)
+    if (!node) {
+      return
+    }
+
+    snapshots.set(id, structuredClone(node))
+    for (const childId of node.childIds) {
+      walk(childId)
+    }
+  }
+
+  walk(rootId)
+  return snapshots
+}
+
+function restoreSubtree(
+  editor: Editor,
+  snapshot: SceneNode,
+  parentId: string,
+  snapshots: Map<string, SceneNode>,
+  parentIndex?: number
+) {
+  const { childIds, ...rest } = snapshot
+  editor.graph.createNode(snapshot.type, parentId, {
+    ...rest,
+    id: snapshot.id,
+  })
+
+  if (parentIndex !== undefined) {
+    editor.graph.insertChildAt(snapshot.id, parentId, parentIndex)
+  }
+
+  for (const childId of childIds) {
+    const child = snapshots.get(childId)
+    if (child) {
+      restoreSubtree(editor, child, snapshot.id, snapshots)
+    }
+  }
+}
+
+function restoreDeletedEntries(
+  editor: Editor,
+  entries: DeletedNodeEntry[],
+  selection: Set<string>
+) {
+  for (const entry of [...entries].sort(
+    (left, right) => left.parentIndex - right.parentIndex
+  )) {
+    const snapshot = entry.snapshots.get(entry.id)
+    if (snapshot && !editor.graph.getNode(entry.id)) {
+      restoreSubtree(
+        editor,
+        snapshot,
+        entry.parentId,
+        entry.snapshots,
+        entry.parentIndex
+      )
+    }
+  }
+
+  editor.select([...selection])
 }
 
 function collectOperations(
@@ -428,6 +826,216 @@ function ensureBatchUpdateParams(
   }
 
   return { ok: true, operations }
+}
+
+export function handleAgentCreateNode(
+  editor: Editor,
+  request: AgentBridgeRequest
+): AgentBridgeResponse {
+  const paramsResult = ensureCreateNodeParams(editor, request)
+  if (!paramsResult.ok) {
+    return paramsResult.error
+  }
+
+  const params = paramsResult.params
+  const propsError = validateAllowedProps(
+    request,
+    params.type as SceneNode["type"],
+    params.props
+  )
+  if (propsError) {
+    return propsError
+  }
+
+  const beforeCanUndo = editor.undo.canUndo
+  const beforeSceneVersion = editor.state.sceneVersion
+  const beforeSelection = new Set(editor.state.selectedIds)
+  let createdNodeId = ""
+
+  editor.undo.runBatch("Agent create_node", () => {
+    createdNodeId = editor.createShape(
+      params.type,
+      params.x,
+      params.y,
+      params.width,
+      params.height,
+      params.parentId
+    )
+
+    const node = editor.graph.getNode(createdNodeId)
+    if (node && Object.keys(params.props).length > 0) {
+      const propsResult = validatePropsForNodeType(request, node, params.props)
+      if (!propsResult.ok) {
+        throw new Error(
+          propsResult.error.ok
+            ? "Invalid create_node props."
+            : propsResult.error.error.message
+        )
+      }
+
+      if (propsResult.changedKeys.length > 0) {
+        editor.updateNodeWithUndo(
+          createdNodeId,
+          propsResult.patch as Partial<SceneNode>,
+          "Agent create_node"
+        )
+      }
+    }
+
+    editor.pushUndoEntry({
+      label: "Agent create_node selection",
+      forward: () => {
+        editor.select([createdNodeId])
+      },
+      inverse: () => {
+        editor.select([...beforeSelection])
+      },
+    })
+  })
+
+  editor.select([createdNodeId])
+  editor.requestRender()
+
+  const node = editor.graph.getNode(createdNodeId)
+  return createAgentBridgeSuccessResponse(request.id, {
+    canUndoAfter: editor.undo.canUndo,
+    canUndoBefore: beforeCanUndo,
+    createdNodeId,
+    node: node ? serializeMutationNode(node) : null,
+    parentId: params.parentId,
+    sceneVersionAfter: editor.state.sceneVersion,
+    sceneVersionBefore: beforeSceneVersion,
+    selectedIds: [...editor.state.selectedIds],
+    success: true,
+  })
+}
+
+export function handleAgentDeleteNode(
+  editor: Editor,
+  request: AgentBridgeRequest
+): AgentBridgeResponse {
+  const paramsResult = ensureDeleteNodeParams(request)
+  if (!paramsResult.ok) {
+    return paramsResult.error
+  }
+
+  const skippedLockedNodeIds: string[] = []
+  const deleteIds: string[] = []
+
+  for (const id of paramsResult.ids) {
+    const node = editor.graph.getNode(id)
+    if (!node) {
+      return createAgentBridgeErrorResponse(
+        request.id,
+        "NODE_NOT_FOUND",
+        `Node not found: ${id}`
+      )
+    }
+
+    if (id === editor.graph.rootId || node.type === "CANVAS") {
+      return createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        `delete_node cannot delete root or page node: ${id}`
+      )
+    }
+
+    if (node.locked) {
+      skippedLockedNodeIds.push(id)
+      continue
+    }
+
+    deleteIds.push(id)
+  }
+
+  for (const id of deleteIds) {
+    for (const otherId of deleteIds) {
+      if (id !== otherId && editor.graph.isDescendant(otherId, id)) {
+        return createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `delete_node cannot target both ancestor ${id} and descendant ${otherId}.`
+        )
+      }
+    }
+  }
+
+  const beforeCanUndo = editor.undo.canUndo
+  const beforeSceneVersion = editor.state.sceneVersion
+  const beforeSelection = new Set(editor.state.selectedIds)
+
+  if (deleteIds.length === 0) {
+    return createAgentBridgeSuccessResponse(request.id, {
+      canUndoAfter: editor.undo.canUndo,
+      canUndoBefore: beforeCanUndo,
+      deletedNodeIds: [],
+      sceneVersionAfter: editor.state.sceneVersion,
+      sceneVersionBefore: beforeSceneVersion,
+      skippedLockedNodeIds,
+      success: true,
+    })
+  }
+
+  const entries: DeletedNodeEntry[] = []
+  const deletedSubtreeIds = new Set<string>()
+
+  for (const id of deleteIds) {
+    const node = editor.graph.getNode(id)
+    const parentId = node?.parentId
+    const parent = parentId ? editor.graph.getNode(parentId) : null
+    if (!node || !parentId || !parent) {
+      return createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        `delete_node cannot delete node without a valid parent: ${id}`
+      )
+    }
+
+    const snapshots = snapshotSubtree(editor, id)
+    for (const snapshotId of snapshots.keys()) {
+      deletedSubtreeIds.add(snapshotId)
+    }
+
+    entries.push({
+      id,
+      parentId,
+      parentIndex: parent.childIds.indexOf(id),
+      snapshots,
+    })
+  }
+
+  const afterSelection = new Set(
+    [...beforeSelection].filter((id) => !deletedSubtreeIds.has(id))
+  )
+
+  for (const id of [...deleteIds].reverse()) {
+    editor.graph.deleteNode(id)
+  }
+  editor.select([...afterSelection])
+
+  editor.pushUndoEntry({
+    label: "Agent delete_node",
+    forward: () => {
+      for (const id of [...deleteIds].reverse()) {
+        editor.graph.deleteNode(id)
+      }
+      editor.select([...afterSelection])
+    },
+    inverse: () => {
+      restoreDeletedEntries(editor, entries, beforeSelection)
+    },
+  })
+  editor.requestRender()
+
+  return createAgentBridgeSuccessResponse(request.id, {
+    canUndoAfter: editor.undo.canUndo,
+    canUndoBefore: beforeCanUndo,
+    deletedNodeIds: deleteIds,
+    sceneVersionAfter: editor.state.sceneVersion,
+    sceneVersionBefore: beforeSceneVersion,
+    skippedLockedNodeIds,
+    success: true,
+  })
 }
 
 export function handleAgentBatchUpdate(
@@ -570,6 +1178,14 @@ export function handleAgentMutationRequest(
   editor: Editor,
   request: AgentBridgeRequest
 ): AgentBridgeResponse | null {
+  if (request.method === "agent.create_node") {
+    return handleAgentCreateNode(editor, request)
+  }
+
+  if (request.method === "agent.delete_node") {
+    return handleAgentDeleteNode(editor, request)
+  }
+
   if (request.method === "agent.batch_update") {
     return handleAgentBatchUpdate(editor, request)
   }
