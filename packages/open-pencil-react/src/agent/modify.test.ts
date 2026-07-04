@@ -1,7 +1,11 @@
 import { createEditor, type Editor } from "@open-pencil/core/editor"
 import { describe, expect, it } from "vitest"
 
-import { handleAgentSetNodeProps, handleAgentUndoAction } from "./modify"
+import {
+  handleAgentBatchUpdate,
+  handleAgentSetNodeProps,
+  handleAgentUndoAction,
+} from "./modify"
 
 function createFixtureEditor() {
   const editor = createEditor()
@@ -25,6 +29,215 @@ function createFixtureEditor() {
 }
 
 describe("agent mutation handlers", () => {
+  it("batch updates multiple nodes and reports per-operation results", () => {
+    const { editor, rectId, textId } = createFixtureEditor()
+
+    const beforeSceneVersion = editor.state.sceneVersion
+    const response = handleAgentBatchUpdate(editor, {
+      id: "req_batch_1",
+      method: "agent.batch_update",
+      params: {
+        operations: [
+          { id: rectId, props: { opacity: 0.75, x: 24 } },
+          { id: textId, props: { text: "Updated", fontSize: 20 } },
+        ],
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_batch_1",
+      ok: true,
+      result: {
+        changedNodeIds: [rectId, textId],
+        operationResults: [
+          {
+            changed: true,
+            changedKeys: ["opacity", "x"],
+            id: rectId,
+            index: 0,
+          },
+          {
+            changed: true,
+            changedKeys: ["text", "fontSize"],
+            id: textId,
+            index: 1,
+          },
+        ],
+        sceneVersionBefore: beforeSceneVersion,
+        sceneVersionAfter: expect.any(Number),
+        success: true,
+      },
+    })
+    expect(editor.graph.getNode(rectId)).toMatchObject({ opacity: 0.75, x: 24 })
+    expect(editor.graph.getNode(textId)).toMatchObject({
+      fontSize: 20,
+      text: "Updated",
+    })
+  })
+
+  it("undoes a batch update as one transaction", () => {
+    const { editor, rectId, textId } = createFixtureEditor()
+    editor.undo.clear()
+
+    const response = handleAgentBatchUpdate(editor, {
+      id: "req_batch_undo",
+      method: "agent.batch_update",
+      params: {
+        operations: [
+          { id: rectId, props: { opacity: 0.5 } },
+          { id: textId, props: { text: "Batch text" } },
+        ],
+      },
+    })
+
+    expect(response).toMatchObject({
+      ok: true,
+      result: {
+        canUndoAfter: true,
+        canUndoBefore: false,
+        changedNodeIds: [rectId, textId],
+      },
+    })
+    expect(editor.graph.getNode(rectId)?.opacity).toBe(0.5)
+    expect(editor.graph.getNode(textId)?.text).toBe("Batch text")
+
+    const undoResponse = handleAgentUndoAction(editor, {
+      id: "req_batch_undo_action",
+      method: "agent.undo_agent_action",
+    })
+
+    expect(undoResponse).toMatchObject({
+      id: "req_batch_undo_action",
+      ok: true,
+      result: {
+        undoPerformed: true,
+      },
+    })
+    expect(editor.graph.getNode(rectId)?.opacity).toBe(1)
+    expect(editor.graph.getNode(textId)?.text).toBe("Hello")
+  })
+
+  it("rejects invalid batch operations before mutating any node", () => {
+    const { editor, rectId, textId } = createFixtureEditor()
+    const beforeRect = JSON.stringify(editor.graph.getNode(rectId))
+    const beforeText = JSON.stringify(editor.graph.getNode(textId))
+
+    const response = handleAgentBatchUpdate(editor, {
+      id: "req_batch_invalid",
+      method: "agent.batch_update",
+      params: {
+        operations: [
+          { id: rectId, props: { opacity: 0.25 } },
+          { id: textId, props: { fontSize: -1 } },
+        ],
+      },
+    })
+
+    expect(response).toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Invalid value for property fontSize.",
+      },
+      id: "req_batch_invalid",
+      ok: false,
+    })
+    expect(JSON.stringify(editor.graph.getNode(rectId))).toBe(beforeRect)
+    expect(JSON.stringify(editor.graph.getNode(textId))).toBe(beforeText)
+  })
+
+  it("rejects missing batch node ids before mutating any node", () => {
+    const { editor, rectId } = createFixtureEditor()
+    const beforeRect = JSON.stringify(editor.graph.getNode(rectId))
+
+    const response = handleAgentBatchUpdate(editor, {
+      id: "req_batch_missing",
+      method: "agent.batch_update",
+      params: {
+        operations: [
+          { id: rectId, props: { opacity: 0.25 } },
+          { id: "missing", props: { opacity: 0.75 } },
+        ],
+      },
+    })
+
+    expect(response).toEqual({
+      error: {
+        code: "NODE_NOT_FOUND",
+        message: "Node not found: missing",
+      },
+      id: "req_batch_missing",
+      ok: false,
+    })
+    expect(JSON.stringify(editor.graph.getNode(rectId))).toBe(beforeRect)
+  })
+
+  it("rejects duplicate batch node ids", () => {
+    const { editor, rectId } = createFixtureEditor()
+
+    const response = handleAgentBatchUpdate(editor, {
+      id: "req_batch_duplicate",
+      method: "agent.batch_update",
+      params: {
+        operations: [
+          { id: rectId, props: { opacity: 0.25 } },
+          { id: rectId, props: { x: 40 } },
+        ],
+      },
+    })
+
+    expect(response).toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: `batch_update operation 1 duplicates node id ${rectId}.`,
+      },
+      id: "req_batch_duplicate",
+      ok: false,
+    })
+    expect(editor.graph.getNode(rectId)).toMatchObject({
+      opacity: 1,
+      x: 10,
+    })
+  })
+
+  it("reports no-op batch operations without creating extra changes", () => {
+    const { editor, rectId, textId } = createFixtureEditor()
+
+    const response = handleAgentBatchUpdate(editor, {
+      id: "req_batch_noop",
+      method: "agent.batch_update",
+      params: {
+        operations: [
+          { id: rectId, props: { opacity: 1 } },
+          { id: textId, props: { name: "Caption" } },
+        ],
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_batch_noop",
+      ok: true,
+      result: {
+        changedNodeIds: [textId],
+        operationResults: [
+          {
+            changed: false,
+            changedKeys: [],
+            id: rectId,
+            index: 0,
+          },
+          {
+            changed: true,
+            changedKeys: ["name"],
+            id: textId,
+            index: 1,
+          },
+        ],
+      },
+    })
+    expect(editor.graph.getNode(rectId)?.opacity).toBe(1)
+    expect(editor.graph.getNode(textId)?.name).toBe("Caption")
+  })
+
   it("updates selected node properties and tracks scene version", () => {
     const { editor, rectId } = createFixtureEditor()
     editor.state.selectedIds = new Set([rectId])
@@ -157,7 +370,9 @@ describe("agent mutation handlers", () => {
 
   it("undoes the last agent mutation", () => {
     const { editor, rectId } = createFixtureEditor()
-    handleAgentSetNodeProps(editor, {
+    editor.undo.clear()
+
+    const setResponse = handleAgentSetNodeProps(editor, {
       id: "req_set_6",
       method: "agent.set_node_props",
       params: {
@@ -167,6 +382,15 @@ describe("agent mutation handlers", () => {
     })
     const withChange = editor.graph.getNode(rectId)?.opacity
     expect(withChange).toBe(0.4)
+    expect(setResponse).toMatchObject({
+      id: "req_set_6",
+      ok: true,
+      result: {
+        canUndoAfter: true,
+        canUndoBefore: false,
+        changedNodeIds: [rectId],
+      },
+    })
 
     const undoResponse = handleAgentUndoAction(editor, {
       id: "req_undo_1",
@@ -182,7 +406,7 @@ describe("agent mutation handlers", () => {
         undoPerformed: true,
       },
     })
-    expect(editor.graph.getNode(rectId)?.opacity).toBe(0.4)
+    expect(editor.graph.getNode(rectId)?.opacity).toBe(1)
   })
 
   it("returns NO_UNDO when no undo action is available", () => {

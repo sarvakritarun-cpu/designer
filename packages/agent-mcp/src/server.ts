@@ -24,15 +24,18 @@ export const PHASE_4_TOOL_NAMES = [
   "set_node_props",
   "undo_agent_action",
 ] as const
+export const PHASE_5_TOOL_NAMES = ["batch_update"] as const
 export const AGENT_MCP_TOOL_NAMES = [
   ...PHASE_1_TOOL_NAMES,
   ...PHASE_3_TOOL_NAMES,
   ...PHASE_4_TOOL_NAMES,
+  ...PHASE_5_TOOL_NAMES,
 ] as const
 
 export type Phase1ToolName = (typeof PHASE_1_TOOL_NAMES)[number]
 export type Phase3ToolName = (typeof PHASE_3_TOOL_NAMES)[number]
 export type Phase4ToolName = (typeof PHASE_4_TOOL_NAMES)[number]
+export type Phase5ToolName = (typeof PHASE_5_TOOL_NAMES)[number]
 export type AgentMcpToolName = (typeof AGENT_MCP_TOOL_NAMES)[number]
 
 export type AgentMcpServerOptions = {
@@ -217,6 +220,17 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     sceneVersionBefore: z.number(),
     success: z.boolean(),
   }
+  const batchUpdateOutputSchema = {
+    ...setNodePropsOutputSchema,
+    operationResults: z.array(
+      z.object({
+        changed: z.boolean(),
+        changedKeys: z.array(z.string()),
+        id: z.string(),
+        index: z.number(),
+      })
+    ),
+  }
   const undoOutputSchema = {
     ...readToolOutputSchema,
     canUndoAfter: z.boolean(),
@@ -285,6 +299,28 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     },
     async (args: { ids?: string[]; props: Record<string, unknown> }) =>
       forwardReadTool(sessions, "agent.set_node_props", args)
+  )
+
+  server.registerTool(
+    "batch_update",
+    {
+      description:
+        "Apply multiple validated node property updates in one undoable editor transaction.",
+      inputSchema: {
+        operations: z
+          .array(
+            z.object({
+              id: z.string().min(1),
+              props: z.record(z.string(), z.unknown()),
+            })
+          )
+          .min(1),
+      },
+      outputSchema: batchUpdateOutputSchema,
+    },
+    async (args: {
+      operations: Array<{ id: string; props: Record<string, unknown> }>
+    }) => forwardReadTool(sessions, "agent.batch_update", args)
   )
 
   server.registerTool(

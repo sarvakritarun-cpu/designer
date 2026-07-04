@@ -13,8 +13,21 @@ type AgentBridgeParams = Record<string, unknown>
 type NodePatch = Record<string, unknown>
 
 type MutationOperation = {
+  changedKeys: string[]
   id: string
   patch: NodePatch
+}
+
+type BatchUpdateOperationInput = {
+  id: string
+  props: Record<string, unknown>
+}
+
+type BatchUpdateOperationResult = {
+  changed: boolean
+  changedKeys: string[]
+  id: string
+  index: number
 }
 
 const ALLOWED_TEXT_KEYS = new Set([
@@ -103,6 +116,26 @@ type CollectOperationsResult =
   | {
       ok: true
       operations: MutationOperation[]
+    }
+  | {
+      ok: false
+      error: AgentBridgeResponse
+    }
+
+type ValidateNodePatchResult =
+  | {
+      ok: true
+      operation: MutationOperation
+    }
+  | {
+      ok: false
+      error: AgentBridgeResponse
+    }
+
+type BatchUpdateParamsResult =
+  | {
+      ok: true
+      operations: BatchUpdateOperationInput[]
     }
   | {
       ok: false
@@ -204,6 +237,71 @@ function isJsonEqual(left: unknown, right: unknown) {
   }
 }
 
+function validateNodePatch(
+  editor: Editor,
+  request: AgentBridgeRequest,
+  nodeId: string,
+  props: Record<string, unknown>
+): ValidateNodePatchResult {
+  const node = editor.graph.getNode(nodeId)
+  if (!node) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "NODE_NOT_FOUND",
+        `Node not found: ${nodeId}`
+      ),
+    }
+  }
+
+  const allowed = node.type === "TEXT" ? ALLOWED_TEXT_KEYS : ALLOWED_COMMON_KEYS
+
+  for (const [key, value] of Object.entries(props)) {
+    if (!allowed.has(key)) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `Property ${key} is not allowed for node type ${node.type}.`
+        ),
+      }
+    }
+
+    const validate = VALIDATORS[key]
+    if (!validate?.(value)) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `Invalid value for property ${key}.`
+        ),
+      }
+    }
+  }
+
+  const patch: NodePatch = {}
+  const changedKeys: string[] = []
+  const current = node as SceneNode & Record<string, unknown>
+  for (const [key, value] of Object.entries(props)) {
+    if (!isJsonEqual(current[key], value)) {
+      patch[key] = value
+      changedKeys.push(key)
+    }
+  }
+
+  return {
+    ok: true,
+    operation: {
+      changedKeys,
+      id: nodeId,
+      patch,
+    },
+  }
+}
+
 function collectOperations(
   editor: Editor,
   request: AgentBridgeRequest
@@ -237,62 +335,161 @@ function collectOperations(
 
     seenIds.add(nodeId)
 
-    const node = editor.graph.getNode(nodeId)
-    if (!node) {
-      return {
-        ok: false,
-        error: createAgentBridgeErrorResponse(
-          request.id,
-          "NODE_NOT_FOUND",
-          `Node not found: ${nodeId}`
-        ),
-      }
+    const operationResult = validateNodePatch(editor, request, nodeId, props)
+    if (!operationResult.ok) {
+      return operationResult
     }
 
-    const allowed =
-      node.type === "TEXT" ? ALLOWED_TEXT_KEYS : ALLOWED_COMMON_KEYS
-
-    for (const [key, value] of Object.entries(props)) {
-      if (!allowed.has(key)) {
-        return {
-          ok: false,
-          error: createAgentBridgeErrorResponse(
-            request.id,
-            "INVALID_REQUEST",
-            `Property ${key} is not allowed for node type ${node.type}.`
-          ),
-        }
-      }
-
-      const validate = VALIDATORS[key]
-      if (!validate?.(value)) {
-        return {
-          ok: false,
-          error: createAgentBridgeErrorResponse(
-            request.id,
-            "INVALID_REQUEST",
-            `Invalid value for property ${key}.`
-          ),
-        }
-      }
-    }
-
-    const patch: NodePatch = {}
-    let hasChange = false
-    const current = node as SceneNode & Record<string, unknown>
-    for (const [key, value] of Object.entries(props)) {
-      if (!isJsonEqual(current[key], value)) {
-        hasChange = true
-        patch[key] = value
-      }
-    }
-
-    if (hasChange) {
-      operations.push({ id: nodeId, patch })
+    if (operationResult.operation.changedKeys.length > 0) {
+      operations.push(operationResult.operation)
     }
   }
 
   return { operations, ok: true }
+}
+
+function ensureBatchUpdateParams(
+  request: AgentBridgeRequest
+): BatchUpdateParamsResult {
+  if (!isRecord(request.params)) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "batch_update requires an operations array."
+      ),
+    }
+  }
+
+  const rawOperations = request.params.operations
+  if (!Array.isArray(rawOperations) || rawOperations.length === 0) {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "batch_update requires a non-empty operations array."
+      ),
+    }
+  }
+
+  const operations: BatchUpdateOperationInput[] = []
+  const seenIds = new Set<string>()
+
+  for (const [index, rawOperation] of rawOperations.entries()) {
+    if (!isRecord(rawOperation)) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `batch_update operation ${index} must be an object.`
+        ),
+      }
+    }
+
+    const { id, props } = rawOperation
+    if (typeof id !== "string" || id.length === 0) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `batch_update operation ${index} requires a non-empty string id.`
+        ),
+      }
+    }
+
+    if (seenIds.has(id)) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `batch_update operation ${index} duplicates node id ${id}.`
+        ),
+      }
+    }
+    seenIds.add(id)
+
+    if (!isRecord(props) || Object.keys(props).length === 0) {
+      return {
+        ok: false,
+        error: createAgentBridgeErrorResponse(
+          request.id,
+          "INVALID_REQUEST",
+          `batch_update operation ${index} requires a non-empty props object.`
+        ),
+      }
+    }
+
+    operations.push({ id, props })
+  }
+
+  return { ok: true, operations }
+}
+
+export function handleAgentBatchUpdate(
+  editor: Editor,
+  request: AgentBridgeRequest
+): AgentBridgeResponse {
+  const paramsResult = ensureBatchUpdateParams(request)
+  if (!paramsResult.ok) {
+    return paramsResult.error
+  }
+
+  const operationResults: BatchUpdateOperationResult[] = []
+  const operationsToApply: MutationOperation[] = []
+
+  for (const [index, input] of paramsResult.operations.entries()) {
+    const operationResult = validateNodePatch(
+      editor,
+      request,
+      input.id,
+      input.props
+    )
+    if (!operationResult.ok) {
+      return operationResult.error
+    }
+
+    const { operation } = operationResult
+    operationResults.push({
+      changed: operation.changedKeys.length > 0,
+      changedKeys: operation.changedKeys,
+      id: operation.id,
+      index,
+    })
+
+    if (operation.changedKeys.length > 0) {
+      operationsToApply.push(operation)
+    }
+  }
+
+  const beforeCanUndo = editor.undo.canUndo
+  const beforeSceneVersion = editor.state.sceneVersion
+
+  if (operationsToApply.length > 0) {
+    editor.undo.runBatch("Agent batch_update", () => {
+      for (const op of operationsToApply) {
+        editor.updateNodeWithUndo(
+          op.id,
+          op.patch as Partial<SceneNode>,
+          "Agent batch_update"
+        )
+      }
+    })
+  }
+
+  return createAgentBridgeSuccessResponse(request.id, {
+    changedNodeIds: operationsToApply.map((op) => op.id),
+    operationResults,
+    sceneVersionAfter: editor.state.sceneVersion,
+    sceneVersionBefore: beforeSceneVersion,
+    success: true,
+    canUndoAfter: editor.undo.canUndo,
+    canUndoBefore: beforeCanUndo,
+  })
 }
 
 export function handleAgentSetNodeProps(
@@ -311,10 +508,13 @@ export function handleAgentSetNodeProps(
   if (beforeChanged > 0) {
     editor.undo.runBatch("Agent set_node_props", () => {
       for (const op of paramsResult.operations) {
-        editor.updateNode(op.id, op.patch as Partial<SceneNode>)
+        editor.updateNodeWithUndo(
+          op.id,
+          op.patch as Partial<SceneNode>,
+          "Agent set_node_props"
+        )
       }
     })
-    editor.requestRender()
   }
 
   return createAgentBridgeSuccessResponse(request.id, {
@@ -370,6 +570,10 @@ export function handleAgentMutationRequest(
   editor: Editor,
   request: AgentBridgeRequest
 ): AgentBridgeResponse | null {
+  if (request.method === "agent.batch_update") {
+    return handleAgentBatchUpdate(editor, request)
+  }
+
   if (request.method === "agent.set_node_props") {
     return handleAgentSetNodeProps(editor, request)
   }

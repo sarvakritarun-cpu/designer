@@ -10,6 +10,7 @@ import {
   AGENT_MCP_TOOL_NAMES,
   PHASE_1_TOOL_NAMES,
   PHASE_4_TOOL_NAMES,
+  PHASE_5_TOOL_NAMES,
   createAgentMcpServer,
   getPingResult,
   getServerInfo,
@@ -111,6 +112,10 @@ describe("agent MCP Phase 1 server", () => {
 
   it("keeps Phase 4 tool names stable", () => {
     expect(PHASE_4_TOOL_NAMES).toEqual(["set_node_props", "undo_agent_action"])
+  })
+
+  it("keeps Phase 5 tool names stable", () => {
+    expect(PHASE_5_TOOL_NAMES).toEqual(["batch_update"])
   })
 
   it("registers exactly the supported MCP tools", async () => {
@@ -236,6 +241,87 @@ describe("agent MCP Phase 1 server", () => {
       canUndoAfter: true,
       canUndoBefore: false,
       sceneVersionAfter: 2,
+      sceneVersionBefore: 1,
+      success: true,
+    })
+  })
+
+  it("forwards batch_update to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.batch_update",
+          params: {
+            operations: [
+              { id: "node_1", props: { x: 10 } },
+              { id: "node_2", props: { name: "Updated" } },
+            ],
+          },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            changedNodeIds: ["node_1", "node_2"],
+            canUndoAfter: true,
+            canUndoBefore: false,
+            operationResults: [
+              {
+                changed: true,
+                changedKeys: ["x"],
+                id: "node_1",
+                index: 0,
+              },
+              {
+                changed: true,
+                changedKeys: ["name"],
+                id: "node_2",
+                index: 1,
+              },
+            ],
+            sceneVersionAfter: 3,
+            sceneVersionBefore: 1,
+            success: true,
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: {
+        operations: [
+          { id: "node_1", props: { x: 10 } },
+          { id: "node_2", props: { name: "Updated" } },
+        ],
+      },
+      name: "batch_update",
+    })
+
+    expect(result.structuredContent).toEqual({
+      changedNodeIds: ["node_1", "node_2"],
+      canUndoAfter: true,
+      canUndoBefore: false,
+      operationResults: [
+        {
+          changed: true,
+          changedKeys: ["x"],
+          id: "node_1",
+          index: 0,
+        },
+        {
+          changed: true,
+          changedKeys: ["name"],
+          id: "node_2",
+          index: 1,
+        },
+      ],
+      sceneVersionAfter: 3,
       sceneVersionBefore: 1,
       success: true,
     })
