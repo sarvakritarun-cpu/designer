@@ -26,12 +26,38 @@ export const PHASE_4_TOOL_NAMES = [
 ] as const
 export const PHASE_5_TOOL_NAMES = ["batch_update"] as const
 export const PHASE_6_TOOL_NAMES = ["create_node", "delete_node"] as const
+export const PHASE_7_TOOL_NAMES = ["render_design"] as const
+export const PHASE_8_TOOL_NAMES = [
+  "run_core_tool",
+  "render",
+  "set_fill",
+  "set_stroke",
+  "set_text",
+  "set_text_properties",
+  "set_font",
+  "set_text_resize",
+  "set_blend",
+  "set_effects",
+  "set_image_fill",
+  "import_svg",
+  "insert_icon",
+  "fetch_icons",
+  "search_icons",
+  "list_fonts",
+  "list_available_fonts",
+  "export_image",
+  "analyze_colors",
+  "analyze_typography",
+  "analyze_spacing",
+] as const
 export const AGENT_MCP_TOOL_NAMES = [
   ...PHASE_1_TOOL_NAMES,
   ...PHASE_3_TOOL_NAMES,
   ...PHASE_4_TOOL_NAMES,
   ...PHASE_5_TOOL_NAMES,
   ...PHASE_6_TOOL_NAMES,
+  ...PHASE_7_TOOL_NAMES,
+  ...PHASE_8_TOOL_NAMES,
 ] as const
 
 export type Phase1ToolName = (typeof PHASE_1_TOOL_NAMES)[number]
@@ -39,6 +65,8 @@ export type Phase3ToolName = (typeof PHASE_3_TOOL_NAMES)[number]
 export type Phase4ToolName = (typeof PHASE_4_TOOL_NAMES)[number]
 export type Phase5ToolName = (typeof PHASE_5_TOOL_NAMES)[number]
 export type Phase6ToolName = (typeof PHASE_6_TOOL_NAMES)[number]
+export type Phase7ToolName = (typeof PHASE_7_TOOL_NAMES)[number]
+export type Phase8ToolName = (typeof PHASE_8_TOOL_NAMES)[number]
 export type AgentMcpToolName = (typeof AGENT_MCP_TOOL_NAMES)[number]
 
 export type AgentMcpServerOptions = {
@@ -256,11 +284,140 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     skippedLockedNodeIds: z.array(z.string()),
     success: z.boolean(),
   }
+  const renderDesignNodeTypeSchema = z.enum([
+    "FRAME",
+    "GROUP",
+    "SECTION",
+    "RECTANGLE",
+    "ELLIPSE",
+    "LINE",
+    "POLYGON",
+    "STAR",
+    "TEXT",
+  ])
+  type RenderDesignNodeInput = {
+    children?: RenderDesignNodeInput[]
+    height?: number
+    props?: Record<string, unknown>
+    type: z.infer<typeof renderDesignNodeTypeSchema>
+    width?: number
+    x?: number
+    y?: number
+  }
+  const renderDesignNodeInputSchema: z.ZodType<RenderDesignNodeInput> = z.lazy(
+    () =>
+      z.object({
+        children: z.array(renderDesignNodeInputSchema).optional(),
+        height: z.number().optional(),
+        props: z.record(z.string(), z.unknown()).optional(),
+        type: renderDesignNodeTypeSchema,
+        width: z.number().optional(),
+        x: z.number().optional(),
+        y: z.number().optional(),
+      })
+  )
+  const renderDesignOutputSchema = {
+    ...readToolOutputSchema,
+    canUndoAfter: z.boolean(),
+    canUndoBefore: z.boolean(),
+    createdNodeIds: z.array(z.string()),
+    nodeCount: z.number(),
+    parentId: z.string(),
+    rootNodeId: z.string(),
+    sceneVersionAfter: z.number(),
+    sceneVersionBefore: z.number(),
+    selectedIds: z.array(z.string()),
+    success: z.boolean(),
+  }
   const undoOutputSchema = {
     ...readToolOutputSchema,
     canUndoAfter: z.boolean(),
     canUndoBefore: z.boolean(),
     undoPerformed: z.boolean(),
+  }
+  const creativeCoreToolNameSchema = z.enum([
+    "render",
+    "set_fill",
+    "set_stroke",
+    "set_text",
+    "set_text_properties",
+    "set_font",
+    "set_text_resize",
+    "set_blend",
+    "set_effects",
+    "set_image_fill",
+    "import_svg",
+    "insert_icon",
+    "fetch_icons",
+    "search_icons",
+    "list_fonts",
+    "list_available_fonts",
+    "export_image",
+    "analyze_colors",
+    "analyze_typography",
+    "analyze_spacing",
+  ])
+  const coreToolOutputSchema = {
+    ...readToolOutputSchema,
+    canUndoAfter: z.boolean().optional(),
+    canUndoBefore: z.boolean().optional(),
+    mutates: z.boolean().optional(),
+    result: z.unknown().optional(),
+    sceneVersionAfter: z.number().optional(),
+    sceneVersionBefore: z.number().optional(),
+    success: z.boolean().optional(),
+    toolName: z.string().optional(),
+  }
+  const coreArgsSchema = z.record(z.string(), z.unknown())
+  const blendModeSchema = z.enum([
+    "NORMAL",
+    "DARKEN",
+    "MULTIPLY",
+    "COLOR_BURN",
+    "LIGHTEN",
+    "SCREEN",
+    "COLOR_DODGE",
+    "OVERLAY",
+    "SOFT_LIGHT",
+    "HARD_LIGHT",
+    "DIFFERENCE",
+    "EXCLUSION",
+    "HUE",
+    "SATURATION",
+    "COLOR",
+    "LUMINOSITY",
+  ])
+  const effectTypeSchema = z.enum([
+    "DROP_SHADOW",
+    "INNER_SHADOW",
+    "FOREGROUND_BLUR",
+    "BACKGROUND_BLUR",
+  ])
+  const textResizeSchema = z.enum([
+    "NONE",
+    "WIDTH_AND_HEIGHT",
+    "HEIGHT",
+    "TRUNCATE",
+  ])
+  const forwardCoreTool = (
+    toolName: z.infer<typeof creativeCoreToolNameSchema>,
+    args: Record<string, unknown> = {}
+  ) => forwardReadTool(sessions, "agent.core_tool", { args, toolName })
+  const registerCoreTool = (
+    toolName: z.infer<typeof creativeCoreToolNameSchema>,
+    description: string,
+    inputSchema: Record<string, z.ZodType> = {}
+  ) => {
+    server.registerTool(
+      toolName,
+      {
+        description,
+        inputSchema,
+        outputSchema: coreToolOutputSchema,
+      },
+      async (args = {}) =>
+        forwardCoreTool(toolName, args as Record<string, unknown>)
+    )
   }
 
   server.registerTool(
@@ -396,6 +553,205 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     },
     async (args: { ids: string[] }) =>
       forwardReadTool(sessions, "agent.delete_node", args)
+  )
+
+  server.registerTool(
+    "render_design",
+    {
+      description:
+        "Render a validated JSON design tree into the connected editor as one undoable transaction.",
+      inputSchema: {
+        parentId: z.string().min(1).optional(),
+        root: renderDesignNodeInputSchema,
+      },
+      outputSchema: renderDesignOutputSchema,
+    },
+    async (args: { parentId?: string; root: RenderDesignNodeInput }) =>
+      forwardReadTool(sessions, "agent.render_design", args)
+  )
+
+  server.registerTool(
+    "run_core_tool",
+    {
+      description:
+        "Run one allow-listed Open Pencil creative core tool by name. Prefer the dedicated wrappers when available.",
+      inputSchema: {
+        args: coreArgsSchema.optional(),
+        toolName: creativeCoreToolNameSchema,
+      },
+      outputSchema: coreToolOutputSchema,
+    },
+    async (args: {
+      args?: Record<string, unknown>
+      toolName: z.infer<typeof creativeCoreToolNameSchema>
+    }) => forwardCoreTool(args.toolName, args.args ?? {})
+  )
+
+  registerCoreTool(
+    "render",
+    "Render Open Pencil JSX into editable design nodes on the current page.",
+    {
+      insert_index: z.number().optional(),
+      jsx: z.string().min(1),
+      parent_id: z.string().min(1).optional(),
+      replace_id: z.string().min(1).optional(),
+      x: z.number().optional(),
+      y: z.number().optional(),
+    }
+  )
+  registerCoreTool(
+    "set_fill",
+    "Set a solid or two-color linear gradient fill on a node.",
+    {
+      color: z.string().min(1),
+      color_end: z.string().min(1).optional(),
+      gradient: z
+        .enum(["top-bottom", "bottom-top", "left-right", "right-left"])
+        .optional(),
+      id: z.string().min(1),
+    }
+  )
+  registerCoreTool("set_stroke", "Set the stroke/border of a node.", {
+    align: z.enum(["INSIDE", "CENTER", "OUTSIDE"]).optional(),
+    color: z.string().min(1),
+    id: z.string().min(1),
+    weight: z.number().positive().optional(),
+  })
+  registerCoreTool("set_text", "Set text content on a text node.", {
+    id: z.string().min(1),
+    text: z.string(),
+  })
+  registerCoreTool(
+    "set_text_properties",
+    "Set text alignment, resize, direction, and decoration properties.",
+    {
+      align_horizontal: z
+        .enum(["LEFT", "CENTER", "RIGHT", "JUSTIFIED"])
+        .optional(),
+      align_vertical: z.enum(["TOP", "CENTER", "BOTTOM"]).optional(),
+      auto_resize: textResizeSchema.optional(),
+      direction: z.enum(["AUTO", "LTR", "RTL"]).optional(),
+      id: z.string().min(1),
+      text_decoration: z
+        .enum(["NONE", "UNDERLINE", "STRIKETHROUGH"])
+        .optional(),
+    }
+  )
+  registerCoreTool("set_font", "Set font family, size, or style on text.", {
+    family: z.string().min(1).optional(),
+    id: z.string().min(1),
+    size: z.number().positive().optional(),
+    style: z.string().min(1).optional(),
+  })
+  registerCoreTool("set_text_resize", "Set text auto-resize behavior.", {
+    id: z.string().min(1),
+    mode: textResizeSchema,
+  })
+  registerCoreTool("set_blend", "Set a node blend mode.", {
+    id: z.string().min(1),
+    mode: blendModeSchema,
+  })
+  registerCoreTool(
+    "set_effects",
+    "Append a drop shadow, inner shadow, foreground blur, or background blur to a node.",
+    {
+      color: z.string().min(1).optional(),
+      id: z.string().min(1),
+      offset_x: z.number().optional(),
+      offset_y: z.number().optional(),
+      radius: z.number().nonnegative().optional(),
+      spread: z.number().optional(),
+      type: effectTypeSchema,
+    }
+  )
+  registerCoreTool(
+    "set_image_fill",
+    "Set an image fill on a node from base64 image bytes.",
+    {
+      id: z.string().min(1),
+      image_data: z.string().min(1),
+      scale_mode: z.enum(["FILL", "FIT", "CROP", "TILE"]).optional(),
+    }
+  )
+  registerCoreTool("import_svg", "Import raw SVG markup as editable vectors.", {
+    color: z.string().min(1).optional(),
+    name: z.string().min(1).optional(),
+    parent_id: z.string().min(1).optional(),
+    svg: z.string().min(1),
+    x: z.number().optional(),
+    y: z.number().optional(),
+  })
+  registerCoreTool(
+    "insert_icon",
+    "Insert one or more Iconify vector icons onto the canvas.",
+    {
+      color: z.string().min(1).optional(),
+      name: z.string().min(1).optional(),
+      names: z.array(z.string().min(1)).optional(),
+      parent_id: z.string().min(1).optional(),
+      size: z.number().positive().optional(),
+    }
+  )
+  registerCoreTool(
+    "fetch_icons",
+    "Pre-fetch Iconify icons into cache before inserting them.",
+    {
+      names: z.array(z.string().min(1)).min(1),
+      size: z.number().positive().optional(),
+    }
+  )
+  registerCoreTool("search_icons", "Search Iconify icons by keyword.", {
+    limit: z.number().positive().optional(),
+    prefix: z.string().min(1).optional(),
+    queries: z.array(z.string().min(1)).min(1),
+  })
+  registerCoreTool(
+    "list_fonts",
+    "List font families used on the current page.",
+    {
+      family: z.string().min(1).optional(),
+    }
+  )
+  registerCoreTool(
+    "list_available_fonts",
+    "List font families available to the connected editor host.",
+    {
+      family: z.string().min(1).optional(),
+    }
+  )
+  registerCoreTool(
+    "export_image",
+    "Export current page nodes as PNG, JPG, or WEBP base64 for visual QA.",
+    {
+      format: z.enum(["PNG", "JPG", "WEBP"]).optional(),
+      ids: z.array(z.string().min(1)).optional(),
+      path: z.string().min(1).optional(),
+      scale: z.number().min(0.1).max(4).optional(),
+    }
+  )
+  registerCoreTool(
+    "analyze_colors",
+    "Analyze current page color usage and similar-color clusters.",
+    {
+      limit: z.number().positive().optional(),
+      show_similar: z.boolean().optional(),
+      threshold: z.number().min(0).max(50).optional(),
+    }
+  )
+  registerCoreTool(
+    "analyze_typography",
+    "Analyze current page typography styles, families, sizes, and weights.",
+    {
+      group_by: z.enum(["family", "size", "weight"]).optional(),
+      limit: z.number().positive().optional(),
+    }
+  )
+  registerCoreTool(
+    "analyze_spacing",
+    "Analyze gap and padding values against a spacing grid.",
+    {
+      grid: z.number().positive().optional(),
+    }
   )
 
   server.registerTool(

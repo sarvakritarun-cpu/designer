@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest"
 
 import {
   handleAgentBatchUpdate,
+  handleAgentCoreTool,
   handleAgentCreateNode,
   handleAgentDeleteNode,
+  handleAgentRenderDesign,
   handleAgentSetNodeProps,
   handleAgentUndoAction,
 } from "./modify"
+import { describeAgentScene } from "./read"
 
 function createFixtureEditor() {
   const editor = createEditor()
@@ -31,6 +34,487 @@ function createFixtureEditor() {
 }
 
 describe("agent mutation handlers", () => {
+  it("renders a nested design tree and exposes it through describe_scene", () => {
+    const editor = createEditor()
+    const existingId = editor.createShape("RECTANGLE", 0, 0, 80, 60)
+    editor.select([existingId])
+    editor.undo.clear()
+    const beforeSceneVersion = editor.state.sceneVersion
+
+    const response = handleAgentRenderDesign(editor, {
+      id: "req_render_design",
+      method: "agent.render_design",
+      params: {
+        root: {
+          children: [
+            {
+              props: {
+                fontSize: 24,
+                name: "Generated title",
+                text: "Phase 7",
+              },
+              type: "TEXT",
+              width: 220,
+              x: 24,
+              y: 20,
+            },
+            {
+              height: 80,
+              props: {
+                cornerRadius: 10,
+                name: "Card fill",
+                opacity: 0.8,
+              },
+              type: "RECTANGLE",
+              width: 160,
+              x: 24,
+              y: 72,
+            },
+            {
+              children: [
+                {
+                  height: 44,
+                  props: { name: "Badge star" },
+                  type: "STAR",
+                  width: 44,
+                  x: 16,
+                  y: 16,
+                },
+              ],
+              height: 90,
+              props: { name: "Badge group" },
+              type: "GROUP",
+              width: 120,
+              x: 220,
+              y: 72,
+            },
+            {
+              children: [
+                {
+                  props: {
+                    name: "Section label",
+                    text: "Ready",
+                  },
+                  type: "TEXT",
+                  x: 16,
+                  y: 16,
+                },
+              ],
+              height: 80,
+              props: { name: "Footer section" },
+              type: "SECTION",
+              width: 320,
+              x: 24,
+              y: 176,
+            },
+          ],
+          height: 280,
+          props: { cornerRadius: 12, name: "Generated frame" },
+          type: "FRAME",
+          width: 400,
+          x: 10,
+          y: 12,
+        },
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_render_design",
+      ok: true,
+      result: {
+        canUndoAfter: true,
+        canUndoBefore: false,
+        createdNodeIds: [
+          expect.any(String),
+          expect.any(String),
+          expect.any(String),
+          expect.any(String),
+          expect.any(String),
+          expect.any(String),
+          expect.any(String),
+        ],
+        nodeCount: 7,
+        parentId: editor.state.currentPageId,
+        rootNodeId: expect.any(String),
+        sceneVersionBefore: beforeSceneVersion,
+        selectedIds: [expect.any(String)],
+        success: true,
+      },
+    })
+    if (!response.ok) {
+      throw new Error("expected render_design to succeed")
+    }
+
+    const result = response.result as {
+      createdNodeIds: string[]
+      rootNodeId: string
+    }
+    expect(result.createdNodeIds[0]).toBe(result.rootNodeId)
+    expect([...editor.state.selectedIds]).toEqual([result.rootNodeId])
+
+    const [rootId, titleId, cardId, groupId, starId, sectionId, labelId] =
+      result.createdNodeIds
+    expect(editor.graph.getNode(rootId)).toMatchObject({
+      cornerRadius: 12,
+      height: 280,
+      name: "Generated frame",
+      parentId: editor.state.currentPageId,
+      type: "FRAME",
+      width: 400,
+      x: 10,
+      y: 12,
+    })
+    expect(editor.graph.getNode(rootId)?.childIds).toEqual([
+      titleId,
+      cardId,
+      groupId,
+      sectionId,
+    ])
+    expect(editor.graph.getNode(titleId)).toMatchObject({
+      fontSize: 24,
+      height: 40,
+      name: "Generated title",
+      parentId: rootId,
+      text: "Phase 7",
+      type: "TEXT",
+      width: 220,
+    })
+    expect(editor.graph.getNode(cardId)).toMatchObject({
+      cornerRadius: 10,
+      height: 80,
+      name: "Card fill",
+      opacity: 0.8,
+      parentId: rootId,
+      type: "RECTANGLE",
+      width: 160,
+    })
+    expect(editor.graph.getNode(groupId)?.childIds).toEqual([starId])
+    expect(editor.graph.getNode(starId)).toMatchObject({
+      height: 44,
+      name: "Badge star",
+      parentId: groupId,
+      type: "STAR",
+      width: 44,
+    })
+    expect(editor.graph.getNode(sectionId)?.childIds).toEqual([labelId])
+    expect(editor.graph.getNode(labelId)).toMatchObject({
+      height: 40,
+      parentId: sectionId,
+      text: "Ready",
+      type: "TEXT",
+      width: 160,
+    })
+
+    const scene = describeAgentScene(editor, { maxDepth: 4 })
+    expect(scene.nodeCountsByType).toMatchObject({
+      FRAME: 1,
+      GROUP: 1,
+      RECTANGLE: 2,
+      SECTION: 1,
+      STAR: 1,
+      TEXT: 2,
+    })
+    expect(scene.selection.selectedIds).toEqual([rootId])
+    expect(scene.totalNodesOnPage).toBe(8)
+
+    const undoResponse = handleAgentUndoAction(editor, {
+      id: "req_render_undo",
+      method: "agent.undo_agent_action",
+    })
+
+    expect(undoResponse).toMatchObject({
+      ok: true,
+      result: { undoPerformed: true },
+    })
+    expect(editor.graph.getNode(rootId)).toBeUndefined()
+    expect([...editor.state.selectedIds]).toEqual([existingId])
+
+    editor.redoAction()
+    expect(editor.graph.getNode(rootId)).toMatchObject({
+      name: "Generated frame",
+      type: "FRAME",
+    })
+    expect(editor.graph.getNode(labelId)).toMatchObject({
+      parentId: sectionId,
+      text: "Ready",
+      type: "TEXT",
+    })
+    expect([...editor.state.selectedIds]).toEqual([rootId])
+  })
+
+  it("rejects invalid render_design trees before mutating the scene", () => {
+    const editor = createEditor()
+    const rectId = editor.createShape("RECTANGLE", 0, 0, 100, 100)
+    const frameId = editor.createShape("FRAME", 120, 0, 100, 100)
+    editor.updateNode(frameId, { locked: true })
+    editor.undo.clear()
+
+    const makeChain = (depth: number): Record<string, unknown> => {
+      let node: Record<string, unknown> = { type: "FRAME" }
+      const root = node
+      for (let index = 0; index < depth - 1; index++) {
+        const child: Record<string, unknown> = { type: "FRAME" }
+        node.children = [child]
+        node = child
+      }
+      return root
+    }
+
+    const beforeScene = JSON.stringify(
+      [...editor.graph.getAllNodes()].map((node) => ({
+        id: node.id,
+        childIds: node.childIds,
+        locked: node.locked,
+        parentId: node.parentId,
+        type: node.type,
+      }))
+    )
+
+    const invalidRequests = [
+      {
+        params: {},
+        message: "render_design root and children must be objects.",
+      },
+      {
+        params: { root: { type: "VECTOR" } },
+        message:
+          "render_design type must be one of FRAME, GROUP, SECTION, RECTANGLE, ELLIPSE, LINE, POLYGON, STAR, or TEXT.",
+      },
+      {
+        params: { root: { type: "RECTANGLE", width: 0 } },
+        message: "render_design width must be greater than 0.",
+      },
+      {
+        params: {
+          root: {
+            children: [{ type: "TEXT" }],
+            type: "RECTANGLE",
+          },
+        },
+        message:
+          "Node type RECTANGLE cannot contain children in render_design.",
+      },
+      {
+        params: { root: { props: { text: "Nope" }, type: "RECTANGLE" } },
+        message: "Property text is not allowed for node type RECTANGLE.",
+      },
+      {
+        params: { root: { props: { width: 0 }, type: "FRAME" } },
+        message: "render_design props.width must be greater than 0.",
+      },
+      {
+        params: { root: makeChain(9) },
+        message: "render_design supports a maximum depth of 8.",
+      },
+      {
+        params: {
+          root: {
+            children: Array.from({ length: 200 }, () => ({
+              type: "RECTANGLE",
+            })),
+            type: "FRAME",
+          },
+        },
+        message: "render_design supports a maximum of 200 nodes.",
+      },
+      {
+        params: { parentId: "missing", root: { type: "FRAME" } },
+        code: "NODE_NOT_FOUND",
+        message: "Parent node not found: missing",
+      },
+      {
+        params: { parentId: rectId, root: { type: "TEXT" } },
+        message: `Parent node ${rectId} cannot contain rendered nodes.`,
+      },
+      {
+        params: { parentId: frameId, root: { type: "TEXT" } },
+        code: "LOCKED_NODE",
+        message: `Parent node is locked: ${frameId}`,
+      },
+    ]
+
+    for (const [index, item] of invalidRequests.entries()) {
+      const response = handleAgentRenderDesign(editor, {
+        id: `req_render_invalid_${index}`,
+        method: "agent.render_design",
+        params: item.params,
+      })
+
+      expect(response).toEqual({
+        error: {
+          code: item.code ?? "INVALID_REQUEST",
+          message: item.message,
+        },
+        id: `req_render_invalid_${index}`,
+        ok: false,
+      })
+    }
+
+    expect(
+      JSON.stringify(
+        [...editor.graph.getAllNodes()].map((node) => ({
+          id: node.id,
+          childIds: node.childIds,
+          locked: node.locked,
+          parentId: node.parentId,
+          type: node.type,
+        }))
+      )
+    ).toBe(beforeScene)
+    expect(editor.undo.canUndo).toBe(false)
+  })
+
+  it("normalizes production visual props in render_design trees", () => {
+    const editor = createEditor()
+
+    const response = handleAgentRenderDesign(editor, {
+      id: "req_render_visual_props",
+      method: "agent.render_design",
+      params: {
+        root: {
+          height: 120,
+          props: {
+            blendMode: "MULTIPLY",
+            clipsContent: true,
+            effects: [
+              {
+                type: "DROP_SHADOW",
+              },
+            ],
+            fills: [
+              {
+                color: { b: 0.1, g: 0.2, r: 0.9 },
+                type: "SOLID",
+              },
+            ],
+            strokes: [
+              {
+                color: { b: 0, g: 0.8, r: 1 },
+              },
+            ],
+          },
+          type: "RECTANGLE",
+          width: 160,
+        },
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_render_visual_props",
+      ok: true,
+      result: {
+        rootNodeId: expect.any(String),
+        success: true,
+      },
+    })
+    if (!response.ok) {
+      throw new Error("expected render_design to succeed")
+    }
+
+    const { rootNodeId } = response.result as { rootNodeId: string }
+    const node = editor.graph.getNode(rootNodeId)
+    expect(node).toMatchObject({
+      blendMode: "MULTIPLY",
+      clipsContent: true,
+      type: "RECTANGLE",
+    })
+    expect(node?.fills[0]).toMatchObject({
+      opacity: 1,
+      type: "SOLID",
+      visible: true,
+    })
+    expect(node?.strokes[0]).toMatchObject({
+      align: "INSIDE",
+      opacity: 1,
+      visible: true,
+      weight: 1,
+    })
+    expect(node?.effects[0]).toMatchObject({
+      offset: { x: 0, y: 4 },
+      radius: 4,
+      spread: 0,
+      type: "DROP_SHADOW",
+      visible: true,
+    })
+  })
+
+  it("runs undoable creative core tools through the agent bridge", async () => {
+    const editor = createEditor()
+    const rectId = editor.createShape("RECTANGLE", 0, 0, 100, 80)
+    const beforeFills = structuredClone(editor.graph.getNode(rectId)?.fills)
+    editor.undo.clear()
+
+    const response = await handleAgentCoreTool(editor, {
+      id: "req_core_set_fill",
+      method: "agent.core_tool",
+      params: {
+        args: {
+          color: "#ff0000",
+          id: rectId,
+        },
+        toolName: "set_fill",
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_core_set_fill",
+      ok: true,
+      result: {
+        canUndoAfter: true,
+        canUndoBefore: false,
+        mutates: true,
+        success: true,
+        toolName: "set_fill",
+      },
+    })
+    expect(editor.graph.getNode(rectId)?.fills[0]).toMatchObject({
+      color: { b: 0, g: 0, r: 1 },
+      opacity: 1,
+      type: "SOLID",
+      visible: true,
+    })
+
+    const undoResponse = handleAgentUndoAction(editor, {
+      id: "req_core_undo",
+      method: "agent.undo_agent_action",
+    })
+
+    expect(undoResponse).toMatchObject({
+      ok: true,
+      result: { undoPerformed: true },
+    })
+    expect(editor.graph.getNode(rectId)?.fills).toEqual(beforeFills)
+
+    editor.redoAction()
+    expect(editor.graph.getNode(rectId)?.fills[0]).toMatchObject({
+      color: { b: 0, g: 0, r: 1 },
+      type: "SOLID",
+      visible: true,
+    })
+  })
+
+  it("rejects invalid creative core tool calls before execution", async () => {
+    const editor = createEditor()
+
+    const response = await handleAgentCoreTool(editor, {
+      id: "req_core_invalid",
+      method: "agent.core_tool",
+      params: {
+        args: { id: "node_1" },
+        toolName: "set_fill",
+      },
+    })
+
+    expect(response).toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Invalid value for set_fill.color.",
+      },
+      id: "req_core_invalid",
+      ok: false,
+    })
+  })
+
   it("creates each supported node type on the current page and selects it", () => {
     const editor = createEditor()
     const supportedTypes = [

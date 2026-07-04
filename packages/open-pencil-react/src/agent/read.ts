@@ -297,7 +297,7 @@ export function handleAgentReadRequest(
 export function handleAgentRequest(
   editor: Editor,
   request: AgentBridgeRequest
-): AgentBridgeResponse {
+): AgentBridgeResponse | Promise<AgentBridgeResponse> {
   const mutationResponse = handleAgentMutationRequest(editor, request)
   if (mutationResponse) {
     return mutationResponse

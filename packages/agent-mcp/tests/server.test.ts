@@ -12,6 +12,8 @@ import {
   PHASE_4_TOOL_NAMES,
   PHASE_5_TOOL_NAMES,
   PHASE_6_TOOL_NAMES,
+  PHASE_7_TOOL_NAMES,
+  PHASE_8_TOOL_NAMES,
   createAgentMcpServer,
   getPingResult,
   getServerInfo,
@@ -121,6 +123,36 @@ describe("agent MCP Phase 1 server", () => {
 
   it("keeps Phase 6 tool names stable", () => {
     expect(PHASE_6_TOOL_NAMES).toEqual(["create_node", "delete_node"])
+  })
+
+  it("keeps Phase 7 tool names stable", () => {
+    expect(PHASE_7_TOOL_NAMES).toEqual(["render_design"])
+  })
+
+  it("keeps Phase 8 creative tool names stable", () => {
+    expect(PHASE_8_TOOL_NAMES).toEqual([
+      "run_core_tool",
+      "render",
+      "set_fill",
+      "set_stroke",
+      "set_text",
+      "set_text_properties",
+      "set_font",
+      "set_text_resize",
+      "set_blend",
+      "set_effects",
+      "set_image_fill",
+      "import_svg",
+      "insert_icon",
+      "fetch_icons",
+      "search_icons",
+      "list_fonts",
+      "list_available_fonts",
+      "export_image",
+      "analyze_colors",
+      "analyze_typography",
+      "analyze_spacing",
+    ])
   })
 
   it("registers exactly the supported MCP tools", async () => {
@@ -437,6 +469,212 @@ describe("agent MCP Phase 1 server", () => {
       sceneVersionBefore: 3,
       skippedLockedNodeIds: ["node_2"],
       success: true,
+    })
+  })
+
+  it("forwards render_design to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.render_design",
+          params: {
+            parentId: "page_1",
+            root: {
+              children: [
+                {
+                  props: { text: "Hello" },
+                  type: "TEXT",
+                  x: 16,
+                  y: 20,
+                },
+                {
+                  children: [
+                    {
+                      height: 32,
+                      type: "STAR",
+                      width: 32,
+                    },
+                  ],
+                  type: "GROUP",
+                },
+              ],
+              height: 240,
+              props: { name: "Generated" },
+              type: "FRAME",
+              width: 320,
+            },
+          },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            canUndoAfter: true,
+            canUndoBefore: false,
+            createdNodeIds: ["node_1", "node_2", "node_3", "node_4"],
+            nodeCount: 4,
+            parentId: "page_1",
+            rootNodeId: "node_1",
+            sceneVersionAfter: 5,
+            sceneVersionBefore: 4,
+            selectedIds: ["node_1"],
+            success: true,
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: {
+        parentId: "page_1",
+        root: {
+          children: [
+            {
+              props: { text: "Hello" },
+              type: "TEXT",
+              x: 16,
+              y: 20,
+            },
+            {
+              children: [
+                {
+                  height: 32,
+                  type: "STAR",
+                  width: 32,
+                },
+              ],
+              type: "GROUP",
+            },
+          ],
+          height: 240,
+          props: { name: "Generated" },
+          type: "FRAME",
+          width: 320,
+        },
+      },
+      name: "render_design",
+    })
+
+    expect(result.structuredContent).toEqual({
+      canUndoAfter: true,
+      canUndoBefore: false,
+      createdNodeIds: ["node_1", "node_2", "node_3", "node_4"],
+      nodeCount: 4,
+      parentId: "page_1",
+      rootNodeId: "node_1",
+      sceneVersionAfter: 5,
+      sceneVersionBefore: 4,
+      selectedIds: ["node_1"],
+      success: true,
+    })
+  })
+
+  it("forwards run_core_tool to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.core_tool",
+          params: {
+            args: { id: "node_1", type: "DROP_SHADOW" },
+            toolName: "set_effects",
+          },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            canUndoAfter: true,
+            canUndoBefore: false,
+            mutates: true,
+            result: { effects: 1, id: "node_1" },
+            sceneVersionAfter: 6,
+            sceneVersionBefore: 5,
+            success: true,
+            toolName: "set_effects",
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: {
+        args: { id: "node_1", type: "DROP_SHADOW" },
+        toolName: "set_effects",
+      },
+      name: "run_core_tool",
+    })
+
+    expect(result.structuredContent).toEqual({
+      canUndoAfter: true,
+      canUndoBefore: false,
+      mutates: true,
+      result: { effects: 1, id: "node_1" },
+      sceneVersionAfter: 6,
+      sceneVersionBefore: 5,
+      success: true,
+      toolName: "set_effects",
+    })
+  })
+
+  it("forwards dedicated creative wrappers to the active editor bridge session", async () => {
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.core_tool",
+          params: {
+            args: { color: "#ffcc33", id: "node_1" },
+            toolName: "set_fill",
+          },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            canUndoAfter: true,
+            canUndoBefore: false,
+            mutates: true,
+            result: { id: "node_1" },
+            sceneVersionAfter: 7,
+            sceneVersionBefore: 6,
+            success: true,
+            toolName: "set_fill",
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: { color: "#ffcc33", id: "node_1" },
+      name: "set_fill",
+    })
+
+    expect(result.structuredContent).toEqual({
+      canUndoAfter: true,
+      canUndoBefore: false,
+      mutates: true,
+      result: { id: "node_1" },
+      sceneVersionAfter: 7,
+      sceneVersionBefore: 6,
+      success: true,
+      toolName: "set_fill",
     })
   })
 

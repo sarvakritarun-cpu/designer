@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import type { Editor } from "@open-pencil/core/editor"
 
 import {
+  createAgentBridgeErrorResponse,
   isAgentBridgeResponse,
   isAgentBridgeRequest,
   isAuthenticateResult,
@@ -71,6 +72,15 @@ function toErrorState(error: string, sessionId: string) {
     sessionId,
     status: "error" as const,
   }
+}
+
+function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
+  return (
+    value != null &&
+    typeof value === "object" &&
+    "then" in value &&
+    typeof value.then === "function"
+  )
 }
 
 async function postBridgeMessage(url: string, path: string, message: unknown) {
@@ -240,8 +250,31 @@ export function useAgentBridge(
         return
       }
 
-      const response = handleAgentRequest(editor, parsed)
-      sendResponse(response)
+      try {
+        const response = handleAgentRequest(editor, parsed)
+        if (isPromiseLike(response)) {
+          void response.then(sendResponse).catch((error) => {
+            sendResponse(
+              createAgentBridgeErrorResponse(
+                parsed.id,
+                "HANDLER_FAILED",
+                error instanceof Error ? error.message : String(error)
+              )
+            )
+          })
+          return
+        }
+
+        sendResponse(response)
+      } catch (error) {
+        sendResponse(
+          createAgentBridgeErrorResponse(
+            parsed.id,
+            "HANDLER_FAILED",
+            error instanceof Error ? error.message : String(error)
+          )
+        )
+      }
     }
 
     function connectToStream(authenticatedSessionId: string) {
