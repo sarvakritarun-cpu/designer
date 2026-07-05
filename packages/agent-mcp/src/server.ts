@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from "node:fs/promises"
+import { dirname } from "node:path"
+
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 
@@ -100,6 +103,32 @@ function errorToolResult(code: string, message: string) {
   return toToolResult({
     error: { code, message },
     ok: false,
+  })
+}
+
+async function writeExportImagePath(
+  toolResult: ReturnType<typeof toToolResult>,
+  outputPath: string
+) {
+  const nestedResult = isRecord(toolResult.structuredContent.result)
+    ? toolResult.structuredContent.result
+    : null
+  if (!nestedResult || typeof nestedResult.base64 !== "string") {
+    return toolResult
+  }
+
+  await mkdir(dirname(outputPath), { recursive: true })
+  await writeFile(outputPath, Buffer.from(nestedResult.base64, "base64"))
+
+  const resultWithoutBase64 = Object.fromEntries(
+    Object.entries(nestedResult).filter(([key]) => key !== "base64")
+  )
+  return toToolResult({
+    ...toolResult.structuredContent,
+    result: {
+      ...resultWithoutBase64,
+      path: outputPath,
+    },
   })
 }
 
@@ -402,7 +431,23 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
   const forwardCoreTool = (
     toolName: z.infer<typeof creativeCoreToolNameSchema>,
     args: Record<string, unknown> = {}
-  ) => forwardReadTool(sessions, "agent.core_tool", { args, toolName })
+  ) =>
+    forwardReadTool(sessions, "agent.core_tool", { args, toolName }).then(
+      async (result) => {
+        if (toolName !== "export_image" || typeof args.path !== "string") {
+          return result
+        }
+
+        try {
+          return await writeExportImagePath(result, args.path)
+        } catch (error) {
+          return errorToolResult(
+            BridgeErrorCode.InvalidRequest,
+            error instanceof Error ? error.message : String(error)
+          )
+        }
+      }
+    )
   const registerCoreTool = (
     toolName: z.infer<typeof creativeCoreToolNameSchema>,
     description: string,

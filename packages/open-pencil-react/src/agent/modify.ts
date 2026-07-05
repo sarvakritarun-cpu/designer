@@ -30,11 +30,14 @@ import type {
   TextDecoration,
   TextDirection,
 } from "@open-pencil/core/scene-graph"
+import { SkiaRenderer } from "@open-pencil/core/canvas"
+import { getCanvasKit } from "@open-pencil/core/canvaskit"
 import {
-  headlessRenderNodes,
+  renderNodesToImage,
   type RasterExportFormat,
 } from "@open-pencil/core/io"
 import { ALL_TOOLS, type ParamDef, type ToolDef } from "@open-pencil/core/tools"
+import type { CanvasKit } from "canvaskit-wasm"
 
 import {
   createAgentBridgeErrorResponse,
@@ -2394,6 +2397,35 @@ type CoreToolParamsResult =
       error: AgentBridgeResponse
     }
 
+type ExportRenderer = {
+  ck: CanvasKit
+  renderer: SkiaRenderer
+}
+
+let fallbackExportRendererPromise: Promise<ExportRenderer> | null = null
+
+function getFallbackExportRenderer(): Promise<ExportRenderer> {
+  fallbackExportRendererPromise ??= (async () => {
+    const ck = await getCanvasKit()
+    const surface = ck.MakeSurface(1, 1)
+    if (!surface) {
+      throw new Error("Failed to create CanvasKit export surface")
+    }
+
+    const renderer = new SkiaRenderer(ck, surface)
+    renderer.viewportWidth = 1
+    renderer.viewportHeight = 1
+    renderer.dpr = 1
+    await renderer.loadFonts()
+    return { ck, renderer }
+  })().catch((error) => {
+    fallbackExportRendererPromise = null
+    throw error
+  })
+
+  return fallbackExportRendererPromise
+}
+
 function validateToolParam(value: unknown, param: ParamDef) {
   if (value === undefined) {
     return !param.required
@@ -2537,13 +2569,37 @@ function createFigmaApi(editor: Editor) {
     .map((id) => (editor.graph.getNode(id) ? figma.wrapNode(id) : null))
     .filter((node): node is NonNullable<typeof node> => Boolean(node))
 
-  figma.exportImage = async (nodeIds, options) =>
-    headlessRenderNodes(editor.graph, figma.currentPageId, nodeIds, {
-      format: options.format ?? ("PNG" as RasterExportFormat),
-      quality: options.quality,
-      scale: options.scale,
-      trimTransparent: false,
-    })
+  figma.exportImage = async (nodeIds, options) => {
+    const activeRenderer = editor.renderer
+    const exportRenderer = activeRenderer
+      ? { ck: activeRenderer.ck, renderer: activeRenderer }
+      : await getFallbackExportRenderer()
+    const { ck, renderer } = exportRenderer
+
+    renderer.invalidateAllPictures()
+    const restoreTextMeasurer = await renderer.prepareForExport(
+      editor.graph,
+      figma.currentPageId,
+      nodeIds
+    )
+    try {
+      return renderNodesToImage(
+        ck,
+        renderer,
+        editor.graph,
+        figma.currentPageId,
+        nodeIds,
+        {
+          format: options.format ?? ("PNG" as RasterExportFormat),
+          quality: options.quality,
+          scale: options.scale ?? 1,
+          trimTransparent: false,
+        }
+      )
+    } finally {
+      restoreTextMeasurer()
+    }
+  }
 
   return figma
 }

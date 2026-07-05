@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { join } from "node:path"
+import { tmpdir } from "node:os"
+
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { afterEach, describe, expect, it } from "vitest"
@@ -22,6 +26,7 @@ import { BridgeSessionManager } from "../src/bridge/sessions"
 
 const clients: Client[] = []
 const servers: Awaited<ReturnType<typeof createConnectedServer>>[] = []
+const tempDirs: string[] = []
 
 async function createConnectedServer(sessions?: BridgeSessionManager) {
   const [clientTransport, serverTransport] =
@@ -47,6 +52,9 @@ async function createConnectedServer(sessions?: BridgeSessionManager) {
 afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.close()))
   await Promise.all(servers.splice(0).map((server) => server.close()))
+  await Promise.all(
+    tempDirs.splice(0).map((dir) => rm(dir, { force: true, recursive: true }))
+  )
 })
 
 describe("agent MCP Phase 1 server", () => {
@@ -675,6 +683,68 @@ describe("agent MCP Phase 1 server", () => {
       sceneVersionBefore: 6,
       success: true,
       toolName: "set_fill",
+    })
+  })
+
+  it("writes export_image results to path and omits returned base64", async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), "agent-mcp-export-"))
+    tempDirs.push(tempDir)
+    const outputPath = join(tempDir, "preview.png")
+    const sessions = new BridgeSessionManager()
+    const imageBytes = Buffer.from("png-bytes")
+
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.core_tool",
+          params: {
+            args: {
+              format: "PNG",
+              path: outputPath,
+            },
+            toolName: "export_image",
+          },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            mutates: false,
+            result: {
+              base64: imageBytes.toString("base64"),
+              byteLength: imageBytes.length,
+              mimeType: "image/png",
+            },
+            success: true,
+            toolName: "export_image",
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: {
+        format: "PNG",
+        path: outputPath,
+      },
+      name: "export_image",
+    })
+
+    await expect(readFile(outputPath)).resolves.toEqual(imageBytes)
+    expect(result.structuredContent).toEqual({
+      mutates: false,
+      result: {
+        byteLength: imageBytes.length,
+        mimeType: "image/png",
+        path: outputPath,
+      },
+      success: true,
+      toolName: "export_image",
     })
   })
 
