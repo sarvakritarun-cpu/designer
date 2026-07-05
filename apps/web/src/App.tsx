@@ -236,10 +236,10 @@ function EditorToolbar({ editor }: { editor: Editor }) {
   const zoomPercent = Math.round(viewport.zoom * 100)
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-background/95 px-3">
+    <header className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/90 px-3 py-2 shadow-xl backdrop-blur">
       <ToolbarRoot>
         {({ tools }) => (
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+          <div className="flex min-w-0 items-center gap-1">
             {tools.map((tool, index) => (
               <ToolbarItem key={tool.key} tool={tool.key}>
                 {({ actions, active }) => (
@@ -284,7 +284,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
           </div>
         )}
       </ToolbarRoot>
-      <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
+      <div className="hidden items-center gap-2 rounded-md border border-transparent bg-background/60 px-2 py-1 text-xs text-muted-foreground sm:flex">
         <Scan className="size-3.5" />
         <span>{editor.state.documentName}</span>
       </div>
@@ -598,7 +598,7 @@ function EditorSidebar() {
 
 function EditorCanvas() {
   return (
-    <main className="relative min-h-0 flex-1">
+    <main className="absolute inset-0">
       <CanvasRoot showRulers={false}>
         {({ canvasRef, ready, error, isDraggingOver, isPanning }) => (
           <>
@@ -1104,9 +1104,16 @@ function EditorExportPanel() {
 function EditorInspector() {
   const panelMessages = usePanelMessages()
   const selection = useSelectionState()
+  const { getCommand, runCommand } = useEditorCommands()
+  const duplicateCommand = getCommand("selection.duplicate")
+  const deleteCommand = getCommand("selection.delete")
+  const frontCommand = getCommand("selection.bringToFront")
+  const backCommand = getCommand("selection.sendToBack")
+  const undoCommand = getCommand("edit.undo")
+  const redoCommand = getCommand("edit.redo")
 
   return (
-    <aside className="hidden w-80 shrink-0 overflow-auto border-l border-border bg-background/95 lg:block">
+    <aside className="fixed top-20 right-4 z-20 flex h-[calc(100vh-6rem)] w-80 flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 shadow-xl">
       <div className="border-b border-border p-3">
         <h1 className="text-sm font-semibold">{panelMessages.inspector}</h1>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -1114,14 +1121,70 @@ function EditorInspector() {
             ? panelMessages.noSelection
             : `${selection.selectedCount} selected`}
         </p>
+        <div className="mt-2 grid grid-cols-3 gap-1 text-[11px]">
+          <Button
+            disabled={!undoCommand.enabled}
+            onClick={() => runCommand("edit.undo")}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Undo
+          </Button>
+          <Button
+            disabled={!redoCommand.enabled}
+            onClick={() => runCommand("edit.redo")}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Redo
+          </Button>
+          <Button
+            disabled={!duplicateCommand.enabled}
+            onClick={() => runCommand("selection.duplicate")}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Duplicate
+          </Button>
+          <Button
+            disabled={!deleteCommand.enabled}
+            onClick={() => runCommand("selection.delete")}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Delete
+          </Button>
+          <Button
+            disabled={!frontCommand.enabled}
+            onClick={() => runCommand("selection.bringToFront")}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Front
+          </Button>
+          <Button
+            disabled={!backCommand.enabled}
+            onClick={() => runCommand("selection.sendToBack")}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
+            Back
+          </Button>
+        </div>
       </div>
 
       {selection.selectedCount === 0 ? (
-        <div className="p-6 text-center text-xs text-muted-foreground">
+        <div className="flex-1 overflow-auto p-6 text-center text-xs text-muted-foreground">
           Select a layer to edit its properties.
         </div>
       ) : (
-        <>
+        <div className="min-h-0 flex-1 overflow-auto">
           <PositionControlsRoot>
             {({ actions, hValue, rotationValue, wValue, xValue, yValue }) => (
               <InspectorSection title={panelMessages.position}>
@@ -1544,7 +1607,6 @@ function EditorInspector() {
               )
             }}
           </PropertyListRoot>
-
           <TypographyControlsRoot>
             {({
               actions,
@@ -1674,7 +1736,7 @@ function EditorInspector() {
           </TypographyControlsRoot>
           <EditorExportPanel />
           <EditorVariablesPanel />
-        </>
+        </div>
       )}
     </aside>
   )
@@ -1684,14 +1746,14 @@ function EditorDemo({ editor }: { editor: Editor }) {
   useEditorShortcuts()
 
   return (
-    <div className="flex h-dvh w-dvw flex-col overflow-hidden bg-background text-foreground">
-      <EditorToolbar editor={editor} />
-      <div className="flex min-h-0 flex-1">
-        <EditorSidebar />
-        <EditorCanvas />
-        <EditorInspector />
+    <div className="relative h-dvh w-dvw overflow-hidden bg-background text-foreground">
+      <div className="pointer-events-none absolute inset-x-0 top-4 z-20 px-3">
+        <div className="pointer-events-auto mx-auto flex w-fit">
+          <EditorToolbar editor={editor} />
+        </div>
       </div>
-      <EditorStatus editor={editor} />
+      <EditorCanvas />
+      <EditorInspector />
     </div>
   )
 }
