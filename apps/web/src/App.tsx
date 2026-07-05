@@ -1113,7 +1113,7 @@ function EditorInspector() {
   const redoCommand = getCommand("edit.redo")
 
   return (
-    <aside className="fixed top-20 right-4 z-20 flex h-[calc(100vh-6rem)] w-80 flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 shadow-xl">
+    <aside className="fixed top-20 left-4 z-20 flex h-[calc(100vh-6rem)] w-80 flex-col overflow-hidden rounded-2xl border border-border/80 bg-background/95 shadow-xl">
       <div className="border-b border-border p-3">
         <h1 className="text-sm font-semibold">{panelMessages.inspector}</h1>
         <p className="mt-1 text-xs text-muted-foreground">
