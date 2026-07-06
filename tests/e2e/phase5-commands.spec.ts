@@ -39,7 +39,7 @@ async function resetScene(page: Page) {
 
     editor.clearSelection()
     editor.setTool("SELECT")
-    editor.state.panX = 80
+    editor.state.panX = 320
     editor.state.panY = 80
     editor.state.zoom = 1
     editor.requestRender()
@@ -87,12 +87,16 @@ test.describe("React adapter Phase 5 commands and shortcuts", () => {
     browserName,
   }) => {
     await createSelectedRectangle(page)
+    await page.getByTestId("open-pencil-canvas").focus()
     const mod = browserName === "webkit" ? "Meta" : "Control"
 
     await page.keyboard.press(`${mod}+D`)
     await expect.poll(async () => (await snapshot(page)).childCount).toBe(2)
 
-    await page.keyboard.press("Backspace")
+    await page.keyboard.press(`${mod}+A`)
+    await expect.poll(async () => (await snapshot(page)).selectedCount).toBe(2)
+
+    await page.keyboard.press("Delete")
     await expect.poll(async () => (await snapshot(page)).childCount).toBe(0)
 
     await page.keyboard.press(`${mod}+Z`)
@@ -107,6 +111,7 @@ test.describe("React adapter Phase 5 commands and shortcuts", () => {
     browserName,
   }) => {
     await createSelectedRectangle(page)
+    await page.getByTestId("open-pencil-canvas").focus()
     await page.evaluate(() => {
       window.openPencilReactPhase1?.editor.clearSelection()
       window.openPencilReactPhase1?.editor.zoomToLevel(2)

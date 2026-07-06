@@ -26,7 +26,22 @@ async function waitForEditor(page: Page) {
 }
 
 async function selectLayer(page: Page, name: string) {
-  await page.getByText(name).click()
+  await page.evaluate((nodeName) => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const node = editor.graph
+      .getAllNodes()
+      .find((candidate) => candidate.name === nodeName)
+    if (!node) {
+      throw new Error(`Node not found: ${nodeName}`)
+    }
+
+    editor.select([node.id])
+    editor.requestRender()
+  }, name)
   await expect
     .poll(() =>
       page.evaluate((nodeName) => {
@@ -68,9 +83,8 @@ test.describe("React adapter Phase 11 pickers", () => {
   }) => {
     await selectLayer(page, "Headline text")
 
-    const typographyPanel = page
-      .locator("section")
-      .filter({ hasText: "Typography" })
+    const typographyPanel = page.getByTestId("inspector-typography")
+    await typographyPanel.getByRole("button", { name: /Typography/ }).click()
     await typographyPanel.getByRole("button", { name: /Inter/ }).click()
     await typographyPanel.getByPlaceholder("Search fonts").fill("mono")
     await typographyPanel
@@ -85,9 +99,10 @@ test.describe("React adapter Phase 11 pickers", () => {
   test("converts a fill to gradient and adds a stop", async ({ page }) => {
     await selectLayer(page, "Blue card")
 
-    const fillPanel = page.locator("section").filter({ hasText: "Fill" })
+    const fillPanel = page.getByTestId("inspector-fill")
+    await fillPanel.getByRole("button", { name: /Fill/ }).click()
     await fillPanel.getByRole("button", { name: "Gradient" }).click()
-    await fillPanel.getByRole("button", { name: "Stop" }).click()
+    await fillPanel.getByRole("button", { name: "Stop", exact: true }).click()
 
     await expect
       .poll(async () => {

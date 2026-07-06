@@ -21,7 +21,22 @@ async function waitForEditor(page: Page) {
 }
 
 async function selectLayer(page: Page, name: string) {
-  await page.getByText(name).click()
+  await page.evaluate((nodeName) => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const node = editor.graph
+      .getAllNodes()
+      .find((candidate) => candidate.name === nodeName)
+    if (!node) {
+      throw new Error(`Node not found: ${nodeName}`)
+    }
+
+    editor.select([node.id])
+    editor.requestRender()
+  }, name)
   await expect
     .poll(() =>
       page.evaluate((nodeName) => {
@@ -44,6 +59,14 @@ async function selectedNodeBindings(page: Page) {
   })
 }
 
+async function visibleInputValues(page: Page) {
+  return page
+    .locator("input")
+    .evaluateAll((inputs) =>
+      inputs.map((input) => (input as HTMLInputElement).value)
+    )
+}
+
 test.describe("React adapter Phase 9 variables", () => {
   test.beforeEach(async ({ page }) => {
     await waitForEditor(page)
@@ -53,15 +76,22 @@ test.describe("React adapter Phase 9 variables", () => {
   test("creates variables and binds selected fill color and width", async ({
     page,
   }) => {
-    await expect(page.getByText("Variables")).toBeVisible()
+    const variablesPanel = page.getByTestId("inspector-variables")
+    await variablesPanel.getByRole("button", { name: /Variables/ }).click()
 
-    await page.getByRole("button", { name: "Collection" }).click()
-    await page.getByRole("button", { name: "Color" }).click()
-    await page.getByRole("button", { name: "Number" }).click()
+    await variablesPanel.getByRole("button", { name: "Collection" }).click()
+    await variablesPanel.getByRole("button", { name: "Color" }).click()
+    await variablesPanel.getByRole("button", { name: "Number" }).click()
 
-    await expect(page.getByDisplayValue("New collection")).toBeVisible()
-    await expect(page.getByDisplayValue("New color")).toBeVisible()
-    await expect(page.getByDisplayValue("New number")).toBeVisible()
+    await expect
+      .poll(async () => visibleInputValues(page))
+      .toContain("New collection")
+    await expect
+      .poll(async () => visibleInputValues(page))
+      .toContain("New color")
+    await expect
+      .poll(async () => visibleInputValues(page))
+      .toContain("New number")
 
     await page.getByRole("button", { name: "Create" }).first().click()
     await expect

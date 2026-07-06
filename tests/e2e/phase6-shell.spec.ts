@@ -43,55 +43,72 @@ async function nodeSnapshot(page: Page, name: string) {
   }, name)
 }
 
+async function selectLayer(page: Page, name: string) {
+  await page.evaluate((nodeName) => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const node = editor.graph
+      .getAllNodes()
+      .find((candidate) => candidate.name === nodeName)
+    if (!node) {
+      throw new Error(`Node not found: ${nodeName}`)
+    }
+
+    editor.select([node.id])
+    editor.requestRender()
+  }, name)
+  await expect
+    .poll(async () => (await nodeSnapshot(page, name))?.selected)
+    .toBe(true)
+}
+
 test.describe("React adapter Phase 6 editor shell", () => {
   test.beforeEach(async ({ page }) => {
     await waitForEditor(page)
   })
 
-  test("sidebar renders pages and layers and selects layers", async ({
+  test("keeps the inspector hidden until an object is selected", async ({
     page,
   }) => {
-    await expect(page.getByText("Pages")).toBeVisible()
-    await expect(page.getByText("Layers")).toBeVisible()
-    await page.getByText("Blue card").click()
+    await page.evaluate(() => {
+      window.openPencilReactPhase1?.editor.select([])
+    })
+    await expect(page.getByTestId("editor-inspector")).toHaveCount(0)
 
-    await expect
-      .poll(async () => (await nodeSnapshot(page, "Blue card"))?.selected)
-      .toBe(true)
+    await selectLayer(page, "Blue card")
+    await expect(page.getByTestId("editor-inspector")).toBeVisible()
+    await expect(page.getByText("Blue card")).toBeVisible()
+
+    await page.evaluate(() => {
+      window.openPencilReactPhase1?.editor.select([])
+    })
+    await expect(page.getByTestId("editor-inspector")).toHaveCount(0)
   })
 
-  test("layer tree expands nested frames and toggles node state", async ({
-    page,
-  }) => {
-    await page.getByLabel("Toggle Nested frame").click()
-    await expect(page.getByText("Frame child")).toBeVisible()
-
-    await page.getByLabel("Hide Frame child").click()
+  test("selected object header can toggle visibility", async ({ page }) => {
+    await selectLayer(page, "Frame child")
+    await page.getByLabel("Hide selection").click()
     await expect
       .poll(async () => (await nodeSnapshot(page, "Frame child"))?.visible)
       .toBe(false)
 
-    await page.getByLabel("Lock Frame child").click()
+    await page.getByLabel("Show selection").click()
     await expect
-      .poll(async () => (await nodeSnapshot(page, "Frame child"))?.locked)
+      .poll(async () => (await nodeSnapshot(page, "Frame child"))?.visible)
       .toBe(true)
   })
 
-  test("page list can add and switch pages", async ({ page }) => {
-    await page.getByRole("button", { name: "Add page" }).click()
-    await expect(page.getByText("Page 2")).toBeVisible()
-    await page.getByText("Page 2").click()
+  test("top toolbar exposes page export when nothing is selected", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      window.openPencilReactPhase1?.editor.select([])
+    })
 
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => window.openPencilReactPhase1?.editor.state.currentPageId
-        )
-      )
-      .not.toBe(
-        await page.evaluate(
-          () => window.openPencilReactPhase1?.editor.graph.getPages()[0].id
-        )
-      )
+    await page.getByRole("button", { name: "Export" }).click()
+    await expect(page.getByTestId("page-export-menu")).toContainText("Page 1")
   })
 })

@@ -49,7 +49,7 @@ async function resetScene(page: Page) {
     editor.setHoveredNode(null)
     editor.setMarquee(null)
     editor.setTool("SELECT")
-    editor.state.panX = 80
+    editor.state.panX = 320
     editor.state.panY = 80
     editor.state.zoom = 1
     editor.requestRender()

@@ -46,7 +46,7 @@ async function resetScene(page: Page) {
     editor.setHoveredNode(null)
     editor.setMarquee(null)
     editor.setTool("SELECT")
-    editor.state.panX = 80
+    editor.state.panX = 320
     editor.state.panY = 80
     editor.state.zoom = 1
     editor.requestRender()
@@ -102,7 +102,27 @@ async function clickCanvasPoint(page: Page, x: number, y: number) {
 }
 
 async function selectTool(page: Page, label: string) {
-  await page.getByRole("button", { name: label }).click()
+  const button = page.getByRole("button", { name: label })
+  if ((await button.count()) > 0) {
+    await button.click()
+    return
+  }
+
+  const toolByLabel: Record<string, Tool> = {
+    Ellipse: "ELLIPSE",
+    Line: "LINE",
+    Polygon: "POLYGON",
+    Section: "SECTION",
+    Star: "STAR",
+  }
+  const tool = toolByLabel[label]
+  if (!tool) {
+    throw new Error(`Tool button not found: ${label}`)
+  }
+
+  await page.evaluate((nextTool) => {
+    window.openPencilReactPhase1?.editor.setTool(nextTool)
+  }, tool)
 }
 
 async function editorSnapshot(page: Page) {

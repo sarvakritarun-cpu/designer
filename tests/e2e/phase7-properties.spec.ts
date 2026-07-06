@@ -21,7 +21,22 @@ async function waitForEditor(page: Page) {
 }
 
 async function selectLayer(page: Page, name: string) {
-  await page.getByText(name).click()
+  await page.evaluate((nodeName) => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const node = editor.graph
+      .getAllNodes()
+      .find((candidate) => candidate.name === nodeName)
+    if (!node) {
+      throw new Error(`Node not found: ${nodeName}`)
+    }
+
+    editor.select([node.id])
+    editor.requestRender()
+  }, name)
   await expect
     .poll(() =>
       page.evaluate((nodeName) => {
@@ -61,9 +76,12 @@ async function nodeSnapshot(page: Page, name: string) {
 }
 
 async function fillInspectorNumber(page: Page, label: string, value: string) {
-  await page.getByLabel(label).click()
-  await page.getByLabel(label).fill(value)
-  await page.getByLabel(label).press("Enter")
+  const field = page
+    .getByTestId("editor-inspector")
+    .getByLabel(label, { exact: true })
+  await field.click()
+  await field.fill(value)
+  await field.press("Enter")
 }
 
 test.describe("React adapter Phase 7 property panel", () => {
@@ -75,11 +93,15 @@ test.describe("React adapter Phase 7 property panel", () => {
     page,
   }) => {
     await selectLayer(page, "Blue card")
-    await expect(page.getByText("Inspector")).toBeVisible()
+    await expect(page.getByTestId("editor-inspector")).toBeVisible()
 
     await fillInspectorNumber(page, "X", "144")
     await fillInspectorNumber(page, "W", "320")
     await fillInspectorNumber(page, "R", "28")
+    await page
+      .getByTestId("inspector-stroke")
+      .getByRole("button", { name: /Stroke/ })
+      .click()
     await fillInspectorNumber(page, "Weight", "6")
 
     await expect
@@ -108,9 +130,15 @@ test.describe("React adapter Phase 7 property panel", () => {
       editor.requestRender()
     })
 
-    await expect(page.getByText("Typography")).toBeVisible()
+    await page
+      .getByTestId("inspector-typography")
+      .getByRole("button", { name: /Typography/ })
+      .click()
     await fillInspectorNumber(page, "Size", "36")
-    await page.getByRole("button", { name: "B" }).click()
+    await page
+      .getByTestId("inspector-typography")
+      .getByRole("button", { name: "B", exact: true })
+      .click()
 
     await expect
       .poll(async () => await nodeSnapshot(page, "Headline"))

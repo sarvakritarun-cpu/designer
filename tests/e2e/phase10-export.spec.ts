@@ -26,7 +26,22 @@ async function waitForEditor(page: Page) {
 }
 
 async function selectLayer(page: Page, name: string) {
-  await page.getByText(name).click()
+  await page.evaluate((nodeName) => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const node = editor.graph
+      .getAllNodes()
+      .find((candidate) => candidate.name === nodeName)
+    if (!node) {
+      throw new Error(`Node not found: ${nodeName}`)
+    }
+
+    editor.select([node.id])
+    editor.requestRender()
+  }, name)
   await expect
     .poll(() =>
       page.evaluate((nodeName) => {
@@ -86,7 +101,8 @@ test.describe("React adapter Phase 10 export settings", () => {
   test("configures export settings for the selected node", async ({ page }) => {
     await selectLayer(page, "Blue card")
 
-    const exportPanel = page.locator("section").filter({ hasText: "Export" })
+    const exportPanel = page.getByTestId("inspector-export")
+    await exportPanel.getByRole("button", { name: /Export/ }).click()
     await expect(exportPanel).toContainText("Blue card")
 
     await exportPanel.getByRole("button", { name: "Add" }).click()
@@ -94,10 +110,10 @@ test.describe("React adapter Phase 10 export settings", () => {
       .poll(async () => (await selectedExportSettings(page))[0])
       .toEqual({ format: "png", scale: 1 })
 
-    await exportPanel.locator("select").selectOption("svg")
+    await exportPanel.locator("select").selectOption("webp")
     await expect
       .poll(async () => (await selectedExportSettings(page))[0]?.format)
-      .toBe("svg")
+      .toBe("webp")
 
     await exportPanel.locator('input[type="number"]').fill("2")
     await page.keyboard.press("Tab")
@@ -107,7 +123,7 @@ test.describe("React adapter Phase 10 export settings", () => {
 
     await expect
       .poll(async () => selectedExportPluginData(page))
-      .toBe(JSON.stringify([{ format: "svg", scale: 2 }]))
+      .toBe(JSON.stringify([{ format: "webp", scale: 2 }]))
   })
 
   test("uses the current page as the target when nothing is selected", async ({
@@ -117,8 +133,11 @@ test.describe("React adapter Phase 10 export settings", () => {
       window.openPencilReactPhase1?.editor.select([])
     })
 
-    const exportPanel = page.locator("section").filter({ hasText: "Export" })
-    await expect(exportPanel).toContainText("Current page")
+    await expect(page.getByTestId("editor-inspector")).toHaveCount(0)
+    await page.getByRole("button", { name: "Export" }).click()
+
+    const exportPanel = page.getByTestId("page-export-menu")
+    await expect(exportPanel).toContainText("Page 1")
 
     await exportPanel.getByRole("button", { name: "Add" }).click()
     await expect
