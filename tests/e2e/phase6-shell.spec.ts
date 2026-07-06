@@ -65,14 +65,56 @@ async function selectLayer(page: Page, name: string) {
     .toBe(true)
 }
 
+async function createRectangle(page: Page, name: string) {
+  return page.evaluate((nodeName) => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const id = editor.createShape("RECTANGLE", 120, 120, 160, 120)
+    editor.updateNode(id, { name: nodeName })
+    editor.clearSelection()
+    editor.requestRender()
+    return id
+  }, name)
+}
+
 test.describe("React adapter Phase 6 editor shell", () => {
   test.beforeEach(async ({ page }) => {
     await waitForEditor(page)
   })
 
+  test("starts with an empty page and no selection", async ({ page }) => {
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const editor = window.openPencilReactPhase1?.editor
+          if (!editor) {
+            throw new Error("OpenPencil React test editor is not available")
+          }
+
+          const pageNode = editor.graph.getNode(editor.state.currentPageId)
+          if (!pageNode) {
+            throw new Error("Current page is missing")
+          }
+
+          return {
+            childCount: pageNode.childIds.length,
+            selectedCount: editor.state.selectedIds.size,
+          }
+        })
+      )
+      .toEqual({
+        childCount: 0,
+        selectedCount: 0,
+      })
+  })
+
   test("keeps the inspector hidden until an object is selected", async ({
     page,
   }) => {
+    await createRectangle(page, "Blue card")
     await page.evaluate(() => {
       window.openPencilReactPhase1?.editor.select([])
     })
@@ -89,6 +131,7 @@ test.describe("React adapter Phase 6 editor shell", () => {
   })
 
   test("selected object header can toggle visibility", async ({ page }) => {
+    await createRectangle(page, "Frame child")
     await selectLayer(page, "Frame child")
     await page.getByLabel("Hide selection").click()
     await expect

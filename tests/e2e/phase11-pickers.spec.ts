@@ -73,6 +73,52 @@ async function selectedFirstFill(page: Page) {
   })
 }
 
+async function createBlueCard(page: Page) {
+  return page.evaluate(() => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const id = editor.createShape("RECTANGLE", 120, 120, 280, 180)
+    editor.updateNode(id, {
+      name: "Blue card",
+      fills: [
+        {
+          type: "SOLID",
+          color: { a: 1, b: 0.96, g: 0.42, r: 0.16 },
+          opacity: 1,
+          visible: true,
+        },
+      ],
+    })
+    editor.clearSelection()
+    editor.requestRender()
+    return id
+  })
+}
+
+async function createHeadlineText(page: Page) {
+  return page.evaluate(() => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const id = editor.createShape("TEXT", 180, 180, 360, 84)
+    editor.updateNode(id, {
+      fontFamily: "Inter",
+      fontSize: 32,
+      fontWeight: 700,
+      name: "Headline text",
+      text: "Headline text",
+    })
+    editor.clearSelection()
+    editor.requestRender()
+    return id
+  })
+}
+
 test.describe("React adapter Phase 11 pickers", () => {
   test.beforeEach(async ({ page }) => {
     await waitForEditor(page)
@@ -81,6 +127,7 @@ test.describe("React adapter Phase 11 pickers", () => {
   test("selects a font family from the typography font picker", async ({
     page,
   }) => {
+    await createHeadlineText(page)
     await selectLayer(page, "Headline text")
 
     const typographyPanel = page.getByTestId("inspector-typography")
@@ -97,6 +144,7 @@ test.describe("React adapter Phase 11 pickers", () => {
   })
 
   test("converts a fill to gradient and adds a stop", async ({ page }) => {
+    await createBlueCard(page)
     await selectLayer(page, "Blue card")
 
     const fillPanel = page.getByTestId("inspector-fill")

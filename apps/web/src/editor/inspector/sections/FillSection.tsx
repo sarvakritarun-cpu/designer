@@ -1,0 +1,268 @@
+import { Eye, EyeOff, Plus, X } from "lucide-react"
+
+import {
+  FillPickerRoot,
+  GradientEditorBar,
+  GradientEditorRoot,
+  GradientEditorStop,
+  PropertyListRoot,
+  usePanelMessages,
+} from "@workspace/open-pencil-react"
+import { Button } from "@workspace/ui/components/button"
+import { cn } from "@workspace/ui/lib/utils"
+import type { Fill } from "@open-pencil/core/scene-graph"
+
+import { cssColor, solidFill } from "../../utils/color"
+import { ColorSwatchInput } from "../ColorSwatchInput"
+import { InspectorDisclosure } from "../InspectorDisclosure"
+import { InspectorIconButton } from "../InspectorIconButton"
+import { ToggleButton } from "../ToggleButton"
+
+function formatCategory(category: string) {
+  return category.charAt(0).toUpperCase() + category.slice(1)
+}
+
+export function FillSection() {
+  const panelMessages = usePanelMessages()
+
+  return (
+    <PropertyListRoot propKey="fills">
+      {({ actions, isMixed: mixed, items }) => {
+        const firstFill = items[0] as Fill | undefined
+        const solidColor = firstFill?.type === "SOLID" ? firstFill.color : null
+
+        if (mixed) {
+          return (
+            <InspectorDisclosure
+              summary={
+                <span className="text-xs text-muted-foreground">Mixed</span>
+              }
+              testId="inspector-fill"
+              title={panelMessages.fill}
+            >
+              <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+                Mixed fill values.
+              </div>
+            </InspectorDisclosure>
+          )
+        }
+
+        if (!firstFill) {
+          return (
+            <InspectorDisclosure
+              testId="inspector-fill"
+              title={panelMessages.fill}
+            >
+              <Button
+                className="w-full justify-start gap-2"
+                onClick={() => actions.add(solidFill(0, 0, 0))}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <Plus className="size-3.5" />
+                {panelMessages.addFill}
+              </Button>
+            </InspectorDisclosure>
+          )
+        }
+
+        return (
+          <FillPickerRoot
+            fill={firstFill}
+            onUpdate={(fill) => actions.update(0, fill)}
+          >
+            {({ actions: fillActions, category, swatchBg }) => (
+              <InspectorDisclosure
+                summary={
+                  <span className="flex items-center gap-2 text-xs text-foreground">
+                    <span
+                      className="size-4 rounded-md border border-border/80"
+                      style={{ background: swatchBg }}
+                    />
+                    <span>{formatCategory(category)}</span>
+                  </span>
+                }
+                testId="inspector-fill"
+                title={panelMessages.fill}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    {solidColor ? (
+                      <ColorSwatchInput
+                        color={solidColor}
+                        label="Fill color"
+                        onUpdate={(color) =>
+                          actions.patch(0, {
+                            color,
+                            type: "SOLID",
+                            visible: true,
+                          } as Partial<Fill>)
+                        }
+                      />
+                    ) : (
+                      <span
+                        className="size-7 shrink-0 rounded-lg border border-border/80"
+                        style={{ background: swatchBg }}
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 text-xs">
+                      <div className="font-medium">{panelMessages.color}</div>
+                      <div className="text-muted-foreground">
+                        {formatCategory(category)}
+                      </div>
+                    </div>
+                    <InspectorIconButton
+                      label={firstFill.visible ? "Hide fill" : "Show fill"}
+                      onClick={() => actions.toggleVisibility(0)}
+                    >
+                      {firstFill.visible ? <Eye /> : <EyeOff />}
+                    </InspectorIconButton>
+                  </div>
+
+                  <div className="flex rounded-xl bg-muted p-1">
+                    <ToggleButton
+                      active={category === "solid"}
+                      onClick={fillActions.toSolid}
+                    >
+                      Solid
+                    </ToggleButton>
+                    <ToggleButton
+                      active={category === "gradient"}
+                      onClick={fillActions.toGradient}
+                    >
+                      Gradient
+                    </ToggleButton>
+                  </div>
+
+                  {category === "gradient" && (
+                    <GradientEditorRoot
+                      fill={firstFill}
+                      onUpdate={(fill) => actions.update(0, fill)}
+                    >
+                      {({
+                        actions: gradientActions,
+                        activeStopIndex,
+                        stops,
+                        subtype,
+                        subtypes,
+                      }) => (
+                        <div className="space-y-3 rounded-xl border border-border/80 bg-background/70 p-3">
+                          <div className="flex gap-2">
+                            <select
+                              className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"
+                              onChange={(event) =>
+                                gradientActions.setSubtype(
+                                  event.target.value as typeof subtype
+                                )
+                              }
+                              value={subtype}
+                            >
+                              {subtypes.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                            <Button
+                              onClick={gradientActions.addStop}
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                            >
+                              Stop
+                            </Button>
+                          </div>
+                          <GradientEditorBar className="relative h-8 rounded-lg border border-border">
+                            {({ actions: barActions }) => (
+                              <>
+                                {stops.map((stop, index) => (
+                                  <button
+                                    aria-label={`Gradient stop ${index + 1}`}
+                                    className={cn(
+                                      "absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border shadow",
+                                      activeStopIndex === index
+                                        ? "border-foreground"
+                                        : "border-background"
+                                    )}
+                                    key={index}
+                                    onClick={() =>
+                                      gradientActions.selectStop(index)
+                                    }
+                                    onPointerDown={(event) =>
+                                      barActions.stopPointerDown(index, event)
+                                    }
+                                    style={{
+                                      backgroundColor: cssColor(stop.color),
+                                      left: `${stop.position * 100}%`,
+                                    }}
+                                    type="button"
+                                  />
+                                ))}
+                              </>
+                            )}
+                          </GradientEditorBar>
+                          <GradientEditorStop index={activeStopIndex}>
+                            {({ actions: stopActions, canRemove, stop }) =>
+                              stop ? (
+                                <div className="grid grid-cols-[2rem_1fr_1fr_auto] items-center gap-2">
+                                  <ColorSwatchInput
+                                    color={stop.color}
+                                    label="Gradient stop color"
+                                    onUpdate={gradientActions.updateActiveColor}
+                                  />
+                                  <input
+                                    className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                                    defaultValue={Math.round(
+                                      stop.position * 100
+                                    )}
+                                    key={`position-${activeStopIndex}-${stop.position}`}
+                                    max={100}
+                                    min={0}
+                                    onBlur={(event) =>
+                                      stopActions.updatePosition(
+                                        Number(event.target.value)
+                                      )
+                                    }
+                                    type="number"
+                                  />
+                                  <input
+                                    className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                                    defaultValue={Math.round(
+                                      stop.color.a * 100
+                                    )}
+                                    key={`opacity-${activeStopIndex}-${stop.color.a}`}
+                                    max={100}
+                                    min={0}
+                                    onBlur={(event) =>
+                                      stopActions.updateOpacity(
+                                        Number(event.target.value)
+                                      )
+                                    }
+                                    type="number"
+                                  />
+                                  <InspectorIconButton
+                                    destructive
+                                    disabled={!canRemove}
+                                    label="Remove gradient stop"
+                                    onClick={stopActions.remove}
+                                  >
+                                    <X />
+                                  </InspectorIconButton>
+                                </div>
+                              ) : null
+                            }
+                          </GradientEditorStop>
+                        </div>
+                      )}
+                    </GradientEditorRoot>
+                  )}
+                </div>
+              </InspectorDisclosure>
+            )}
+          </FillPickerRoot>
+        )
+      }}
+    </PropertyListRoot>
+  )
+}

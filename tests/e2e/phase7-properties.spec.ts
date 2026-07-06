@@ -84,6 +84,41 @@ async function fillInspectorNumber(page: Page, label: string, value: string) {
   await field.press("Enter")
 }
 
+async function createBlueCard(page: Page) {
+  return page.evaluate(() => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) {
+      throw new Error("OpenPencil React test editor is not available")
+    }
+
+    const id = editor.createShape("RECTANGLE", 120, 120, 280, 180)
+    editor.updateNode(id, {
+      name: "Blue card",
+      cornerRadius: 22,
+      fills: [
+        {
+          type: "SOLID",
+          color: { a: 1, b: 0.96, g: 0.42, r: 0.16 },
+          opacity: 1,
+          visible: true,
+        },
+      ],
+      strokes: [
+        {
+          align: "INSIDE",
+          color: { a: 1, b: 0.42, g: 0.18, r: 0.08 },
+          opacity: 1,
+          visible: true,
+          weight: 3,
+        },
+      ],
+    })
+    editor.clearSelection()
+    editor.requestRender()
+    return id
+  })
+}
+
 test.describe("React adapter Phase 7 property panel", () => {
   test.beforeEach(async ({ page }) => {
     await waitForEditor(page)
@@ -92,6 +127,7 @@ test.describe("React adapter Phase 7 property panel", () => {
   test("inspector edits selected node geometry and appearance", async ({
     page,
   }) => {
+    await createBlueCard(page)
     await selectLayer(page, "Blue card")
     await expect(page.getByTestId("editor-inspector")).toBeVisible()
 
