@@ -30,11 +30,13 @@ export function InspectorNumberField({
       {() => (
         <label
           className={cn(
-            "flex h-8 min-w-0 items-center gap-1 rounded-lg border border-border/70 bg-background/80 px-2 text-xs",
+            "flex h-8 min-w-0 items-center gap-1 rounded-full border border-transparent bg-input/55 px-2.5 text-xs shadow-none transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
             className
           )}
         >
-          <span className="w-7 shrink-0 text-muted-foreground">{label}</span>
+          <span className="w-7 shrink-0 font-medium text-muted-foreground">
+            {label}
+          </span>
           <div className="min-w-0 flex-1 tabular-nums">
             <ScrubInputDisplay
               aria-label={label}

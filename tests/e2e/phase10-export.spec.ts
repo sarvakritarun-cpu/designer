@@ -126,12 +126,13 @@ test.describe("React adapter Phase 10 export settings", () => {
       .poll(async () => (await selectedExportSettings(page))[0])
       .toEqual({ format: "png", scale: 1 })
 
-    await exportPanel.locator("select").selectOption("webp")
+    await exportPanel.getByLabel("Export format").click()
+    await page.getByRole("option", { name: "webp" }).click()
     await expect
       .poll(async () => (await selectedExportSettings(page))[0]?.format)
       .toBe("webp")
 
-    await exportPanel.locator('input[type="number"]').fill("2")
+    await exportPanel.getByLabel("Export scale").fill("2")
     await page.keyboard.press("Tab")
     await expect
       .poll(async () => (await selectedExportSettings(page))[0]?.scale)

@@ -133,6 +133,10 @@ test.describe("React adapter Phase 7 property panel", () => {
 
     await fillInspectorNumber(page, "X", "144")
     await fillInspectorNumber(page, "W", "320")
+    await page
+      .getByTestId("inspector-appearance")
+      .getByRole("button", { name: /Style/ })
+      .click()
     await fillInspectorNumber(page, "R", "28")
     await page
       .getByTestId("inspector-stroke")
@@ -190,5 +194,34 @@ test.describe("React adapter Phase 7 property panel", () => {
         })
       )
       .toBe(700)
+  })
+
+  test("inspector supports editable document title and shadcn item section rows", async ({
+    page,
+  }) => {
+    await createBlueCard(page)
+    await selectLayer(page, "Blue card")
+
+    const titleButton = page.getByRole("button", { name: "Edit file name" })
+    await expect(titleButton).toBeVisible()
+
+    await titleButton.dblclick()
+    await page.getByLabel("File name").fill("Roop Branding")
+    await page.getByLabel("File name").press("Enter")
+    await expect(titleButton).toContainText("Roop Branding")
+
+    await titleButton.dblclick()
+    await page.getByLabel("File name").fill("Temporary")
+    await page.getByLabel("File name").press("Escape")
+    await expect(titleButton).toContainText("Roop Branding")
+
+    await titleButton.dblclick()
+    await page.getByLabel("File name").fill("   ")
+    await page.getByLabel("File name").press("Enter")
+    await expect(titleButton).toContainText("Roop Branding")
+
+    await expect(
+      page.getByTestId("inspector-transform").locator('[data-slot="item"]')
+    ).toBeVisible()
   })
 })

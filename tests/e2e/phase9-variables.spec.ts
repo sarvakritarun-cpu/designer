@@ -102,8 +102,11 @@ test.describe("React adapter Phase 9 variables", () => {
   test("creates variables and binds selected fill color and width", async ({
     page,
   }) => {
+    await page.getByLabel("Property panel menu").click()
+    await page.getByRole("menuitem", { name: "Variables" }).click()
+
     const variablesPanel = page.getByTestId("inspector-variables")
-    await variablesPanel.getByRole("button", { name: /Variables/ }).click()
+    await expect(variablesPanel).toBeVisible()
 
     await variablesPanel.getByRole("button", { name: "Collection" }).click()
     await variablesPanel.getByRole("button", { name: "Color" }).click()

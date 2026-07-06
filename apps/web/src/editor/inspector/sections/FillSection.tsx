@@ -9,6 +9,14 @@ import {
   usePanelMessages,
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
+import { Input } from "@workspace/ui/components/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select"
 import { cn } from "@workspace/ui/lib/utils"
 import type { Fill } from "@open-pencil/core/scene-graph"
 
@@ -34,9 +42,7 @@ export function FillSection() {
         if (mixed) {
           return (
             <InspectorDisclosure
-              summary={
-                <span className="text-xs text-muted-foreground">Mixed</span>
-              }
+              kind="fill"
               testId="inspector-fill"
               title={panelMessages.fill}
             >
@@ -50,6 +56,7 @@ export function FillSection() {
         if (!firstFill) {
           return (
             <InspectorDisclosure
+              kind="fill"
               testId="inspector-fill"
               title={panelMessages.fill}
             >
@@ -74,15 +81,7 @@ export function FillSection() {
           >
             {({ actions: fillActions, category, swatchBg }) => (
               <InspectorDisclosure
-                summary={
-                  <span className="flex items-center gap-2 text-xs text-foreground">
-                    <span
-                      className="size-4 rounded-md border border-border/80"
-                      style={{ background: swatchBg }}
-                    />
-                    <span>{formatCategory(category)}</span>
-                  </span>
-                }
+                kind="fill"
                 testId="inspector-fill"
                 title={panelMessages.fill}
               >
@@ -149,21 +148,31 @@ export function FillSection() {
                       }) => (
                         <div className="space-y-3 rounded-xl border border-border/80 bg-background/70 p-3">
                           <div className="flex gap-2">
-                            <select
-                              className="h-8 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"
-                              onChange={(event) =>
+                            <Select
+                              onValueChange={(value) =>
                                 gradientActions.setSubtype(
-                                  event.target.value as typeof subtype
+                                  value as typeof subtype
                                 )
                               }
                               value={subtype}
                             >
-                              {subtypes.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
+                              <SelectTrigger
+                                className="min-w-0 flex-1 rounded-lg bg-background text-xs"
+                                size="sm"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {subtypes.map((option) => (
+                                  <SelectItem
+                                    key={option.value}
+                                    value={option.value}
+                                  >
+                                    {option.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                             <Button
                               onClick={gradientActions.addStop}
                               size="sm"
@@ -211,8 +220,8 @@ export function FillSection() {
                                     label="Gradient stop color"
                                     onUpdate={gradientActions.updateActiveColor}
                                   />
-                                  <input
-                                    className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                                  <Input
+                                    className="h-8 rounded-lg bg-background px-2 text-xs"
                                     defaultValue={Math.round(
                                       stop.position * 100
                                     )}
@@ -226,8 +235,8 @@ export function FillSection() {
                                     }
                                     type="number"
                                   />
-                                  <input
-                                    className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                                  <Input
+                                    className="h-8 rounded-lg bg-background px-2 text-xs"
                                     defaultValue={Math.round(
                                       stop.color.a * 100
                                     )}

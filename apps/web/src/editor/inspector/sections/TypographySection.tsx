@@ -6,6 +6,8 @@ import {
   TypographyControlsRoot,
   usePanelMessages,
 } from "@workspace/open-pencil-react"
+import { Button } from "@workspace/ui/components/button"
+import { Input } from "@workspace/ui/components/input"
 
 import { DEMO_FONT_FAMILIES } from "../../constants"
 import { InspectorDisclosure } from "../InspectorDisclosure"
@@ -29,6 +31,7 @@ export function TypographySection() {
 
         return active ? (
           <InspectorDisclosure
+            kind="typography"
             testId="inspector-typography"
             title={panelMessages.typography}
           >
@@ -47,10 +50,11 @@ export function TypographySection() {
                   value,
                 }) => (
                   <div className="space-y-1">
-                    <button
-                      className="flex h-8 w-full items-center justify-between rounded-lg border border-border bg-background px-2 text-left text-xs"
+                    <Button
+                      className="flex h-8 w-full justify-between rounded-lg bg-background px-2 text-left text-xs"
                       onClick={fontActions.toggle}
                       type="button"
+                      variant="outline"
                     >
                       <span className="truncate">
                         {fontFamily === MIXED
@@ -58,11 +62,11 @@ export function TypographySection() {
                           : value || "Choose font"}
                       </span>
                       <ChevronDown className="size-3" />
-                    </button>
+                    </Button>
                     {open && (
                       <div className="space-y-1 rounded-xl border border-border p-1">
-                        <input
-                          className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
+                        <Input
+                          className="h-8 w-full rounded-lg bg-background px-2 text-xs"
                           onChange={(event) =>
                             fontActions.setSearchTerm(event.target.value)
                           }
@@ -76,8 +80,8 @@ export function TypographySection() {
                             </div>
                           ) : filtered.length ? (
                             filtered.map((option) => (
-                              <button
-                                className="block h-8 w-full truncate rounded-lg px-2 text-left text-xs hover:bg-muted"
+                              <Button
+                                className="block h-8 w-full truncate rounded-lg px-2 text-left text-xs"
                                 key={option.family}
                                 onClick={() =>
                                   fontActions.select(option.family)
@@ -86,9 +90,10 @@ export function TypographySection() {
                                   fontFamily: `'${option.family}', sans-serif`,
                                 }}
                                 type="button"
+                                variant="ghost"
                               >
                                 {option.family}
-                              </button>
+                              </Button>
                             ))
                           ) : (
                             <div className="p-2 text-xs text-muted-foreground">

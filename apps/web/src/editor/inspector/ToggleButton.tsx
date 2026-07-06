@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import { Button } from "@workspace/ui/components/button"
+import { Toggle } from "@workspace/ui/components/toggle"
 
 export function ToggleButton({
   active,
@@ -12,15 +12,15 @@ export function ToggleButton({
   onClick: () => void
 }) {
   return (
-    <Button
-      aria-pressed={active}
-      className="h-8 flex-1 rounded-lg"
+    <Toggle
+      className="h-8 flex-1 rounded-lg data-[state=on]:bg-background data-[state=on]:shadow-sm"
       onClick={onClick}
+      pressed={active}
       size="sm"
       type="button"
-      variant={active ? "secondary" : "ghost"}
+      variant="default"
     >
       {children}
-    </Button>
+    </Toggle>
   )
 }

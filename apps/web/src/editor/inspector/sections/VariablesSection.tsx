@@ -7,13 +7,21 @@ import {
   VariablesRoot,
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
+import { Input } from "@workspace/ui/components/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select"
 
 import { InspectorDisclosure } from "../InspectorDisclosure"
 import { InspectorIconButton } from "../InspectorIconButton"
 
-export function VariablesSection() {
+export function VariablesPanelContent() {
   return (
-    <InspectorDisclosure testId="inspector-variables" title="Variables">
+    <div data-testid="inspector-variables">
       <VariablesRoot>
         {({
           actions,
@@ -58,24 +66,30 @@ export function VariablesSection() {
             </div>
 
             {collections.length > 0 && (
-              <select
-                className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
-                onChange={(event) =>
-                  actions.setActiveCollection(event.target.value)
-                }
-                value={activeCollection?.id ?? ""}
+              <Select
+                onValueChange={(value) => {
+                  if (value) {
+                    actions.setActiveCollection(value)
+                  }
+                }}
+                value={activeCollection?.id ?? null}
               >
-                {collections.map((collection) => (
-                  <option key={collection.id} value={collection.id}>
-                    {collection.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="h-8 w-full rounded-lg bg-background text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {collections.map((collection) => (
+                    <SelectItem key={collection.id} value={collection.id}>
+                      {collection.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
 
             {activeCollection && (
-              <input
-                className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
+              <Input
+                className="h-8 w-full rounded-lg bg-background px-2 text-xs"
                 defaultValue={activeCollection.name}
                 onBlur={(event) =>
                   actions.renameCollection(
@@ -90,13 +104,18 @@ export function VariablesSection() {
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground uppercase">
                   <span>Modes</span>
-                  <button onClick={actions.addMode} type="button">
+                  <Button
+                    onClick={actions.addMode}
+                    size="xs"
+                    type="button"
+                    variant="ghost"
+                  >
                     Add
-                  </button>
+                  </Button>
                 </div>
                 {activeModes.map((mode) => (
-                  <input
-                    className="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs"
+                  <Input
+                    className="h-7 w-full rounded-lg bg-background px-2 text-xs"
                     defaultValue={mode.name}
                     key={mode.modeId}
                     onBlur={(event) =>
@@ -107,8 +126,8 @@ export function VariablesSection() {
               </div>
             )}
 
-            <input
-              className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
+            <Input
+              className="h-8 w-full rounded-lg bg-background px-2 text-xs"
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search variables"
               value={searchTerm}
@@ -128,8 +147,8 @@ export function VariablesSection() {
                     key={row.id}
                   >
                     <div className="flex items-center gap-2">
-                      <input
-                        className="h-7 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-xs"
+                      <Input
+                        className="h-7 min-w-0 flex-1 rounded-lg bg-background px-2 text-xs"
                         defaultValue={row.variable.name}
                         onBlur={(event) =>
                           actions.renameVariable(
@@ -161,8 +180,8 @@ export function VariablesSection() {
                               <span className="truncate text-muted-foreground">
                                 {mode.name}
                               </span>
-                              <input
-                                className="h-7 rounded-lg border border-border bg-background px-2 font-mono"
+                              <Input
+                                className="h-7 rounded-lg bg-background px-2 font-mono"
                                 defaultValue={formattedValue}
                                 onBlur={(event) =>
                                   cellActions.updateFromRaw(event.target.value)
@@ -191,22 +210,28 @@ export function VariablesSection() {
                     <div className="text-xs text-muted-foreground">
                       Fill color: {bindingState}
                     </div>
-                    <select
-                      className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
-                      onChange={(event) => {
-                        if (event.target.value) {
-                          bindingActions.bind(event.target.value)
+                    <Select
+                      onValueChange={(value) => {
+                        if (value === "unbound") {
+                          bindingActions.unbind()
+                        } else if (value) {
+                          bindingActions.bind(value)
                         }
                       }}
-                      value={boundVariable?.id ?? ""}
+                      value={boundVariable?.id ?? "unbound"}
                     >
-                      <option value="">Unbound</option>
-                      {colorVariables.map((variable) => (
-                        <option key={variable.id} value={variable.id}>
-                          {variable.name}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger className="h-8 w-full rounded-lg bg-background text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unbound">Unbound</SelectItem>
+                        {colorVariables.map((variable) => (
+                          <SelectItem key={variable.id} value={variable.id}>
+                            {variable.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <div className="flex gap-1">
                       <Button
                         className="flex-1"
@@ -250,22 +275,28 @@ export function VariablesSection() {
                     <div className="text-xs text-muted-foreground">
                       Width: {bindingState}
                     </div>
-                    <select
-                      className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
-                      onChange={(event) => {
-                        if (event.target.value) {
-                          bindingActions.bind(event.target.value)
+                    <Select
+                      onValueChange={(value) => {
+                        if (value === "unbound") {
+                          bindingActions.unbind()
+                        } else if (value) {
+                          bindingActions.bind(value)
                         }
                       }}
-                      value={boundVariable?.id ?? ""}
+                      value={boundVariable?.id ?? "unbound"}
                     >
-                      <option value="">Unbound</option>
-                      {numberVariables.map((variable) => (
-                        <option key={variable.id} value={variable.id}>
-                          {variable.name}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger className="h-8 w-full rounded-lg bg-background text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unbound">Unbound</SelectItem>
+                        {numberVariables.map((variable) => (
+                          <SelectItem key={variable.id} value={variable.id}>
+                            {variable.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <div className="flex gap-1">
                       <Button
                         className="flex-1"
@@ -293,6 +324,18 @@ export function VariablesSection() {
           </div>
         )}
       </VariablesRoot>
+    </div>
+  )
+}
+
+export function VariablesSection() {
+  return (
+    <InspectorDisclosure
+      kind="variables"
+      testId="inspector-variables-section"
+      title="Variables"
+    >
+      <VariablesPanelContent />
     </InspectorDisclosure>
   )
 }

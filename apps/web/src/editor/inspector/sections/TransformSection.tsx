@@ -13,7 +13,7 @@ export function TransformSection() {
     <PositionControlsRoot>
       {({ actions, hValue, rotationValue, wValue, xValue, yValue }) => (
         <InspectorDisclosure
-          defaultOpen
+          kind="transform"
           testId="inspector-transform"
           title="Transform"
         >

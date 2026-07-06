@@ -7,7 +7,7 @@ import {
 import { Button } from "@workspace/ui/components/button"
 import type { Stroke } from "@open-pencil/core/scene-graph"
 
-import { cssColor, solidStroke } from "../../utils/color"
+import { solidStroke } from "../../utils/color"
 import { ColorSwatchInput } from "../ColorSwatchInput"
 import { InspectorDisclosure } from "../InspectorDisclosure"
 import { InspectorIconButton } from "../InspectorIconButton"
@@ -24,9 +24,7 @@ export function StrokeSection() {
         if (mixed) {
           return (
             <InspectorDisclosure
-              summary={
-                <span className="text-xs text-muted-foreground">Mixed</span>
-              }
+              kind="stroke"
               testId="inspector-stroke"
               title={panelMessages.stroke}
             >
@@ -40,6 +38,7 @@ export function StrokeSection() {
         if (!firstStroke) {
           return (
             <InspectorDisclosure
+              kind="stroke"
               testId="inspector-stroke"
               title={panelMessages.stroke}
             >
@@ -59,15 +58,7 @@ export function StrokeSection() {
 
         return (
           <InspectorDisclosure
-            summary={
-              <span className="flex items-center gap-2 text-xs text-foreground">
-                <span
-                  className="size-4 rounded-md border border-border/80"
-                  style={{ backgroundColor: cssColor(firstStroke.color) }}
-                />
-                <span>{firstStroke.weight}px</span>
-              </span>
-            }
+            kind="stroke"
             testId="inspector-stroke"
             title={panelMessages.stroke}
           >

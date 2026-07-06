@@ -1,50 +1,118 @@
-import { useState, type ReactNode } from "react"
-import { ChevronDown } from "lucide-react"
+import type { ReactNode } from "react"
+import {
+  BoxSelect,
+  ChevronDown,
+  Database,
+  ImageDown,
+  Paintbrush,
+  Palette,
+  Pipette,
+  Type,
+} from "lucide-react"
 
+import {
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@workspace/ui/components/accordion"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@workspace/ui/components/item"
 import { cn } from "@workspace/ui/lib/utils"
+
+const SECTION_META = {
+  export: {
+    description: "Handout your design",
+    icon: ImageDown,
+    title: "Export",
+  },
+  fill: {
+    description: "Give colors to your design",
+    icon: Palette,
+    title: "Fill",
+  },
+  stroke: {
+    description: "Sharp your design",
+    icon: Pipette,
+    title: "Stroke",
+  },
+  style: {
+    description: "Give looks to your design",
+    icon: Paintbrush,
+    title: "Style",
+  },
+  transform: {
+    description: "Customize your shape",
+    icon: BoxSelect,
+    title: "Transform",
+  },
+  typography: {
+    description: "Tune your text",
+    icon: Type,
+    title: "Typography",
+  },
+  variables: {
+    description: "Bind reusable values",
+    icon: Database,
+    title: "Variables",
+  },
+}
+
+export type InspectorSectionKind = keyof typeof SECTION_META
 
 export function InspectorDisclosure({
   children,
   className,
-  defaultOpen = false,
-  summary,
+  kind,
   testId,
-  title,
+  title: titleOverride,
 }: {
   children: ReactNode
   className?: string
-  defaultOpen?: boolean
-  summary?: ReactNode
+  kind: InspectorSectionKind
   testId?: string
-  title: string
+  title?: string
 }) {
-  const [open, setOpen] = useState(defaultOpen)
+  const meta = SECTION_META[kind]
+  const Icon = meta.icon
+  const title = titleOverride ?? meta.title
 
   return (
-    <section
-      className={cn("border-t border-border/70 first:border-t-0", className)}
+    <AccordionItem
+      className={cn(
+        "overflow-hidden rounded-xl border-0 bg-muted/65 shadow-none data-open:bg-muted/60",
+        className
+      )}
       data-testid={testId}
+      value={kind}
     >
-      <button
-        aria-expanded={open}
-        className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left"
-        onClick={() => setOpen((value) => !value)}
-        type="button"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-            {title}
-          </span>
-          {summary && <span className="mt-1 block">{summary}</span>}
-        </span>
-        <ChevronDown
-          className={cn(
-            "size-3.5 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180"
-          )}
-        />
-      </button>
-      {open && <div className="px-4 pb-4">{children}</div>}
-    </section>
+      <AccordionTrigger className="group min-h-11 w-full p-0 text-left hover:no-underline [&>[data-slot=accordion-trigger-icon]]:hidden">
+        <Item
+          className="min-h-11 rounded-xl border-0 bg-transparent px-3 py-2.5"
+          size="xs"
+        >
+          <ItemMedia className="text-muted-foreground" variant="icon">
+            <Icon className="size-4" />
+          </ItemMedia>
+          <ItemContent className="gap-0">
+            <ItemTitle className="text-[13px] leading-4 font-bold text-foreground">
+              {title}
+            </ItemTitle>
+            <ItemDescription className="text-[11px] leading-3.5 text-muted-foreground">
+              {meta.description}
+            </ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <ChevronDown className="size-3.5 text-muted-foreground transition-transform group-aria-expanded/accordion-trigger:rotate-180" />
+          </ItemActions>
+        </Item>
+      </AccordionTrigger>
+      <AccordionContent className="px-3 pb-3">{children}</AccordionContent>
+    </AccordionItem>
   )
 }

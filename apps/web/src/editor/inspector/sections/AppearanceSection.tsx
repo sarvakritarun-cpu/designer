@@ -21,7 +21,7 @@ export function AppearanceSection({
 }) {
   return (
     <InspectorDisclosure
-      defaultOpen
+      kind="style"
       testId="inspector-appearance"
       title="Style"
     >

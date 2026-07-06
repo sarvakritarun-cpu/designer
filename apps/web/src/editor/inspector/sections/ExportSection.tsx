@@ -3,7 +3,7 @@ import { InspectorDisclosure } from "../InspectorDisclosure"
 
 export function ExportSection() {
   return (
-    <InspectorDisclosure testId="inspector-export" title="Export">
+    <InspectorDisclosure kind="export" testId="inspector-export" title="Export">
       <EditorExportPanel />
     </InspectorDisclosure>
   )
