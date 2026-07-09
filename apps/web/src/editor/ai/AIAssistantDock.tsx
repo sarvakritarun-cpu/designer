@@ -10,9 +10,9 @@ export function AIAssistantDock() {
   return (
     <aside
       aria-label="AI assistant"
-      className="fixed top-20 right-4 z-20 flex h-[calc(100vh-6rem)] w-88 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-border/70 bg-background/86 shadow-xl shadow-black/8 backdrop-blur-xl"
+      className="fixed top-20 right-4 z-20 flex h-[calc(100vh-6rem)] w-88 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
     >
-      <div className="flex items-center gap-2 border-b border-border/70 p-4 text-sm font-semibold">
+      <div className="flex items-center gap-2 border-b border-editor-border p-4 text-ui-title font-semibold">
         <Sparkles className="size-4 text-primary" />
         AI
       </div>

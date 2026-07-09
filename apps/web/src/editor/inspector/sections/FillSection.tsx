@@ -46,7 +46,7 @@ export function FillSection() {
               testId="inspector-fill"
               title={panelMessages.fill}
             >
-              <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+              <div className="rounded-editor-section border border-dashed border-editor-border p-3 text-ui-control text-editor-text-muted">
                 Mixed fill values.
               </div>
             </InspectorDisclosure>
@@ -101,13 +101,13 @@ export function FillSection() {
                       />
                     ) : (
                       <span
-                        className="size-7 shrink-0 rounded-lg border border-border/80"
+                        className="size-7 shrink-0 rounded-editor-control border border-editor-border"
                         style={{ background: swatchBg }}
                       />
                     )}
-                    <div className="min-w-0 flex-1 text-xs">
+                    <div className="min-w-0 flex-1 text-ui-control">
                       <div className="font-medium">{panelMessages.color}</div>
-                      <div className="text-muted-foreground">
+                      <div className="text-editor-text-muted">
                         {formatCategory(category)}
                       </div>
                     </div>
@@ -119,7 +119,7 @@ export function FillSection() {
                     </InspectorIconButton>
                   </div>
 
-                  <div className="flex rounded-xl bg-muted p-1">
+                  <div className="flex rounded-editor-section bg-editor-control p-1">
                     <ToggleButton
                       active={category === "solid"}
                       onClick={fillActions.toSolid}
@@ -146,7 +146,7 @@ export function FillSection() {
                         subtype,
                         subtypes,
                       }) => (
-                        <div className="space-y-3 rounded-xl border border-border/80 bg-background/70 p-3">
+                        <div className="space-y-3 rounded-editor-section border border-editor-border bg-editor-surface p-3">
                           <div className="flex gap-2">
                             <Select
                               onValueChange={(value) =>
@@ -157,7 +157,7 @@ export function FillSection() {
                               value={subtype}
                             >
                               <SelectTrigger
-                                className="min-w-0 flex-1 rounded-lg bg-background text-xs"
+                                className="min-w-0 flex-1"
                                 size="sm"
                               >
                                 <SelectValue />
@@ -182,7 +182,7 @@ export function FillSection() {
                               Stop
                             </Button>
                           </div>
-                          <GradientEditorBar className="relative h-8 rounded-lg border border-border">
+                          <GradientEditorBar className="relative h-8 rounded-editor-control border border-editor-border">
                             {({ actions: barActions }) => (
                               <>
                                 {stops.map((stop, index) => (
@@ -221,7 +221,7 @@ export function FillSection() {
                                     onUpdate={gradientActions.updateActiveColor}
                                   />
                                   <Input
-                                    className="h-8 rounded-lg bg-background px-2 text-xs"
+                                    className="tabular-nums"
                                     defaultValue={Math.round(
                                       stop.position * 100
                                     )}
@@ -236,7 +236,7 @@ export function FillSection() {
                                     type="number"
                                   />
                                   <Input
-                                    className="h-8 rounded-lg bg-background px-2 text-xs"
+                                    className="tabular-nums"
                                     defaultValue={Math.round(
                                       stop.color.a * 100
                                     )}

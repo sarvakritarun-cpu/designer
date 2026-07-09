@@ -149,7 +149,9 @@ test.describe("React adapter Phase 11 pickers", () => {
 
     const fillPanel = page.getByTestId("inspector-fill")
     await fillPanel.getByRole("button", { name: /Fill/ }).click()
-    await fillPanel.getByRole("button", { name: "Gradient" }).click()
+    await fillPanel
+      .getByRole("button", { name: "Gradient", exact: true })
+      .click()
     await fillPanel.getByRole("button", { name: "Stop", exact: true }).click()
 
     await expect

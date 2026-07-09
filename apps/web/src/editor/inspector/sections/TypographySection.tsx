@@ -51,7 +51,7 @@ export function TypographySection() {
                 }) => (
                   <div className="space-y-1">
                     <Button
-                      className="flex h-8 w-full justify-between rounded-lg bg-background px-2 text-left text-xs"
+                      className="flex w-full justify-between text-left"
                       onClick={fontActions.toggle}
                       type="button"
                       variant="outline"
@@ -64,9 +64,9 @@ export function TypographySection() {
                       <ChevronDown className="size-3" />
                     </Button>
                     {open && (
-                      <div className="space-y-1 rounded-xl border border-border p-1">
+                      <div className="space-y-1 rounded-editor-section border border-editor-border bg-editor-surface p-1 shadow-editor-popover">
                         <Input
-                          className="h-8 w-full rounded-lg bg-background px-2 text-xs"
+                          className="w-full"
                           onChange={(event) =>
                             fontActions.setSearchTerm(event.target.value)
                           }
@@ -75,13 +75,13 @@ export function TypographySection() {
                         />
                         <div className="max-h-40 overflow-auto">
                           {loading ? (
-                            <div className="p-2 text-xs text-muted-foreground">
+                            <div className="p-2 text-ui-control text-editor-text-muted">
                               Loading fonts...
                             </div>
                           ) : filtered.length ? (
                             filtered.map((option) => (
                               <Button
-                                className="block h-8 w-full truncate rounded-lg px-2 text-left text-xs"
+                                className="block w-full truncate text-left"
                                 key={option.family}
                                 onClick={() =>
                                   fontActions.select(option.family)
@@ -96,7 +96,7 @@ export function TypographySection() {
                               </Button>
                             ))
                           ) : (
-                            <div className="p-2 text-xs text-muted-foreground">
+                            <div className="p-2 text-ui-control text-editor-text-muted">
                               No fonts found
                             </div>
                           )}
@@ -121,7 +121,7 @@ export function TypographySection() {
                 step={100}
                 value={fontWeight}
               />
-              <div className="flex gap-1 rounded-xl bg-muted p-1">
+              <div className="flex gap-1 rounded-editor-section bg-editor-control p-1">
                 <ToggleButton
                   active={activeFormatting.bold === true}
                   onClick={actions.toggleBold}

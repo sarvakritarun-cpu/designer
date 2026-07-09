@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Tooltip } from "@workspace/ui/components/tooltip"
+import { cn } from "@workspace/ui/lib/utils"
 
 export function ToolButton({
   active,
@@ -19,6 +20,7 @@ export function ToolButton({
       <Button
         aria-label={label}
         aria-pressed={active}
+        className={cn(active && "bg-editor-control-active text-editor-text")}
         onClick={onClick}
         size="icon-sm"
         type="button"

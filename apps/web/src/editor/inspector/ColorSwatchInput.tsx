@@ -15,10 +15,10 @@ export function ColorSwatchInput({
   return (
     <ColorInputRoot color={color} onUpdate={onUpdate}>
       {({ actions, hex }) => (
-        <label className="relative grid size-7 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-border/80 bg-background">
+        <label className="relative grid size-7 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-editor-control border border-editor-border bg-editor-control transition-[border-color,box-shadow] duration-150 focus-within:border-editor-focus focus-within:ring-3 focus-within:ring-editor-focus/25">
           <span
             aria-hidden="true"
-            className="size-5 rounded-md"
+            className="size-5 rounded-sm"
             style={{ backgroundColor: cssColor(color) }}
           />
           <input

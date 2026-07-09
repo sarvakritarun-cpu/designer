@@ -80,7 +80,7 @@ function EditableDocumentTitle({
     return (
       <Input
         aria-label="File name"
-        className="h-7 rounded-lg bg-muted px-2 text-[13px] font-medium"
+        className="h-7 text-ui-title font-medium"
         onBlur={commit}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
@@ -102,8 +102,8 @@ function EditableDocumentTitle({
   return (
     <Button
       aria-label="Edit file name"
-      className="h-auto min-w-0 justify-start rounded-md bg-transparent px-0 py-0 text-left text-[13px] font-medium text-foreground hover:bg-transparent"
-      onDoubleClick={() => {
+      className="h-7 max-w-full min-w-0 justify-start bg-transparent px-2 text-left text-ui-title font-medium text-editor-text hover:bg-editor-control-hover"
+      onClick={() => {
         setDraft(value)
         setEditing(true)
       }}
@@ -146,10 +146,10 @@ export function EditorInspector({
         visibilityState,
       }) => (
         <aside
-          className="property-panel-light fixed top-20 left-4 z-20 flex max-h-[calc(100vh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-[1.75rem] bg-background/95 text-foreground shadow-xl shadow-black/10 backdrop-blur-xl"
+          className="fixed top-20 left-4 z-20 flex max-h-[calc(100vh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
           data-testid="editor-inspector"
         >
-          <div className="flex h-12 items-center gap-3 px-5">
+          <div className="flex h-12 items-center gap-3 border-b border-editor-border px-4">
             <div className="min-w-0 flex-1">
               <EditableDocumentTitle
                 onCommit={onDocumentTitleCommit}
@@ -170,10 +170,7 @@ export function EditorInspector({
               >
                 <MoreVertical className="size-4" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="property-panel-light w-44"
-              >
+              <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem onClick={() => setVariablesOpen(true)}>
                   Variables
                 </DropdownMenuItem>
@@ -214,13 +211,13 @@ export function EditorInspector({
             </Accordion>
           </ScrollArea>
 
-          <div className="px-5 pt-2 pb-5">
-            <p className="mb-2 text-[13px] font-medium text-foreground">
+          <div className="border-t border-editor-border px-4 pt-3 pb-4">
+            <p className="mb-2 text-ui-title font-medium text-editor-text">
               Actions
             </p>
             <div className="flex items-center justify-between gap-2">
               <InspectorIconButton
-                className="bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                className="bg-editor-control"
                 disabled={!undoCommand.enabled}
                 label="Undo"
                 onClick={() => runCommand("edit.undo")}
@@ -229,7 +226,7 @@ export function EditorInspector({
                 <Undo2 />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                className="bg-editor-control"
                 disabled={!redoCommand.enabled}
                 label="Redo"
                 onClick={() => runCommand("edit.redo")}
@@ -238,7 +235,7 @@ export function EditorInspector({
                 <Redo2 />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                className="bg-editor-control"
                 disabled={!duplicateCommand.enabled}
                 label="Duplicate"
                 onClick={() => runCommand("selection.duplicate")}
@@ -247,7 +244,7 @@ export function EditorInspector({
                 <Copy />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                className="bg-editor-control"
                 disabled={!frontCommand.enabled}
                 label="Bring to front"
                 onClick={() => runCommand("selection.bringToFront")}
@@ -256,7 +253,7 @@ export function EditorInspector({
                 <BringToFront />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                className="bg-editor-control"
                 disabled={!backCommand.enabled}
                 label="Send to back"
                 onClick={() => runCommand("selection.sendToBack")}
@@ -265,7 +262,7 @@ export function EditorInspector({
                 <SendToBack />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-muted text-muted-foreground hover:bg-destructive/10"
+                className="bg-destructive/10 hover:bg-destructive/20"
                 destructive
                 disabled={!deleteCommand.enabled}
                 label="Delete"
@@ -278,7 +275,7 @@ export function EditorInspector({
           </div>
           <Sheet open={variablesOpen} onOpenChange={setVariablesOpen}>
             <SheetContent
-              className="property-panel-light w-[24rem] max-w-[calc(100vw-2rem)] sm:max-w-md"
+              className="w-[24rem] max-w-[calc(100vw-2rem)] sm:max-w-md"
               side="right"
             >
               <SheetHeader>

@@ -205,17 +205,17 @@ test.describe("React adapter Phase 7 property panel", () => {
     const titleButton = page.getByRole("button", { name: "Edit file name" })
     await expect(titleButton).toBeVisible()
 
-    await titleButton.dblclick()
+    await titleButton.click()
     await page.getByLabel("File name").fill("Roop Branding")
     await page.getByLabel("File name").press("Enter")
     await expect(titleButton).toContainText("Roop Branding")
 
-    await titleButton.dblclick()
+    await titleButton.click()
     await page.getByLabel("File name").fill("Temporary")
     await page.getByLabel("File name").press("Escape")
     await expect(titleButton).toContainText("Roop Branding")
 
-    await titleButton.dblclick()
+    await titleButton.click()
     await page.getByLabel("File name").fill("   ")
     await page.getByLabel("File name").press("Enter")
     await expect(titleButton).toContainText("Roop Branding")

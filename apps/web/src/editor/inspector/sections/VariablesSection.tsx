@@ -74,7 +74,10 @@ export function VariablesPanelContent() {
                 }}
                 value={activeCollection?.id ?? null}
               >
-                <SelectTrigger className="h-8 w-full rounded-lg bg-background text-xs">
+                <SelectTrigger
+                  aria-label="Variable collection"
+                  className="w-full"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -89,7 +92,8 @@ export function VariablesPanelContent() {
 
             {activeCollection && (
               <Input
-                className="h-8 w-full rounded-lg bg-background px-2 text-xs"
+                aria-label="Collection name"
+                className="w-full"
                 defaultValue={activeCollection.name}
                 onBlur={(event) =>
                   actions.renameCollection(
@@ -102,7 +106,7 @@ export function VariablesPanelContent() {
 
             {activeCollection && (
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground uppercase">
+                <div className="flex items-center justify-between text-ui-meta text-editor-text-muted uppercase">
                   <span>Modes</span>
                   <Button
                     onClick={actions.addMode}
@@ -115,7 +119,8 @@ export function VariablesPanelContent() {
                 </div>
                 {activeModes.map((mode) => (
                   <Input
-                    className="h-7 w-full rounded-lg bg-background px-2 text-xs"
+                    aria-label="Mode name"
+                    className="h-7 w-full"
                     defaultValue={mode.name}
                     key={mode.modeId}
                     onBlur={(event) =>
@@ -127,7 +132,7 @@ export function VariablesPanelContent() {
             )}
 
             <Input
-              className="h-8 w-full rounded-lg bg-background px-2 text-xs"
+              className="w-full"
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search variables"
               value={searchTerm}
@@ -135,7 +140,7 @@ export function VariablesPanelContent() {
 
             <div className="space-y-2">
               {rows.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                <div className="rounded-editor-section border border-dashed border-editor-border p-3 text-center text-ui-control text-editor-text-muted">
                   {collections.length === 0
                     ? "Add a collection to start."
                     : "No variables."}
@@ -143,12 +148,13 @@ export function VariablesPanelContent() {
               ) : (
                 rows.map((row) => (
                   <div
-                    className="rounded-xl border border-border p-2"
+                    className="rounded-editor-section border border-editor-border bg-editor-surface p-2"
                     key={row.id}
                   >
                     <div className="flex items-center gap-2">
                       <Input
-                        className="h-7 min-w-0 flex-1 rounded-lg bg-background px-2 text-xs"
+                        aria-label="Variable name"
+                        className="h-7 min-w-0 flex-1"
                         defaultValue={row.variable.name}
                         onBlur={(event) =>
                           actions.renameVariable(
@@ -157,7 +163,7 @@ export function VariablesPanelContent() {
                           )
                         }
                       />
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-ui-meta text-editor-text-muted">
                         {row.variable.type}
                       </span>
                       <InspectorIconButton
@@ -176,12 +182,13 @@ export function VariablesPanelContent() {
                           variableId={row.variable.id}
                         >
                           {({ actions: cellActions, formattedValue }) => (
-                            <label className="grid grid-cols-[4rem_1fr] items-center gap-2 text-xs">
-                              <span className="truncate text-muted-foreground">
+                            <label className="grid grid-cols-[4rem_1fr] items-center gap-2 text-ui-control">
+                              <span className="truncate text-editor-text-muted">
                                 {mode.name}
                               </span>
                               <Input
-                                className="h-7 rounded-lg bg-background px-2 font-mono"
+                                aria-label={`${mode.name} value`}
+                                className="h-7 font-mono"
                                 defaultValue={formattedValue}
                                 onBlur={(event) =>
                                   cellActions.updateFromRaw(event.target.value)
@@ -197,7 +204,7 @@ export function VariablesPanelContent() {
               )}
             </div>
 
-            <div className="space-y-2 border-t border-border pt-2">
+            <div className="space-y-2 border-t border-editor-border pt-2">
               <ColorVariableBindingRoot path="fills/0/color">
                 {({
                   actions: bindingActions,
@@ -207,7 +214,7 @@ export function VariablesPanelContent() {
                   boundVariable,
                 }) => (
                   <div className="space-y-1">
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-ui-control text-editor-text-muted">
                       Fill color: {bindingState}
                     </div>
                     <Select
@@ -220,7 +227,10 @@ export function VariablesPanelContent() {
                       }}
                       value={boundVariable?.id ?? "unbound"}
                     >
-                      <SelectTrigger className="h-8 w-full rounded-lg bg-background text-xs">
+                      <SelectTrigger
+                        aria-label="Fill color variable"
+                        className="w-full"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -272,7 +282,7 @@ export function VariablesPanelContent() {
                   boundVariable,
                 }) => (
                   <div className="space-y-1">
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-ui-control text-editor-text-muted">
                       Width: {bindingState}
                     </div>
                     <Select
@@ -285,7 +295,10 @@ export function VariablesPanelContent() {
                       }}
                       value={boundVariable?.id ?? "unbound"}
                     >
-                      <SelectTrigger className="h-8 w-full rounded-lg bg-background text-xs">
+                      <SelectTrigger
+                        aria-label="Width variable"
+                        className="w-full"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

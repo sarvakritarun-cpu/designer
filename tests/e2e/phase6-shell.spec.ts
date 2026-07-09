@@ -122,7 +122,9 @@ test.describe("React adapter Phase 6 editor shell", () => {
 
     await selectLayer(page, "Blue card")
     await expect(page.getByTestId("editor-inspector")).toBeVisible()
-    await expect(page.getByText("Blue card")).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Edit file name" })
+    ).toBeVisible()
 
     await page.evaluate(() => {
       window.openPencilReactPhase1?.editor.select([])
@@ -133,12 +135,14 @@ test.describe("React adapter Phase 6 editor shell", () => {
   test("selected object header can toggle visibility", async ({ page }) => {
     await createRectangle(page, "Frame child")
     await selectLayer(page, "Frame child")
-    await page.getByLabel("Hide selection").click()
+    await page.getByLabel("Property panel menu").click()
+    await page.getByRole("menuitem", { name: "Hide selection" }).click()
     await expect
       .poll(async () => (await nodeSnapshot(page, "Frame child"))?.visible)
       .toBe(false)
 
-    await page.getByLabel("Show selection").click()
+    await page.getByLabel("Property panel menu").click()
+    await page.getByRole("menuitem", { name: "Show selection" }).click()
     await expect
       .poll(async () => (await nodeSnapshot(page, "Frame child"))?.visible)
       .toBe(true)

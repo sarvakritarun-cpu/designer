@@ -20,8 +20,8 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
       <ExportRoot>
         {({ activeName, activeSettings, addSetting, formats, mixed }) => (
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="min-w-0 truncate text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 text-ui-control">
+              <span className="min-w-0 truncate text-editor-text-muted">
                 {activeName}
               </span>
               <Button
@@ -35,13 +35,13 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
             </div>
 
             {mixed && (
-              <div className="rounded-xl border border-dashed border-border p-2 text-xs text-muted-foreground">
+              <div className="rounded-editor-section border border-dashed border-editor-border p-2 text-ui-control text-editor-text-muted">
                 Mixed export settings
               </div>
             )}
 
             {activeSettings.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+              <div className="rounded-editor-section border border-dashed border-editor-border p-3 text-center text-ui-control text-editor-text-muted">
                 No export settings.
               </div>
             ) : (
@@ -49,7 +49,7 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
                 {activeSettings.map((setting, index) => (
                   <ExportSettingItem index={index} key={index}>
                     {({ actions, supportsScale }) => (
-                      <div className="grid grid-cols-[1fr_4.5rem_auto] items-center gap-2 rounded-xl border border-border p-2">
+                      <div className="grid grid-cols-[1fr_4.5rem_auto] items-center gap-2 rounded-editor-section border border-editor-border bg-editor-surface p-2">
                         <Select
                           onValueChange={(value) =>
                             actions.updateFormat(value as typeof setting.format)
@@ -58,8 +58,7 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
                         >
                           <SelectTrigger
                             aria-label="Export format"
-                            className="h-8 w-full rounded-lg bg-background px-2 text-xs uppercase"
-                            size="sm"
+                            className="w-full uppercase"
                           >
                             <SelectValue />
                           </SelectTrigger>
@@ -73,7 +72,7 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
                         </Select>
                         <Input
                           aria-label="Export scale"
-                          className="h-8 rounded-lg bg-background px-2 text-xs tabular-nums"
+                          className="tabular-nums"
                           defaultValue={setting.scale}
                           disabled={!supportsScale}
                           min={0.01}

@@ -30,11 +30,11 @@ export function InspectorNumberField({
       {() => (
         <label
           className={cn(
-            "flex h-8 min-w-0 items-center gap-1 rounded-full border border-transparent bg-input/55 px-2.5 text-xs shadow-none transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+            "flex h-8 min-w-0 items-center gap-1 rounded-editor-control border border-editor-border bg-editor-control px-2.5 text-ui-control text-editor-text transition-[color,background-color,border-color,box-shadow] duration-150 focus-within:border-editor-focus focus-within:ring-3 focus-within:ring-editor-focus/25 hover:bg-editor-control-hover",
             className
           )}
         >
-          <span className="w-7 shrink-0 font-medium text-muted-foreground">
+          <span className="w-7 shrink-0 font-medium text-editor-text-muted">
             {label}
           </span>
           <div className="min-w-0 flex-1 tabular-nums">

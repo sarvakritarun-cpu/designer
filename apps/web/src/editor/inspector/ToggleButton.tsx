@@ -13,7 +13,7 @@ export function ToggleButton({
 }) {
   return (
     <Toggle
-      className="h-8 flex-1 rounded-lg data-[state=on]:bg-background data-[state=on]:shadow-sm"
+      className="h-8 flex-1 data-[state=on]:bg-editor-control-active data-[state=on]:text-editor-text"
       onClick={onClick}
       pressed={active}
       size="sm"
