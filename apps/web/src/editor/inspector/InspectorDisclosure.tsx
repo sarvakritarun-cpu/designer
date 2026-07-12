@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import {
   BoxSelect,
   ChevronDown,
@@ -9,6 +8,7 @@ import {
   Pipette,
   Type,
 } from "lucide-react"
+import type { ReactNode } from "react"
 
 import {
   AccordionContent,
@@ -91,7 +91,7 @@ export function InspectorDisclosure({
       data-testid={testId}
       value={kind}
     >
-      <AccordionTrigger className="group min-h-11 w-full p-0 text-left hover:no-underline [&>[data-slot=accordion-trigger-icon]]:hidden">
+      <AccordionTrigger className="group min-h-11 w-full p-0 text-left hover:bg-transparent hover:no-underline [&>[data-slot=accordion-trigger-icon]]:hidden">
         <Item
           className="min-h-11 rounded-editor-section border-0 bg-transparent px-3 py-2.5"
           size="xs"

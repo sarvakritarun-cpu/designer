@@ -11,9 +11,16 @@ import {
 
 export type PropertyListActions = {
   add: (item: PropertyListItem) => void
+  commitPatch: (
+    index: number,
+    changes: Partial<PropertyListItem>,
+    previousChanges: Partial<PropertyListItem>,
+    label?: string
+  ) => void
   remove: (index: number) => void
   update: (index: number, item: PropertyListItem) => void
   patch: (index: number, changes: Partial<PropertyListItem>) => void
+  previewPatch: (index: number, changes: Partial<PropertyListItem>) => void
   toggleVisibility: (index: number) => void
 }
 
@@ -161,6 +168,77 @@ export function PropertyListRoot({ children, propKey }: PropertyListRootProps) {
     run()
   }
 
+  function previewPatch(index: number, changes: Partial<PropertyListItem>) {
+    const nodes = targetNodes()
+    if (nodes.length === 0) {
+      return
+    }
+    for (const node of nodes) {
+      const liveNode = state.editor.getNode(node.id)
+      if (!liveNode) {
+        continue
+      }
+      const nextItems = [...propArray(liveNode, propKey)]
+      if (!nextItems[index]) {
+        continue
+      }
+      nextItems[index] = {
+        ...nextItems[index],
+        ...changes,
+      } as PropertyListItem
+      state.editor.updateNode(node.id, updateNodeArray(propKey, nextItems))
+    }
+  }
+
+  function commitPatch(
+    index: number,
+    changes: Partial<PropertyListItem>,
+    previousChanges: Partial<PropertyListItem>,
+    label = `Change ${propKey}`
+  ) {
+    const nodes = targetNodes()
+    if (nodes.length === 0) {
+      return
+    }
+    const run = () => {
+      for (const node of nodes) {
+        const liveNode = state.editor.getNode(node.id)
+        if (!liveNode) {
+          continue
+        }
+        const currentItems = [...propArray(liveNode, propKey)]
+        if (!currentItems[index]) {
+          continue
+        }
+
+        const previousItems = [...currentItems]
+        previousItems[index] = {
+          ...previousItems[index],
+          ...previousChanges,
+        } as PropertyListItem
+
+        const nextItems = [...currentItems]
+        nextItems[index] = {
+          ...nextItems[index],
+          ...changes,
+        } as PropertyListItem
+
+        state.editor.updateNode(node.id, updateNodeArray(propKey, nextItems))
+        state.editor.commitNodeUpdate(
+          node.id,
+          updateNodeArray(propKey, previousItems),
+          label
+        )
+      }
+    }
+
+    if (nodes.length > 1) {
+      state.editor.undo.runBatch(label, run)
+      return
+    }
+    run()
+  }
+
   function toggleVisibility(index: number) {
     const nodes = targetNodes()
     if (nodes.length === 0) {
@@ -196,7 +274,15 @@ export function PropertyListRoot({ children, propKey }: PropertyListRootProps) {
   }
 
   const actions = useMemo<PropertyListActions>(
-    () => ({ add, patch, remove, toggleVisibility, update }),
+    () => ({
+      add,
+      commitPatch,
+      patch,
+      previewPatch,
+      remove,
+      toggleVisibility,
+      update,
+    }),
     [activeNode, propKey, state]
   )
 

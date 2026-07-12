@@ -20,30 +20,35 @@ export function TransformSection() {
           <div className="grid grid-cols-2 gap-2">
             <InspectorNumberField
               label={panelMessages.x}
-              onCommit={(value) => actions.updateProp("x", value)}
+              onChange={(value) => actions.previewProp("x", value)}
+              onCommit={(value) => actions.commitProp("x", value)}
               value={xValue}
             />
             <InspectorNumberField
               label={panelMessages.y}
-              onCommit={(value) => actions.updateProp("y", value)}
+              onChange={(value) => actions.previewProp("y", value)}
+              onCommit={(value) => actions.commitProp("y", value)}
               value={yValue}
             />
             <InspectorNumberField
               label={panelMessages.width}
               min={1}
-              onCommit={(value) => actions.updateProp("width", value)}
+              onChange={(value) => actions.previewProp("width", value)}
+              onCommit={(value) => actions.commitProp("width", value)}
               value={wValue}
             />
             <InspectorNumberField
               label={panelMessages.height}
               min={1}
-              onCommit={(value) => actions.updateProp("height", value)}
+              onChange={(value) => actions.previewProp("height", value)}
+              onCommit={(value) => actions.commitProp("height", value)}
               value={hValue}
             />
             <InspectorNumberField
               className="col-span-2"
               label="Rot"
-              onCommit={(value) => actions.updateProp("rotation", value)}
+              onChange={(value) => actions.previewProp("rotation", value)}
+              onCommit={(value) => actions.commitProp("rotation", value)}
               value={rotationValue}
             />
           </div>

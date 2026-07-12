@@ -109,15 +109,19 @@ export function TypographySection() {
               <InspectorNumberField
                 label={panelMessages.fontSize}
                 min={1}
+                onChange={(value) => actions.previewProp("fontSize", value)}
                 onCommit={(value) =>
-                  actions.updateProp("fontSize", value, "Update font size")
+                  actions.commitProp("fontSize", value, "Update font size")
                 }
                 value={fontSize}
               />
               <InspectorNumberField
                 label={panelMessages.fontWeight}
                 min={100}
-                onCommit={(value) => actions.setWeight(value)}
+                onChange={(value) => actions.previewProp("fontWeight", value)}
+                onCommit={(value) =>
+                  actions.commitProp("fontWeight", value, "Update font weight")
+                }
                 step={100}
                 value={fontWeight}
               />

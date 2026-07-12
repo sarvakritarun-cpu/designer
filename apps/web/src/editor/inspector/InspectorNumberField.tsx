@@ -3,44 +3,47 @@ import {
   ScrubInputField,
   ScrubInputRoot,
 } from "@workspace/open-pencil-react"
-import { cn } from "@workspace/ui/lib/utils"
+import {
+  InputGroup,
+  InputGroupAddon,
+} from "@workspace/ui/components/input-group"
 
 export function InspectorNumberField({
   className,
   label,
+  labelClassName,
   min,
+  onChange,
   onCommit,
   step = 1,
   value,
 }: {
   className?: string
+  labelClassName?: string
   label: string
   min?: number
-  onCommit: (value: number) => void
+  onChange?: (value: number) => void
+  onCommit: (value: number, previous: number) => void
   step?: number
   value: number | symbol
 }) {
   return (
     <ScrubInputRoot
       min={min}
-      onCommit={(nextValue) => onCommit(nextValue)}
+      onChange={onChange}
+      onCommit={(nextValue, previousValue) =>
+        onCommit(nextValue, previousValue)
+      }
       step={step}
       value={value}
     >
-      {() => (
-        <label
-          className={cn(
-            "flex h-8 min-w-0 items-center gap-1 rounded-editor-control border border-editor-border bg-editor-control px-2.5 text-ui-control text-editor-text transition-[color,background-color,border-color,box-shadow] duration-150 focus-within:border-editor-focus focus-within:ring-3 focus-within:ring-editor-focus/25 hover:bg-editor-control-hover",
-            className
-          )}
-        >
-          <span className="w-7 shrink-0 font-medium text-editor-text-muted">
-            {label}
-          </span>
-          <div className="min-w-0 flex-1 tabular-nums">
+      {({ actions }) => (
+        <InputGroup className={className}>
+          <div className="min-w-0 flex-1 pr-2.5 tabular-nums">
             <ScrubInputDisplay
               aria-label={label}
-              className="flex h-full cursor-ew-resize items-center truncate"
+              className="flex h-full w-full cursor-ew-resize items-center truncate outline-none"
+              data-slot="input-group-control"
               role="button"
               tabIndex={0}
             >
@@ -51,11 +54,24 @@ export function InspectorNumberField({
             <ScrubInputField
               aria-label={label}
               className="h-full w-full bg-transparent outline-none"
+              data-slot="input-group-control"
               min={min}
               step={step}
             />
           </div>
-        </label>
+          <InputGroupAddon
+            align="inline-start"
+            className={
+              labelClassName ?? "max-w-16 min-w-7 truncate font-medium"
+            }
+            onPointerDown={(event) => {
+              event.preventDefault()
+              actions.startEdit()
+            }}
+          >
+            {label}
+          </InputGroupAddon>
+        </InputGroup>
       )}
     </ScrubInputRoot>
   )

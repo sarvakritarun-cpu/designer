@@ -88,12 +88,25 @@ export function StrokeSection() {
                 </InspectorIconButton>
               </div>
               <InspectorNumberField
+                labelClassName="min-w-12 max-w-16 truncate font-medium"
                 label={panelMessages.strokeWeight}
                 min={0}
-                onCommit={(value) =>
-                  actions.patch(0, {
+                onChange={(value) =>
+                  actions.previewPatch(0, {
                     weight: value,
                   } as Partial<Stroke>)
+                }
+                onCommit={(value, previous) =>
+                  actions.commitPatch(
+                    0,
+                    {
+                      weight: value,
+                    } as Partial<Stroke>,
+                    {
+                      weight: previous,
+                    } as Partial<Stroke>,
+                    "Update stroke weight"
+                  )
                 }
                 value={firstStroke.weight}
               />

@@ -8,6 +8,14 @@ export function AppearanceSection({
   opacityPercent,
 }: {
   actions: {
+    commitCornerProp: (
+      key: "cornerRadius",
+      value: number,
+      label?: string
+    ) => void
+    commitOpacity: (percent: number, label?: string) => void
+    previewCornerProp: (key: "cornerRadius", value: number) => void
+    previewOpacity: (percent: number) => void
     updateCornerProp: (
       key: "cornerRadius",
       value: number,
@@ -29,15 +37,19 @@ export function AppearanceSection({
         <InspectorNumberField
           label="%"
           min={0}
-          onCommit={(value) => actions.updateOpacity(value)}
+          onChange={(value) => actions.previewOpacity(value)}
+          onCommit={(value) => actions.commitOpacity(value)}
           value={opacityPercent}
         />
         {hasCornerRadius && (
           <InspectorNumberField
             label="R"
             min={0}
+            onChange={(value) =>
+              actions.previewCornerProp("cornerRadius", value)
+            }
             onCommit={(value) =>
-              actions.updateCornerProp("cornerRadius", value)
+              actions.commitCornerProp("cornerRadius", value)
             }
             value={cornerRadiusValue}
           />

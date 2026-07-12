@@ -11,7 +11,9 @@ export type TypographyFontLoader = (
 
 export type TypographyControlsActions = {
   align: (value: "CENTER" | "JUSTIFIED" | "LEFT" | "RIGHT") => void
+  commitProp: ReturnType<typeof useTypography>["commitProp"]
   formatting: (values: string[]) => void
+  previewProp: ReturnType<typeof useTypography>["previewProp"]
   setDirection: (direction: "AUTO" | "LTR" | "RTL") => void
   setFamily: (family: string) => void
   setWeight: (weight: number) => void
@@ -71,6 +73,8 @@ export function TypographyControlsRoot({
       toggleBold: state.toggleBold,
       toggleDecoration: state.toggleDecoration,
       toggleItalic: state.toggleItalic,
+      commitProp: state.commitProp,
+      previewProp: state.previewProp,
       updateProp: state.updateProp,
     }),
     [state]

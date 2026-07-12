@@ -18,10 +18,15 @@ export function usePosition() {
     state.previewAll({ [key]: value })
   }
 
-  function commitProp(key: NumericPositionKey, value: number, label?: string) {
+  function commitProp(
+    key: NumericPositionKey,
+    value: number,
+    label?: string,
+    previousValue?: number
+  ) {
     const previous = new Map<string, Partial<SceneNode>>()
     for (const node of state.nodes) {
-      previous.set(node.id, { [key]: node[key] })
+      previous.set(node.id, { [key]: previousValue ?? node[key] })
       state.editor.updateNode(node.id, { [key]: value })
     }
     state.commitAll(previous, label ?? `Update ${key}`)

@@ -39,6 +39,32 @@ export function useTypography() {
     state.updateAllWithUndo({ [key]: value }, label ?? "Update text")
   }
 
+  function previewProp<K extends TypographyPropKey>(
+    key: K,
+    value: SceneNode[K]
+  ) {
+    if (!active) {
+      return
+    }
+    state.previewAll({ [key]: value })
+  }
+
+  function commitProp<K extends TypographyPropKey>(
+    key: K,
+    value: SceneNode[K],
+    label?: string
+  ) {
+    if (!active) {
+      return
+    }
+    const previous = new Map<string, Partial<SceneNode>>()
+    for (const node of state.nodes) {
+      previous.set(node.id, { [key]: node[key] })
+      state.editor.updateNode(node.id, { [key]: value })
+    }
+    state.commitAll(previous, label ?? "Update text")
+  }
+
   function setFamily(fontFamily: string) {
     updateProp("fontFamily", fontFamily, "Update font family")
   }
@@ -108,6 +134,8 @@ export function useTypography() {
     toggleBold,
     toggleDecoration,
     toggleItalic,
+    commitProp,
+    previewProp,
     updateProp,
   }
 }
