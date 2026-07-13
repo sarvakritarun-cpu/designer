@@ -13,13 +13,16 @@ import { EditorToolbar } from "./toolbar/EditorToolbar"
 
 const DOCUMENT_TITLE_STORAGE_KEY = "open-pencil.document-title"
 
+const CREAM_CANVAS_COLOR = { r: 247 / 255, g: 244 / 255, b: 237 / 255, a: 1 }
+const DARK_CANVAS_COLOR = { r: 21 / 255, g: 20 / 255, b: 19 / 255, a: 1 }
+
 function EditorThemeSync({ editor }: { editor: Editor }) {
   const { resolvedTheme } = useTheme()
 
   useEffect(() => {
     const syncCanvasTheme = () => {
       const color =
-        resolvedTheme === "dark" ? CANVAS_BG_COLOR_DARK : CANVAS_BG_COLOR
+        resolvedTheme === "dark" ? DARK_CANVAS_COLOR : CREAM_CANVAS_COLOR
       editor.setPageColor({ ...color })
     }
     const handlePageChanged = () => {

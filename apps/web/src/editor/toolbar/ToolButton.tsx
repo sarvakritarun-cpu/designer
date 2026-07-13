@@ -20,11 +20,14 @@ export function ToolButton({
       <Button
         aria-label={label}
         aria-pressed={active}
-        className={cn(active && "bg-editor-control-active text-editor-text")}
+        className={cn(
+          active &&
+            "border border-editor-border/50 bg-editor-control-active text-editor-text shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+        )}
         onClick={onClick}
         size="icon-sm"
         type="button"
-        variant={active ? "secondary" : "ghost"}
+        variant="ghost"
       >
         {children}
       </Button>

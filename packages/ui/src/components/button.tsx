@@ -9,13 +9,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        default:
+          "bg-primary text-primary-foreground shadow-button-inset hover:opacity-90 focus-visible:border-transparent focus-visible:shadow-focus-warm focus-visible:ring-0 active:opacity-80",
         outline:
-          "border-editor-border bg-editor-surface text-editor-text hover:bg-editor-control-hover aria-expanded:bg-editor-control-active",
+          "border border-foreground/40 bg-transparent text-foreground hover:bg-foreground/5 focus-visible:border-foreground/60 focus-visible:shadow-focus-warm focus-visible:ring-0 active:opacity-80",
         secondary:
-          "bg-editor-control text-editor-text hover:bg-editor-control-hover aria-expanded:bg-editor-control-active",
+          "bg-editor-control text-editor-text hover:bg-editor-control-hover focus-visible:shadow-focus-warm focus-visible:ring-0 active:opacity-80",
         ghost:
-          "text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text aria-expanded:bg-editor-control-active aria-expanded:text-editor-text",
+          "text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text focus-visible:shadow-focus-warm focus-visible:ring-0 active:opacity-80",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",

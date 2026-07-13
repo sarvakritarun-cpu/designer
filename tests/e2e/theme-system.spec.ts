@@ -146,7 +146,12 @@ test.describe("production editor theme system", () => {
           () => window.openPencilReactPhase1?.editor.state.pageColor
         )
       )
-      .toMatchObject({ r: 0.173, g: 0.173, b: 0.173, a: 1 })
+      .toMatchObject({
+        r: expect.closeTo(21 / 255, 3),
+        g: expect.closeTo(20 / 255, 3),
+        b: expect.closeTo(19 / 255, 3),
+        a: 1,
+      })
 
     await page.evaluate(() => {
       window.openPencilReactPhase1?.editor.addPage("Dark page")
@@ -157,7 +162,12 @@ test.describe("production editor theme system", () => {
           () => window.openPencilReactPhase1?.editor.state.pageColor
         )
       )
-      .toMatchObject({ r: 0.173, g: 0.173, b: 0.173, a: 1 })
+      .toMatchObject({
+        r: expect.closeTo(21 / 255, 3),
+        g: expect.closeTo(20 / 255, 3),
+        b: expect.closeTo(19 / 255, 3),
+        a: 1,
+      })
 
     await page.reload()
     await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
@@ -171,7 +181,12 @@ test.describe("production editor theme system", () => {
           () => window.openPencilReactPhase1?.editor.state.pageColor
         )
       )
-      .toMatchObject({ r: 0.96, g: 0.96, b: 0.96, a: 1 })
+      .toMatchObject({
+        r: expect.closeTo(247 / 255, 3),
+        g: expect.closeTo(244 / 255, 3),
+        b: expect.closeTo(237 / 255, 3),
+        a: 1,
+      })
   })
 
   test("uses one themed surface for toolbar, inspector, menus, and sheets", async ({
