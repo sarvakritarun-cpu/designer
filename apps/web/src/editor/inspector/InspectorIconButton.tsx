@@ -12,6 +12,8 @@ export function InspectorIconButton({
   label,
   onClick,
   size = "icon-xs",
+  testId,
+  tooltip,
 }: {
   children: ReactNode
   className?: string
@@ -20,9 +22,11 @@ export function InspectorIconButton({
   label: string
   onClick: () => void
   size?: "icon" | "icon-xs" | "icon-sm"
+  testId?: string
+  tooltip?: ReactNode
 }) {
   return (
-    <Tooltip content={label}>
+    <Tooltip content={tooltip ?? label}>
       <Button
         aria-label={label}
         className={cn(
@@ -30,6 +34,7 @@ export function InspectorIconButton({
           className
         )}
         disabled={disabled}
+        data-testid={testId}
         onClick={onClick}
         size={size}
         type="button"

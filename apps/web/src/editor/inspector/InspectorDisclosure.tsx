@@ -1,4 +1,5 @@
 import {
+  AlignCenterHorizontal,
   BoxSelect,
   ChevronDown,
   Database,
@@ -26,6 +27,11 @@ import {
 import { cn } from "@workspace/ui/lib/utils"
 
 const SECTION_META = {
+  alignment: {
+    description: "Align and distribute",
+    icon: AlignCenterHorizontal,
+    title: "Alignment",
+  },
   export: {
     description: "Format and scale",
     icon: ImageDown,

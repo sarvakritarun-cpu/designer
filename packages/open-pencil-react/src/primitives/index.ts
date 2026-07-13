@@ -1,4 +1,5 @@
 export * from "./AppearanceControls"
+export * from "./AlignmentControls"
 export * from "./ColorPicker"
 export * from "./Export"
 export * from "./FillPicker"

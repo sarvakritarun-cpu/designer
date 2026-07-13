@@ -35,6 +35,7 @@ import {
 
 import { InspectorIconButton } from "./InspectorIconButton"
 import { AppearanceSection } from "./sections/AppearanceSection"
+import { AlignmentSection } from "./sections/AlignmentSection"
 import { ExportSection } from "./sections/ExportSection"
 import { FillSection } from "./sections/FillSection"
 import { StrokeSection } from "./sections/StrokeSection"
@@ -198,6 +199,7 @@ export function EditorInspector({
               multiple
             >
               <TransformSection />
+              <AlignmentSection />
               <AppearanceSection
                 actions={appearanceActions}
                 cornerRadiusValue={cornerRadiusValue}

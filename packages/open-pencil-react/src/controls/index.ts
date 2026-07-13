@@ -1,4 +1,5 @@
 export * from "./appearance"
+export * from "./alignment"
 export * from "./color-variable-binding"
 export * from "./effects"
 export * from "./fill"

@@ -7,6 +7,7 @@ import { createEditor } from "@open-pencil/core/editor"
 import { OpenPencilProvider } from "../editor"
 import { MIXED } from "../controls"
 import { AppearanceControlsRoot } from "./AppearanceControls"
+import { AlignmentControlsRoot } from "./AlignmentControls"
 import { ColorInputRoot } from "./ColorPicker"
 import { PropertyListRoot } from "./PropertyList"
 import {
@@ -140,5 +141,32 @@ describe("Phase 8 property primitives", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "radius" }))
     expect(editor.getNode(id)?.cornerRadius).toBe(18)
+  })
+
+  it("exposes alignment capabilities and applies an alignment action", () => {
+    const editor = createEditor()
+    const frame = editor.createShape("FRAME", 0, 0, 300, 200)
+    const id = editor.createShape("TEXT", 40, 30, 100, 40, frame)
+    editor.select([id])
+    const Wrapper = wrapper(editor)
+
+    render(
+      <Wrapper>
+        <AlignmentControlsRoot reference="parent">
+          {({ actions, capability, referenceCapabilities }) => (
+            <button
+              disabled={!capability.enabled}
+              onClick={() => actions.align("right")}
+              type="button"
+            >
+              {referenceCapabilities.selection.enabled ? "unexpected" : "align"}
+            </button>
+          )}
+        </AlignmentControlsRoot>
+      </Wrapper>
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "align" }))
+    expect(editor.getNode(id)?.x).toBe(200)
   })
 })
