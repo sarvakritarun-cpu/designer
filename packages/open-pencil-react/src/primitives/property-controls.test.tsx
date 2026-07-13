@@ -10,6 +10,7 @@ import { AppearanceControlsRoot } from "./AppearanceControls"
 import { AlignmentControlsRoot } from "./AlignmentControls"
 import { ColorInputRoot } from "./ColorPicker"
 import { PropertyListRoot } from "./PropertyList"
+import { TypographyControlsRoot } from "./TypographyControls"
 import {
   ScrubInputDisplay,
   ScrubInputField,
@@ -168,5 +169,36 @@ describe("Phase 8 property primitives", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "align" }))
     expect(editor.getNode(id)?.x).toBe(200)
+  })
+
+  it("exposes text alignment values and actions", () => {
+    const editor = createEditor()
+    const id = editor.createShape("TEXT", 0, 0, 200, 100)
+    editor.select([id])
+    const Wrapper = wrapper(editor)
+
+    render(
+      <Wrapper>
+        <TypographyControlsRoot>
+          {({ actions, textAlignHorizontal, textAlignVertical }) => (
+            <button
+              onClick={() => {
+                actions.align("CENTER")
+                actions.alignVertical("BOTTOM")
+              }}
+              type="button"
+            >
+              {String(textAlignHorizontal)} {String(textAlignVertical)}
+            </button>
+          )}
+        </TypographyControlsRoot>
+      </Wrapper>
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "LEFT TOP" }))
+    expect(editor.getNode(id)).toMatchObject({
+      textAlignHorizontal: "CENTER",
+      textAlignVertical: "BOTTOM",
+    })
   })
 })

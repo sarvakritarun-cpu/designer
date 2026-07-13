@@ -11,6 +11,7 @@ export type TypographyFontLoader = (
 
 export type TypographyControlsActions = {
   align: (value: "CENTER" | "JUSTIFIED" | "LEFT" | "RIGHT") => void
+  alignVertical: (value: "BOTTOM" | "CENTER" | "TOP") => void
   commitProp: ReturnType<typeof useTypography>["commitProp"]
   formatting: (values: string[]) => void
   previewProp: ReturnType<typeof useTypography>["previewProp"]
@@ -35,6 +36,8 @@ export type TypographyControlsRenderProps = {
   missingFonts: string[]
   node: SceneNode | null
   textNodes: SceneNode[]
+  textAlignHorizontal: ReturnType<typeof useTypography>["textAlignHorizontal"]
+  textAlignVertical: ReturnType<typeof useTypography>["textAlignVertical"]
   weights: Record<number, string>
 }
 
@@ -51,6 +54,7 @@ export function TypographyControlsRoot({
   const actions = useMemo<TypographyControlsActions>(
     () => ({
       align: state.setAlign,
+      alignVertical: state.setVerticalAlign,
       formatting(values) {
         const next = new Set(values)
         const current = state.activeFormatting
@@ -92,6 +96,8 @@ export function TypographyControlsRoot({
     missingFonts: [],
     node: state.node,
     textNodes: state.textNodes,
+    textAlignHorizontal: state.textAlignHorizontal,
+    textAlignVertical: state.textAlignVertical,
     weights: state.weights,
   })
 }

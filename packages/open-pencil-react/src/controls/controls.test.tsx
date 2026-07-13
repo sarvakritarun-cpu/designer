@@ -97,6 +97,101 @@ describe("Phase 7 controls", () => {
     expect(node?.textDecoration).toBe("UNDERLINE")
   })
 
+  it("updates horizontal and vertical text alignment with undo and redo", () => {
+    const editor = createEditor()
+    const id = editor.createShape("TEXT", 0, 0, 240, 120)
+    editor.select([id])
+    editor.undo.clear()
+    const { result } = renderHook(() => useTypography(), {
+      wrapper: wrapper(editor),
+    })
+
+    expect(result.current.textAlignHorizontal).toBe("LEFT")
+    expect(result.current.textAlignVertical).toBe("TOP")
+
+    act(() => result.current.setAlign("JUSTIFIED"))
+    act(() => result.current.setVerticalAlign("BOTTOM"))
+    expect(editor.getNode(id)).toMatchObject({
+      textAlignHorizontal: "JUSTIFIED",
+      textAlignVertical: "BOTTOM",
+    })
+
+    act(() => editor.undoAction())
+    expect(editor.getNode(id)?.textAlignVertical).toBe("TOP")
+    expect(editor.getNode(id)?.textAlignHorizontal).toBe("JUSTIFIED")
+    act(() => editor.undoAction())
+    expect(editor.getNode(id)?.textAlignHorizontal).toBe("LEFT")
+    act(() => editor.redoAction())
+    expect(editor.getNode(id)?.textAlignHorizontal).toBe("JUSTIFIED")
+  })
+
+  it("does not add undo entries when text alignment is unchanged", () => {
+    const editor = createEditor()
+    const id = editor.createShape("TEXT", 0, 0, 240, 120)
+    editor.select([id])
+    editor.undo.clear()
+    const { result } = renderHook(() => useTypography(), {
+      wrapper: wrapper(editor),
+    })
+
+    act(() => result.current.setAlign("LEFT"))
+    act(() => result.current.setVerticalAlign("TOP"))
+
+    expect(editor.undo.canUndo).toBe(false)
+  })
+
+  it("aligns only text layers in mixed selections and restores mixed values atomically", () => {
+    const editor = createEditor()
+    const first = editor.createShape("TEXT", 0, 0, 240, 120)
+    const second = editor.createShape("TEXT", 280, 0, 240, 120)
+    const rectangle = editor.createShape("RECTANGLE", 0, 160, 240, 120)
+    editor.updateNode(second, {
+      textAlignHorizontal: "RIGHT",
+      textAlignVertical: "BOTTOM",
+    })
+    editor.select([first, rectangle, second])
+    editor.undo.clear()
+    const { result } = renderHook(() => useTypography(), {
+      wrapper: wrapper(editor),
+    })
+
+    expect(result.current.textAlignHorizontal).toBe(MIXED)
+    expect(result.current.textAlignVertical).toBe(MIXED)
+    expect(result.current.textNodes.map((node) => node.id)).toEqual([
+      first,
+      second,
+    ])
+
+    act(() => result.current.setAlign("CENTER"))
+    expect(editor.getNode(first)?.textAlignHorizontal).toBe("CENTER")
+    expect(editor.getNode(second)?.textAlignHorizontal).toBe("CENTER")
+    expect(editor.getNode(rectangle)?.textAlignHorizontal).toBe("LEFT")
+
+    act(() => editor.undoAction())
+    expect(editor.getNode(first)?.textAlignHorizontal).toBe("LEFT")
+    expect(editor.getNode(second)?.textAlignHorizontal).toBe("RIGHT")
+    expect(editor.undo.canUndo).toBe(false)
+  })
+
+  it("keeps alignment available for empty, auto-resizing, and actively edited text", () => {
+    const editor = createEditor()
+    const id = editor.createShape("TEXT", 0, 0, 240, 120)
+    editor.updateNode(id, { text: "", textAutoResize: "WIDTH_AND_HEIGHT" })
+    editor.select([id])
+    editor.state.editingTextId = id
+    const { result } = renderHook(() => useTypography(), {
+      wrapper: wrapper(editor),
+    })
+
+    act(() => result.current.setAlign("RIGHT"))
+    act(() => result.current.setVerticalAlign("CENTER"))
+
+    expect(editor.getNode(id)).toMatchObject({
+      textAlignHorizontal: "RIGHT",
+      textAlignVertical: "CENTER",
+    })
+  })
+
   it("binds and unbinds color variables for a selected node path", () => {
     const editor = createEditor()
     const id = editor.createShape("RECTANGLE", 0, 0, 100, 80)
