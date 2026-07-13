@@ -1,8 +1,4 @@
 import { useEffect, useState } from "react"
-import {
-  CANVAS_BG_COLOR,
-  CANVAS_BG_COLOR_DARK,
-} from "@open-pencil/core/constants"
 import type { Editor } from "@workspace/open-pencil-react"
 import { useTheme } from "@/components/theme-provider"
 
