@@ -1,0 +1,216 @@
+diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
+--- a/dist/canvas/scene.js
++++ b/dist/canvas/scene.js
+@@ -7,5 +7,13 @@ import { figmaBlendModeToSkia, needsIsolatedBlendLayer } from "./blend.js";
+ import { renderMaskedChildIds } from "./masks.js";
+ import { drawDashedRRectWithSolidCorners, drawStyledRRectStroke, getStrokeCapEntity, getStrokeJoinEntity } from "./strokes.js";
+ import { drawFigmaDerivedText } from "./text-derived.js";
+ //#region src/canvas/scene.ts
++function resolveTextVerticalOffset(node, contentHeight) {
++	const availableHeight = Math.max(0, node.height - contentHeight);
++	switch (node.textAlignVertical) {
++		case "CENTER": return availableHeight / 2;
++		case "BOTTOM": return availableHeight;
++		default: return 0;
++	}
++}
+ function drawVisibleFills(r, node, graph, draw) {
+@@ -324,10 +332,11 @@ function renderShapeUncached(r, canvas, node, graph) {
+ function isGradientFill(fill) {
+ 	return fill?.type.startsWith("GRADIENT") === true;
+ }
+-function drawGradientText(r, canvas, node, paragraphY) {
++function drawGradientText(r, canvas, node) {
+ 	if (!r.fontsLoaded || !r.fontProvider) return false;
+ 	const paragraph = r.buildParagraph(node, r.ck.Color4f(0, 0, 0, 1));
+ 	try {
++		const paragraphY = resolveTextVerticalOffset(node, paragraph.getHeight());
+ 		r.effectLayerPaint.setImageFilter(null);
+ 		r.effectLayerPaint.setColorFilter(null);
+ 		r.effectLayerPaint.setBlendMode(r.ck.BlendMode.SrcOver);
+@@ -352,7 +361,6 @@ function renderText(r, canvas, node, fill) {
+ 	if (!text) return;
+ 	canvas.save();
+ 	if (node.textAutoResize === "NONE" || node.textAutoResize === "TRUNCATE") canvas.clipRect(r.ck.LTRBRect(0, 0, node.width, node.height), r.ck.ClipOp.Intersect, false);
+-	const paragraphY = 0;
+ 	if (node.textPicture) {
+ 		const pic = r.ck.MakePicture(node.textPicture);
+ 		if (pic) {
+@@ -370,12 +378,13 @@ function renderText(r, canvas, node, fill) {
+ 		canvas.restore();
+ 		return;
+ 	}
+-	if (isGradientFill(fill) && drawGradientText(r, canvas, node, paragraphY)) {
++	if (isGradientFill(fill) && drawGradientText(r, canvas, node)) {
+ 		canvas.restore();
+ 		return;
+ 	}
+ 	if (r.fontsLoaded && r.fontProvider) {
+ 		const paragraph = r.buildParagraph(node, r.fillPaint.getColor());
++		const paragraphY = resolveTextVerticalOffset(node, paragraph.getHeight());
+ 		canvas.drawParagraph(paragraph, 0, paragraphY);
+ 		paragraph.delete();
+ 	} else if (r.textFont) canvas.drawText(text, 0, node.fontSize || r.DEFAULT_FONT_SIZE, r.fillPaint, r.textFont);
+diff --git a/dist/canvas/text.js b/dist/canvas/text.js
+--- a/dist/canvas/text.js
++++ b/dist/canvas/text.js
+@@ -3,6 +3,14 @@ import { getCanvasKit } from "../canvaskit.js";
+ import { resolveRGBAForPreview } from "../color/management.js";
+ import { resolveNodeTextDirection } from "../text/direction.js";
+ import { fontManager, weightToStyle } from "../text/fonts.js";
+ import { uniq } from "es-toolkit/array";
+ //#region src/canvas/text.ts
++function resolveTextVerticalOffset(node, contentHeight) {
++	const availableHeight = Math.max(0, node.height - contentHeight);
++	switch (node.textAlignVertical) {
++		case "CENTER": return availableHeight / 2;
++		case "BOTTOM": return availableHeight;
++		default: return 0;
++	}
++}
+ const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/u;
+@@ -46,7 +54,8 @@ function buildTextPicture(r, node) {
+ 	const bounds = ck.LTRBRect(0, 0, node.width || 1e6, node.height || 1e6);
+ 	const recCanvas = recorder.beginRecording(bounds);
+ 	const paragraph = buildParagraph(r, node);
+-	recCanvas.drawParagraph(paragraph, 0, 0);
++	const paragraphY = resolveTextVerticalOffset(node, paragraph.getHeight());
++	recCanvas.drawParagraph(paragraph, 0, paragraphY);
+ 	paragraph.delete();
+ 	const picture = recorder.finishRecordingAsPicture();
+ 	recorder.delete();
+diff --git a/dist/scene-graph/index.js b/dist/scene-graph/index.js
+--- a/dist/scene-graph/index.js
++++ b/dist/scene-graph/index.js
+@@ -291,7 +291,7 @@ var SceneGraph = class SceneGraph {
+ 		if (node.type === "TEXT") {
+ 			const textChanged = Object.keys(changes).some((k) => TEXT_PICTURE_KEYS.has(k));
+ 			if (node.textPicture && textChanged) node.textPicture = null;
+-			if (node.figmaDerivedTextGlyphs && "text" in changes) node.figmaDerivedTextGlyphs = null;
++			if (node.figmaDerivedTextGlyphs && textChanged) node.figmaDerivedTextGlyphs = null;
+ 		}
+ 		const entries = Object.entries(changes);
+ 		changes = Object.fromEntries(entries.filter(([, value]) => value !== void 0));
+diff --git a/dist/scene-graph/preview.js b/dist/scene-graph/preview.js
+--- a/dist/scene-graph/preview.js
++++ b/dist/scene-graph/preview.js
+@@ -57,7 +57,10 @@ function updateNodePreview(graph, id, changes) {
+ 	if (!node) return;
+ 	if (Object.keys(changes).every((key) => node[key] === changes[key])) return;
+ 	if (Object.keys(changes).some((key) => LAYOUT_AFFECTING_KEYS.has(key))) graph.clearAbsPosCache();
+-	if (node.type === "TEXT" && node.textPicture && Object.keys(changes).some((key) => TEXT_PICTURE_KEYS.has(key))) node.textPicture = null;
++	if (node.type === "TEXT" && Object.keys(changes).some((key) => TEXT_PICTURE_KEYS.has(key))) {
++		node.textPicture = null;
++		node.figmaDerivedTextGlyphs = null;
++	}
+ 	const normalizedChanges = changes.vectorNetwork ? {
+ 		...changes,
+ 		vectorNetwork: normalizeVectorNetwork(changes.vectorNetwork)
+diff --git a/dist/text/editor.d.ts b/dist/text/editor.d.ts
+--- a/dist/text/editor.d.ts
++++ b/dist/text/editor.d.ts
+@@ -15,6 +15,7 @@ interface TextEditorState {
+   cursor: number;
+   selectionAnchor: number | null;
+   paragraph: Paragraph | null;
++  verticalOffset: number;
+   textDirection: 'LTR' | 'RTL';
+ }
+ declare class TextEditor {
+diff --git a/dist/text/editor.js b/dist/text/editor.js
+--- a/dist/text/editor.js
++++ b/dist/text/editor.js
+@@ -1,4 +1,12 @@
+ import { resolveNodeTextDirection } from "./direction.js";
+ //#region src/text/editor.ts
++function resolveTextVerticalOffset(node, contentHeight) {
++	const availableHeight = Math.max(0, node.height - contentHeight);
++	switch (node.textAlignVertical) {
++		case "CENTER": return availableHeight / 2;
++		case "BOTTOM": return availableHeight;
++		default: return 0;
++	}
++}
+ var TextEditor = class {
+ 	ck;
+@@ -56,6 +64,7 @@ var TextEditor = class {
+ 			cursor: node.text.length,
+ 			selectionAnchor: null,
+ 			paragraph: null,
++			verticalOffset: 0,
+ 			textDirection: resolveNodeTextDirection(node)
+ 		};
+ 		this.rebuildParagraph(node);
+@@ -76,6 +85,7 @@ var TextEditor = class {
+ 		s.paragraph?.delete();
+ 		s.textDirection = resolveNodeTextDirection(node);
+ 		s.paragraph = this.renderer.buildParagraph(node);
++		s.verticalOffset = resolveTextVerticalOffset(node, s.paragraph.getHeight());
+ 	}
+ 	hasSelection() {
+ 		const s = this._state;
+@@ -111,7 +121,7 @@ var TextEditor = class {
+ 	setCursorAt(x, y, extend = false) {
+ 		const s = this._state;
+ 		if (!s?.paragraph) return;
+-		const pos = s.paragraph.getGlyphPositionAtCoordinate(x, y).pos;
++		const pos = s.paragraph.getGlyphPositionAtCoordinate(x, y - s.verticalOffset).pos;
+ 		if (extend) {
+ 			if (s.selectionAnchor === null) s.selectionAnchor = s.cursor;
+ 		} else s.selectionAnchor = null;
+@@ -130,13 +140,13 @@ var TextEditor = class {
+ 	selectWordAt(x, y) {
+ 		const s = this._state;
+ 		if (!s?.paragraph) return;
+-		const pos = s.paragraph.getGlyphPositionAtCoordinate(x, y).pos;
++		const pos = s.paragraph.getGlyphPositionAtCoordinate(x, y - s.verticalOffset).pos;
+ 		this.selectWord(pos);
+ 	}
+ 	selectLineAt(x, y) {
+ 		const s = this._state;
+ 		if (!s?.paragraph) return;
+-		const pos = s.paragraph.getGlyphPositionAtCoordinate(x, y).pos;
++		const pos = s.paragraph.getGlyphPositionAtCoordinate(x, y - s.verticalOffset).pos;
+ 		this.selectLine(pos);
+ 	}
+ 	insert(text, node) {
+@@ -183,7 +193,7 @@ var TextEditor = class {
+ 		if (!caret) return;
+ 		const fontSize = s.paragraph.getLineMetrics()[0]?.height ?? 14;
+ 		const y = edge === "up" ? caret.y0 - fontSize / 2 : caret.y1 + fontSize / 2;
+-		s.cursor = s.paragraph.getGlyphPositionAtCoordinate(caret.x, y).pos;
++		s.cursor = s.paragraph.getGlyphPositionAtCoordinate(caret.x, y - s.verticalOffset).pos;
+ 	}
+ 	moveUp(extend = false) {
+ 		this.moveVertical(extend, "up");
+@@ -247,8 +257,8 @@ var TextEditor = class {
+ 			const line = metrics[0];
+ 			return {
+ 				x: line.left,
+-				y0: 0,
+-				y1: line.height
++				y0: s.verticalOffset,
++				y1: s.verticalOffset + line.height
+ 			};
+ 		}
+ 		let lo;
+@@ -271,8 +281,8 @@ var TextEditor = class {
+ 		const [left, top, right, bottom] = rects[0].rect;
+ 		return {
+ 			x: useRight ? right : left,
+-			y0: top,
+-			y1: bottom
++			y0: top + s.verticalOffset,
++			y1: bottom + s.verticalOffset
+ 		};
+ 	}
+ 	getSelectionRects() {
+@@ -284,7 +294,7 @@ var TextEditor = class {
+ 			const [left, top, right, bottom] = r.rect;
+ 			return {
+ 				x: left,
+-				y: top,
++				y: top + s.verticalOffset,
+ 				width: right - left,
+ 				height: bottom - top
+ 			};

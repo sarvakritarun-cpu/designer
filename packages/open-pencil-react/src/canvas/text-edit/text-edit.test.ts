@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import type { Editor } from "@open-pencil/core/editor"
 import type { SceneNode } from "@open-pencil/core/scene-graph"
+import { TextEditor } from "@open-pencil/core/text"
 
 import { createTextEditActions } from "./editing"
 import { createTextEditInput, handleTextSelectMove } from "./input"
@@ -273,5 +274,71 @@ describe("text edit input behavior", () => {
 
     expect(setCursorAt).toHaveBeenCalledWith(40, 40, true)
     expect(editor.requestRender).toHaveBeenCalled()
+  })
+})
+
+describe("core text vertical alignment", () => {
+  function createParagraph(height: number) {
+    return {
+      delete: vi.fn(),
+      getGlyphPositionAtCoordinate: vi.fn(() => ({ pos: 2 })),
+      getHeight: () => height,
+      getLineMetrics: () => [{ height: 20, left: 4 }],
+      getRectsForRange: vi.fn(() => [{ rect: [5, 10, 8, 30] }]),
+    }
+  }
+
+  function createAlignedEditor(height: number, node: SceneNode) {
+    const paragraph = createParagraph(height)
+    const editor = new TextEditor({
+      RectHeightStyle: { Max: 0 },
+      RectWidthStyle: { Tight: 0 },
+    } as never)
+    editor.setRenderer({ buildParagraph: () => paragraph } as never)
+    editor.start(node)
+    return { editor, paragraph }
+  }
+
+  it.each([
+    ["TOP", 0],
+    ["CENTER", 80],
+    ["BOTTOM", 160],
+  ] as const)(
+    "offsets %s-aligned text, caret, selection, and pointer hit testing",
+    (textAlignVertical, offset) => {
+      const node = textNode({
+        height: 200,
+        textAlignVertical,
+      })
+      const { editor, paragraph } = createAlignedEditor(40, node)
+
+      expect(editor.state?.verticalOffset).toBe(offset)
+
+      editor.setCursorAt(12, offset + 18)
+      expect(paragraph.getGlyphPositionAtCoordinate).toHaveBeenLastCalledWith(
+        12,
+        18
+      )
+
+      expect(editor.getCaretRect()).toEqual({
+        x: 5,
+        y0: offset + 10,
+        y1: offset + 30,
+      })
+
+      editor.selectAll()
+      expect(editor.getSelectionRects()).toEqual([
+        { x: 5, y: offset + 10, width: 3, height: 20 },
+      ])
+    }
+  )
+
+  it("clamps the vertical offset when text is taller than its container", () => {
+    const { editor } = createAlignedEditor(
+      240,
+      textNode({ height: 200, textAlignVertical: "BOTTOM" })
+    )
+
+    expect(editor.state?.verticalOffset).toBe(0)
   })
 })

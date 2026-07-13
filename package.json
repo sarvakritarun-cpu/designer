@@ -30,5 +30,8 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "patchedDependencies": {
+    "@open-pencil/core@0.13.2": "patches/@open-pencil%2Fcore@0.13.2.patch"
+  }
 }

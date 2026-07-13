@@ -310,4 +310,51 @@ test.describe("React adapter Phase 13 text alignment", () => {
         vertical: "CENTER",
       })
   })
+
+  test("keeps pointer coordinates aligned with fixed-height text", async ({
+    page,
+  }) => {
+    const id = await page.evaluate(() => {
+      const editor = window.openPencilReactPhase1!.editor
+      const text = editor.createShape("TEXT", 360, 220, 280, 220)
+      editor.updateNode(text, {
+        name: "Fixed-height editable text",
+        text: "First line\nSecond line",
+        textAutoResize: "NONE",
+      })
+      editor.select([text])
+      editor.requestRender()
+      return text
+    })
+
+    const metrics = await page.evaluate((nodeId) => {
+      const editor = window.openPencilReactPhase1!.editor
+
+      const inspect = (vertical: "BOTTOM" | "CENTER" | "TOP") => {
+        editor.updateNode(nodeId, { textAlignVertical: vertical })
+        editor.startTextEditing(nodeId)
+        const state = editor.textEditor?.state
+        const offset = state?.verticalOffset ?? -1
+        editor.textEditor?.setCursorAt(10, offset + 10)
+        const cursor = state?.cursor ?? -1
+        editor.commitTextEdit()
+        return {
+          cursor,
+          offset,
+        }
+      }
+
+      return {
+        bottom: inspect("BOTTOM"),
+        center: inspect("CENTER"),
+        top: inspect("TOP"),
+      }
+    }, id)
+
+    expect(metrics.top.offset).toBe(0)
+    expect(metrics.center.offset).toBeGreaterThan(0)
+    expect(metrics.bottom.offset).toBeGreaterThan(metrics.center.offset)
+    expect(metrics.center.cursor).toBe(metrics.top.cursor)
+    expect(metrics.bottom.cursor).toBe(metrics.top.cursor)
+  })
 })
