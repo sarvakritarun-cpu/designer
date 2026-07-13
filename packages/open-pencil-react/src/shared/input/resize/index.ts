@@ -253,7 +253,7 @@ function resizeChanges(
     }
   }
 
-  editor.setSnapGuides(guides)
+  editor.setSnapGuides?.(guides)
 
   const changes: Partial<SceneNode> = { ...newRect }
   const resizedVectorNetwork = scaleVectorNetworkForResize(
@@ -472,7 +472,7 @@ export function applyResize(
 }
 
 export function commitResizePreview(drag: DragResize, editor: Editor) {
-  editor.setSnapGuides([])
+  editor.setSnapGuides?.([])
   const node = editor.graph.getNode(drag.nodeId)
   if (!node) {
     return
