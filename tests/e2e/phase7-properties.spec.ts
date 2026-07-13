@@ -194,6 +194,19 @@ test.describe("React adapter Phase 7 property panel", () => {
         })
       )
       .toBe(700)
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const editor = window.openPencilReactPhase1?.editor
+          const node = editor?.graph
+            .getAllNodes()
+            .find((candidate) => candidate.name === "Headline")
+          return node && editor?.renderer
+            ? editor.renderer.measureTextNode(node) !== null
+            : false
+        })
+      )
+      .toBe(true)
   })
 
   test("inspector supports editable document title and shadcn item section rows", async ({

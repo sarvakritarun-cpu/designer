@@ -132,11 +132,24 @@ test.describe("React adapter Phase 11 pickers", () => {
 
     const typographyPanel = page.getByTestId("inspector-typography")
     await typographyPanel.getByRole("button", { name: /Typography/ }).click()
+    await typographyPanel.evaluate(async (element) => {
+      await Promise.all(
+        element
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished.catch(() => undefined))
+      )
+    })
+    const fillYBefore = await page
+      .getByTestId("inspector-fill")
+      .evaluate((element) => element.getBoundingClientRect().y)
     await typographyPanel.getByRole("button", { name: /Inter/ }).click()
-    await typographyPanel.getByPlaceholder("Search fonts").fill("mono")
-    await typographyPanel
-      .getByRole("button", { name: "JetBrains Mono" })
-      .click()
+    const fontPopover = page.getByRole("dialog")
+    await fontPopover.getByPlaceholder("Search fonts").fill("mono")
+    const fillYAfter = await page
+      .getByTestId("inspector-fill")
+      .evaluate((element) => element.getBoundingClientRect().y)
+    expect(fillYAfter).toBe(fillYBefore)
+    await fontPopover.getByRole("button", { name: "JetBrains Mono" }).click()
 
     await expect
       .poll(async () => selectedFontFamily(page))

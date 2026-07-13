@@ -3,9 +3,14 @@ export const AI_ASSISTANT_DOCK_ENABLED =
 
 export const DEMO_FONT_FAMILIES = [
   "Inter",
-  "Avenir Next",
-  "Helvetica Neue",
+  "Roboto",
+  "Open Sans",
+  "Lato",
+  "Montserrat",
+  "Source Sans 3",
   "Georgia",
   "IBM Plex Sans",
   "JetBrains Mono",
+  "Merriweather",
+  "Playfair Display",
 ]

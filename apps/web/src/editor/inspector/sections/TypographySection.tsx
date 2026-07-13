@@ -8,6 +8,12 @@ import {
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@workspace/ui/components/popover"
+import { ScrollArea } from "@workspace/ui/components/scroll-area"
 
 import { DEMO_FONT_FAMILIES } from "../../constants"
 import { InspectorDisclosure } from "../InspectorDisclosure"
@@ -49,12 +55,18 @@ export function TypographySection() {
                   searchTerm,
                   value,
                 }) => (
-                  <div className="space-y-1">
-                    <Button
-                      className="flex w-full justify-between text-left"
-                      onClick={fontActions.toggle}
-                      type="button"
-                      variant="outline"
+                  <Popover
+                    onOpenChange={(nextOpen) => fontActions.setOpen(nextOpen)}
+                    open={open}
+                  >
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          className="flex w-full justify-between text-left"
+                          type="button"
+                          variant="outline"
+                        />
+                      }
                     >
                       <span className="truncate">
                         {fontFamily === MIXED
@@ -62,48 +74,51 @@ export function TypographySection() {
                           : value || "Choose font"}
                       </span>
                       <ChevronDown className="size-3" />
-                    </Button>
-                    {open && (
-                      <div className="space-y-1 rounded-editor-section border border-editor-border bg-editor-surface p-1 shadow-editor-popover">
-                        <Input
-                          className="w-full"
-                          onChange={(event) =>
-                            fontActions.setSearchTerm(event.target.value)
-                          }
-                          placeholder="Search fonts"
-                          value={searchTerm}
-                        />
-                        <div className="max-h-40 overflow-auto">
-                          {loading ? (
-                            <div className="p-2 text-ui-control text-editor-text-muted">
-                              Loading fonts...
-                            </div>
-                          ) : filtered.length ? (
-                            filtered.map((option) => (
-                              <Button
-                                className="block w-full truncate text-left"
-                                key={option.family}
-                                onClick={() =>
-                                  fontActions.select(option.family)
-                                }
-                                style={{
-                                  fontFamily: `'${option.family}', sans-serif`,
-                                }}
-                                type="button"
-                                variant="ghost"
-                              >
-                                {option.family}
-                              </Button>
-                            ))
-                          ) : (
-                            <div className="p-2 text-ui-control text-editor-text-muted">
-                              No fonts found
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="start"
+                      className="w-(--anchor-width) min-w-52 gap-1 p-1"
+                      initialFocus={false}
+                    >
+                      <Input
+                        className="w-full"
+                        onChange={(event) =>
+                          fontActions.setSearchTerm(event.target.value)
+                        }
+                        placeholder="Search fonts"
+                        value={searchTerm}
+                      />
+                      <ScrollArea
+                        className="h-48"
+                        scrollbarClassName="data-vertical:w-1.5 data-vertical:border-l-0"
+                      >
+                        {loading ? (
+                          <div className="p-2 text-ui-control text-editor-text-muted">
+                            Loading fonts...
+                          </div>
+                        ) : filtered.length ? (
+                          filtered.map((option) => (
+                            <Button
+                              className="block w-full truncate text-left"
+                              key={option.family}
+                              onClick={() => fontActions.select(option.family)}
+                              style={{
+                                fontFamily: `'${option.family}', sans-serif`,
+                              }}
+                              type="button"
+                              variant="ghost"
+                            >
+                              {option.family}
+                            </Button>
+                          ))
+                        ) : (
+                          <div className="p-2 text-ui-control text-editor-text-muted">
+                            No fonts found
+                          </div>
+                        )}
+                      </ScrollArea>
+                    </PopoverContent>
+                  </Popover>
                 )}
               </FontPickerRoot>
               <InspectorNumberField

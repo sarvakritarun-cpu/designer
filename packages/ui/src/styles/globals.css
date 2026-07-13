@@ -117,7 +117,7 @@
   --sidebar-border: #eceae4;
   --sidebar-ring: rgba(59, 130, 246, 0.5);
   --editor-canvas: #f7f4ed;
-  --editor-panel: #f7f4ed;
+  --editor-panel: #ffffff;
   --editor-surface: #f7f4ed;
   --editor-control: rgba(28, 28, 28, 0.03);
   --editor-control-hover: rgba(28, 28, 28, 0.04);
@@ -170,7 +170,7 @@
   --sidebar-border: #2a2824;
   --sidebar-ring: rgba(59, 130, 246, 0.5);
   --editor-canvas: #151413;
-  --editor-panel: #151413;
+  --editor-panel: #1d1c1a;
   --editor-surface: #151413;
   --editor-control: rgba(247, 244, 237, 0.03);
   --editor-control-hover: rgba(247, 244, 237, 0.04);

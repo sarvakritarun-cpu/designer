@@ -28,6 +28,18 @@ export function useTypography() {
     "textDecoration"
   ) as MixedValue<TextDecoration>
 
+  function refreshFontAssets(key: TypographyPropKey) {
+    if (key !== "fontFamily" && key !== "fontWeight" && key !== "italic") {
+      return
+    }
+
+    const nodeIds = textNodes.map((node) => node.id)
+    void state.editor
+      .loadFontsForNodes(nodeIds)
+      .then(() => state.editor.requestRender())
+      .catch(() => state.editor.requestRender())
+  }
+
   function updateProp<K extends TypographyPropKey>(
     key: K,
     value: SceneNode[K],
@@ -37,6 +49,7 @@ export function useTypography() {
       return
     }
     state.updateAllWithUndo({ [key]: value }, label ?? "Update text")
+    refreshFontAssets(key)
   }
 
   function previewProp<K extends TypographyPropKey>(
@@ -47,6 +60,7 @@ export function useTypography() {
       return
     }
     state.previewAll({ [key]: value })
+    refreshFontAssets(key)
   }
 
   function commitProp<K extends TypographyPropKey>(
@@ -63,6 +77,7 @@ export function useTypography() {
       state.editor.updateNode(node.id, { [key]: value })
     }
     state.commitAll(previous, label ?? "Update text")
+    refreshFontAssets(key)
   }
 
   function setFamily(fontFamily: string) {
