@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import type { SceneNode } from "@open-pencil/core/scene-graph"
 
@@ -21,6 +21,7 @@ export type PropertyListActions = {
   update: (index: number, item: PropertyListItem) => void
   patch: (index: number, changes: Partial<PropertyListItem>) => void
   previewPatch: (index: number, changes: Partial<PropertyListItem>) => void
+  reorder: (fromIndex: number, toIndex: number) => void
   toggleVisibility: (index: number) => void
 }
 
@@ -70,13 +71,11 @@ export function PropertyListRoot({ children, propKey }: PropertyListRootProps) {
     }
     const run = () => {
       for (const node of nodes) {
-        const nextItems = state.isMulti
-          ? [item]
-          : [...propArray(node, propKey), item]
+        const nextItems = mixed ? [item] : [...propArray(node, propKey), item]
         state.editor.updateNodeWithUndo(
           node.id,
           updateNodeArray(propKey, nextItems),
-          state.isMulti ? `Set ${propKey}` : `Add ${propKey}`
+          mixed ? `Set ${propKey}` : `Add ${propKey}`
         )
       }
     }
@@ -163,6 +162,41 @@ export function PropertyListRoot({ children, propKey }: PropertyListRootProps) {
     }
     if (nodes.length > 1) {
       state.editor.undo.runBatch(`Change ${propKey}`, run)
+      return
+    }
+    run()
+  }
+
+  function reorder(fromIndex: number, toIndex: number) {
+    const nodes = targetNodes()
+    if (nodes.length === 0 || fromIndex === toIndex) {
+      return
+    }
+    const run = () => {
+      for (const node of nodes) {
+        const nextItems = [...propArray(node, propKey)]
+        if (
+          fromIndex < 0 ||
+          fromIndex >= nextItems.length ||
+          toIndex < 0 ||
+          toIndex >= nextItems.length
+        ) {
+          continue
+        }
+        const [moved] = nextItems.splice(fromIndex, 1)
+        if (!moved) {
+          continue
+        }
+        nextItems.splice(toIndex, 0, moved)
+        state.editor.updateNodeWithUndo(
+          node.id,
+          updateNodeArray(propKey, nextItems),
+          `Reorder ${propKey}`
+        )
+      }
+    }
+    if (nodes.length > 1) {
+      state.editor.undo.runBatch(`Reorder ${propKey}`, run)
       return
     }
     run()
@@ -273,41 +307,27 @@ export function PropertyListRoot({ children, propKey }: PropertyListRootProps) {
     run()
   }
 
-  const actions = useMemo<PropertyListActions>(
-    () => ({
-      add,
-      commitPatch,
-      patch,
-      previewPatch,
-      remove,
-      toggleVisibility,
-      update,
-    }),
-    [activeNode, propKey, state]
-  )
+  const actions: PropertyListActions = {
+    add,
+    commitPatch,
+    patch,
+    previewPatch,
+    remove,
+    reorder,
+    toggleVisibility,
+    update,
+  }
 
-  const context = useMemo(
-    () => ({
-      active: state.active,
-      activeNode,
-      editor: state.editor,
-      isMixed: mixed,
-      isMulti: state.isMulti,
-      items,
-      propKey,
-      ...actions,
-    }),
-    [
-      actions,
-      activeNode,
-      items,
-      mixed,
-      propKey,
-      state.active,
-      state.editor,
-      state.isMulti,
-    ]
-  )
+  const context = {
+    active: state.active,
+    activeNode,
+    editor: state.editor,
+    isMixed: mixed,
+    isMulti: state.isMulti,
+    items,
+    propKey,
+    ...actions,
+  }
 
   return (
     <PropertyListContext.Provider value={context}>

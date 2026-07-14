@@ -162,10 +162,13 @@ test.describe("React adapter Phase 11 pickers", () => {
 
     const fillPanel = page.getByTestId("inspector-fill")
     await fillPanel.getByRole("button", { name: /Fill/ }).click()
-    await fillPanel
-      .getByRole("button", { name: "Gradient", exact: true })
+    await fillPanel.getByRole("combobox", { name: "Fill 1 type" }).click()
+    await page.getByRole("option", { name: "Linear", exact: true }).click()
+    await fillPanel.getByRole("button", { name: "Edit Linear fill" }).click()
+    await page
+      .getByRole("dialog", { name: "Gradient editor" })
+      .getByRole("button", { name: "Add gradient stop" })
       .click()
-    await fillPanel.getByRole("button", { name: "Stop", exact: true }).click()
 
     await expect
       .poll(async () => {

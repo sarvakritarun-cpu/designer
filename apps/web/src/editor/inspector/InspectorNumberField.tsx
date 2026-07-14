@@ -11,24 +11,31 @@ import {
 export function InspectorNumberField({
   className,
   label,
+  labelAlign = "inline-start",
   labelClassName,
+  max,
   min,
   onChange,
   onCommit,
   step = 1,
+  suffix,
   value,
 }: {
   className?: string
+  labelAlign?: "inline-end" | "inline-start"
   labelClassName?: string
   label: string
+  max?: number
   min?: number
   onChange?: (value: number) => void
   onCommit: (value: number, previous: number) => void
   step?: number
+  suffix?: string
   value: number | symbol
 }) {
   return (
     <ScrubInputRoot
+      max={max}
       min={min}
       onChange={onChange}
       onCommit={(nextValue, previousValue) =>
@@ -48,29 +55,32 @@ export function InspectorNumberField({
               tabIndex={0}
             >
               {({ isMixed: mixed, placeholder, value: displayValue }) =>
-                mixed ? placeholder : displayValue
+                mixed ? placeholder : `${displayValue}${suffix ?? ""}`
               }
             </ScrubInputDisplay>
             <ScrubInputField
               aria-label={label}
               className="h-full w-full bg-transparent outline-none"
               data-slot="input-group-control"
+              max={max}
               min={min}
               step={step}
             />
           </div>
-          <InputGroupAddon
-            align="inline-start"
-            className={
-              labelClassName ?? "max-w-16 min-w-7 truncate font-medium"
-            }
-            onPointerDown={(event) => {
-              event.preventDefault()
-              actions.startEdit()
-            }}
-          >
-            {label}
-          </InputGroupAddon>
+          {!suffix && (
+            <InputGroupAddon
+              align={labelAlign}
+              className={
+                labelClassName ?? "max-w-16 min-w-7 truncate font-medium"
+              }
+              onPointerDown={(event) => {
+                event.preventDefault()
+                actions.startEdit()
+              }}
+            >
+              {label}
+            </InputGroupAddon>
+          )}
         </InputGroup>
       )}
     </ScrubInputRoot>

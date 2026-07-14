@@ -65,50 +65,41 @@ export function ScrubInputRoot({
   const [editing, setEditing] = useState(false)
   const [scrubbing, setScrubbing] = useState(false)
   const [draft, setDraft] = useState("")
+  const [editStartValue, setEditStartValue] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const mixed = isMixed(value)
   const numericValue = typeof value === "number" ? value : 0
   const displayValue = mixed ? "" : String(Math.round(numericValue * 100) / 100)
 
   useEffect(() => {
-    if (!editing) {
-      setDraft(displayValue)
-    }
-  }, [displayValue, editing])
-
-  useEffect(() => {
     onEditingChange?.(editing)
   }, [editing, onEditingChange])
 
   const startEdit = useCallback(() => {
+    setEditStartValue(numericValue)
     setDraft(displayValue)
     setEditing(true)
     requestAnimationFrame(() => {
       inputRef.current?.focus()
       inputRef.current?.select()
     })
-  }, [displayValue])
+  }, [displayValue, numericValue])
 
-  const commitEdit = useCallback(
-    (
-      _event: FocusEvent<HTMLInputElement> | KeyboardEvent<HTMLInputElement>
-    ) => {
-      if (!editing) {
-        return
+  const commitEdit = useCallback(() => {
+    if (!editing) {
+      return
+    }
+    const next = Number(draft)
+    const previous = editStartValue
+    setEditing(false)
+    if (!Number.isNaN(next)) {
+      const clamped = clamp(next, min, max)
+      onChange?.(clamped)
+      if (clamped !== previous) {
+        onCommit?.(clamped, previous)
       }
-      const next = Number(draft)
-      const previous = numericValue
-      setEditing(false)
-      if (!Number.isNaN(next)) {
-        const clamped = clamp(next, min, max)
-        onChange?.(clamped)
-        if (clamped !== previous) {
-          onCommit?.(clamped, previous)
-        }
-      }
-    },
-    [draft, editing, max, min, numericValue, onChange, onCommit]
-  )
+    }
+  }, [draft, editing, editStartValue, max, min, onChange, onCommit])
 
   const liveUpdate = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -125,12 +116,13 @@ export function ScrubInputRoot({
   const keydown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
       if (event.code === "Enter") {
-        commitEdit(event)
+        commitEdit()
       } else if (event.code === "Escape") {
         setEditing(false)
+        onChange?.(editStartValue)
       }
     },
-    [commitEdit]
+    [commitEdit, editStartValue, onChange]
   )
 
   const startScrub = useCallback(
@@ -156,12 +148,15 @@ export function ScrubInputRoot({
         }
       }
 
-      function onPointerUp() {
+      function finishPointerInteraction(commit: boolean) {
         document.removeEventListener("pointermove", onPointerMove)
         document.removeEventListener("pointerup", onPointerUp)
+        document.removeEventListener("pointercancel", onPointerCancel)
         document.body.style.cursor = ""
         setScrubbing(false)
-        if (hasMoved) {
+        if (!commit) {
+          onChange?.(previous)
+        } else if (hasMoved) {
           const committed = Math.round(clamp(accumulated, min, max))
           if (committed !== previous) {
             onCommit?.(committed, previous)
@@ -171,8 +166,17 @@ export function ScrubInputRoot({
         }
       }
 
+      function onPointerUp() {
+        finishPointerInteraction(true)
+      }
+
+      function onPointerCancel() {
+        finishPointerInteraction(false)
+      }
+
       document.addEventListener("pointermove", onPointerMove)
       document.addEventListener("pointerup", onPointerUp)
+      document.addEventListener("pointercancel", onPointerCancel)
     },
     [max, min, numericValue, onChange, onCommit, sensitivity, startEdit, step]
   )
@@ -216,6 +220,8 @@ export function ScrubInputRoot({
 
   return (
     <ScrubInputContext.Provider value={context}>
+      {/* The render prop intentionally exposes input actions backed by inputRef. */}
+      {/* eslint-disable-next-line react-hooks/refs */}
       {children({
         actions,
         displayValue,

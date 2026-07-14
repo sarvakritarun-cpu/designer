@@ -67,6 +67,23 @@ export function StrokeSection() {
                 <ColorSwatchInput
                   color={firstStroke.color}
                   label="Stroke color"
+                  onCommit={(color, previous) =>
+                    actions.commitPatch(
+                      0,
+                      { color, visible: true } as Partial<Stroke>,
+                      {
+                        color: previous,
+                        visible: firstStroke.visible,
+                      } as Partial<Stroke>,
+                      "Update stroke color"
+                    )
+                  }
+                  onPreview={(color) =>
+                    actions.previewPatch(0, {
+                      color,
+                      visible: true,
+                    } as Partial<Stroke>)
+                  }
                   onUpdate={(color) =>
                     actions.patch(0, {
                       color,

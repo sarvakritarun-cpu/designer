@@ -1,0 +1,57 @@
+.editor-color-picker.rc-color-picker-panel {
+  position: relative;
+  z-index: auto;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.editor-color-picker .rc-color-picker-select {
+  margin-bottom: 10px;
+}
+
+.editor-color-picker .rc-color-picker-select .rc-color-picker-palette {
+  min-height: 156px;
+  border: 1px solid var(--editor-border);
+  border-radius: var(--radius-editor-control);
+}
+
+.editor-color-picker .rc-color-picker-slider {
+  margin-bottom: 9px;
+}
+
+.editor-color-picker .rc-color-picker-slider .rc-color-picker-palette {
+  height: 10px;
+  border: 1px solid color-mix(in srgb, var(--editor-border) 70%, transparent);
+  border-radius: 999px;
+}
+
+.editor-color-picker .rc-color-picker-handler {
+  width: 15px;
+  height: 15px;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.24);
+}
+
+.editor-color-picker .rc-color-picker-handler-sm {
+  width: 13px;
+  height: 13px;
+}
+
+.editor-color-picker .rc-color-picker-color-block {
+  width: 32px;
+  height: 32px;
+  margin-left: 10px;
+  border: 1px solid var(--editor-border);
+  border-radius: var(--radius-editor-control);
+}
+
+.editor-color-picker .rc-color-picker-color-block-inner {
+  border-color: color-mix(in srgb, var(--editor-border) 70%, transparent);
+  border-radius: inherit;
+}

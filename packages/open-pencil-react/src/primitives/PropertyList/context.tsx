@@ -23,6 +23,7 @@ export type PropertyListContextValue = {
   remove: (index: number) => void
   update: (index: number, item: PropertyListItem) => void
   patch: (index: number, changes: Partial<PropertyListItem>) => void
+  reorder: (fromIndex: number, toIndex: number) => void
   toggleVisibility: (index: number) => void
 }
 
