@@ -1,0 +1,205 @@
+import { expect, test, type Page } from "@playwright/test"
+import type { Editor } from "@open-pencil/core/editor"
+
+declare global {
+  interface Window {
+    openPencilReactPhase1?: {
+      editor: Editor
+    }
+  }
+}
+
+async function waitForEditor(page: Page) {
+  await page.goto("/?test")
+  await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
+    "data-ready",
+    "true"
+  )
+  await page.waitForFunction(() =>
+    Boolean(window.openPencilReactPhase1?.editor)
+  )
+}
+
+async function waitForSaved(page: Page) {
+  await expect(
+    page.getByRole("button", { name: "Document autosave: Saved" })
+  ).toBeVisible({ timeout: 15_000 })
+}
+
+test("restores document content, active page, and viewport after refresh", async ({
+  page,
+}) => {
+  await waitForEditor(page)
+
+  const expected = await page.evaluate(async () => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) throw new Error("Editor unavailable")
+
+    const firstId = editor.createShape("RECTANGLE", 120, 130, 240, 160)
+    editor.updateNode(firstId, { name: "Persisted card" })
+    const secondPageId = editor.addPage("Saved page")
+    await editor.switchPage(secondPageId)
+    const secondId = editor.createShape("ELLIPSE", 40, 60, 90, 90)
+    editor.updateNode(secondId, { name: "Persisted circle" })
+    editor.pan(73, 41)
+    editor.setZoomAroundPoint(1.75, 400, 300)
+
+    return {
+      panX: editor.state.panX,
+      panY: editor.state.panY,
+      zoom: editor.state.zoom,
+    }
+  })
+
+  await waitForSaved(page)
+  await page.reload()
+  await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
+    "data-ready",
+    "true"
+  )
+  await page.waitForFunction(() =>
+    Boolean(window.openPencilReactPhase1?.editor)
+  )
+
+  const restored = await page.evaluate(() => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) throw new Error("Editor unavailable")
+    return {
+      names: [...editor.graph.getAllNodes()].map((node) => node.name),
+      pageName: editor.graph.getNode(editor.state.currentPageId)?.name,
+      panX: editor.state.panX,
+      panY: editor.state.panY,
+      zoom: editor.state.zoom,
+    }
+  })
+
+  expect(restored.names).toContain("Persisted card")
+  expect(restored.names).toContain("Persisted circle")
+  expect(restored.pageName).toBe("Saved page")
+  expect(restored.panX).toBeCloseTo(expected.panX)
+  expect(restored.panY).toBeCloseTo(expected.panY)
+  expect(restored.zoom).toBeCloseTo(expected.zoom)
+})
+
+test("blocks a second editor tab until the first tab closes", async ({
+  context,
+  page,
+}) => {
+  await waitForEditor(page)
+  const secondPage = await context.newPage()
+  await secondPage.goto("/?test")
+  await expect(
+    secondPage.getByRole("heading", { name: "Design open in another tab" })
+  ).toBeVisible()
+
+  await page.close()
+  await secondPage.getByRole("button", { name: "Retry" }).click()
+  await expect(secondPage.getByTestId("open-pencil-canvas")).toHaveAttribute(
+    "data-ready",
+    "true"
+  )
+})
+
+test("clears both saved generations when starting a new design", async ({
+  page,
+}) => {
+  await waitForEditor(page)
+  await page.evaluate(() => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) throw new Error("Editor unavailable")
+    const id = editor.createShape("RECTANGLE", 20, 20, 100, 100)
+    editor.updateNode(id, { name: "Delete me" })
+  })
+  await waitForSaved(page)
+
+  page.once("dialog", (dialog) => dialog.accept())
+  await page.getByRole("button", { name: "Document autosave: Saved" }).click()
+  await page.getByRole("menuitem", { name: "Start new design" }).click()
+
+  await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
+    "data-ready",
+    "true"
+  )
+  await page.waitForFunction(() =>
+    Boolean(window.openPencilReactPhase1?.editor)
+  )
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [
+          ...(window.openPencilReactPhase1?.editor.graph.getAllNodes() ?? []),
+        ].some((node) => node.name === "Delete me")
+      )
+    )
+    .toBe(false)
+})
+
+test("restores the previous generation when the current autosave is corrupt", async ({
+  page,
+}) => {
+  await waitForEditor(page)
+  await page.evaluate(() => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) throw new Error("Editor unavailable")
+    const id = editor.createShape("RECTANGLE", 20, 20, 100, 100)
+    editor.updateNode(id, { name: "Previous generation" })
+  })
+  await waitForSaved(page)
+
+  await page.evaluate(() => {
+    const editor = window.openPencilReactPhase1?.editor
+    if (!editor) throw new Error("Editor unavailable")
+    const id = editor.createShape("ELLIPSE", 160, 20, 100, 100)
+    editor.updateNode(id, { name: "Current generation" })
+  })
+  await expect(
+    page.getByRole("button", { name: "Document autosave: Saving…" })
+  ).toBeVisible()
+  await waitForSaved(page)
+
+  await page.evaluate(async () => {
+    const request = indexedDB.open("designer-editor", 1)
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const transaction = database.transaction("documents", "readwrite")
+    const store = transaction.objectStore("documents")
+    const getRequest = store.get("current")
+    const current = await new Promise<Record<string, unknown>>(
+      (resolve, reject) => {
+        getRequest.onsuccess = () =>
+          resolve(getRequest.result as Record<string, unknown>)
+        getRequest.onerror = () => reject(getRequest.error)
+      }
+    )
+    store.put({ ...current, data: Uint8Array.from([1, 2, 3]) })
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error)
+      transaction.onabort = () => reject(transaction.error)
+    })
+    database.close()
+  })
+
+  await page.reload()
+  await expect(
+    page.getByRole("heading", { name: "This autosave needs recovery" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Restore previous save" }).click()
+  await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
+    "data-ready",
+    "true"
+  )
+  await page.waitForFunction(() =>
+    Boolean(window.openPencilReactPhase1?.editor)
+  )
+
+  const names = await page.evaluate(() =>
+    [...(window.openPencilReactPhase1?.editor.graph.getAllNodes() ?? [])].map(
+      (node) => node.name
+    )
+  )
+  expect(names).toContain("Previous generation")
+  expect(names).not.toContain("Current generation")
+})
