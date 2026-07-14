@@ -147,7 +147,7 @@ export function EditorInspector({
         visibilityState,
       }) => (
         <aside
-          className="fixed top-20 left-4 z-20 flex max-h-[calc(100vh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
+          className="fixed top-20 bottom-4 left-4 z-20 flex w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
           data-testid="editor-inspector"
         >
           <div className="flex h-12 items-center gap-3 border-b border-editor-border px-4">
@@ -192,9 +192,12 @@ export function EditorInspector({
             </DropdownMenu>
           </div>
 
-          <ScrollArea className="min-h-0 flex-1">
+          <ScrollArea
+            className="min-h-0 flex-1 overflow-hidden"
+            scrollbarClassName="py-2"
+          >
             <Accordion
-              className="gap-2 border-0 px-3 py-2"
+              className="gap-2 border-0 px-3 pt-2 pb-3"
               defaultValue={["transform"]}
               multiple
             >
@@ -213,11 +216,12 @@ export function EditorInspector({
             </Accordion>
           </ScrollArea>
 
-          <div className="border-t border-editor-border px-4 pt-3 pb-4">
-            <p className="mb-2 text-ui-title font-medium text-editor-text">
-              Actions
-            </p>
-            <div className="flex items-center justify-between gap-2">
+          <div className="z-10 shrink-0 border-t border-editor-border bg-editor-panel/98 px-3 py-2.5 shadow-[0_-8px_20px_-16px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+            <div
+              aria-label="Selection actions"
+              className="flex items-center justify-between gap-2"
+              role="toolbar"
+            >
               <InspectorIconButton
                 className="bg-editor-control"
                 disabled={!undoCommand.enabled}
