@@ -6,8 +6,11 @@ import type { Editor } from "@workspace/open-pencil-react"
 import { LEGACY_TITLE_STORAGE_KEY } from "./bootstrap"
 import type { DocumentStore, StoredDocumentV1 } from "./document-store"
 
-const SAVE_DEBOUNCE_MS = 750
-const SAVE_MAX_WAIT_MS = 5_000
+const SCENE_SAVE_DELAY_MS = 100
+const VIEWPORT_SAVE_DELAY_MS = 500
+const SAVE_MAX_WAIT_MS = 1_500
+const SAVE_RETRY_DELAY_MS = 1_000
+const SAVE_MAX_AUTOMATIC_RETRIES = 3
 
 export interface DocumentPersistence {
   markDirty(): void
@@ -35,9 +38,11 @@ export function useDocumentPersistence({
   const dirtyRef = useRef(initialDirty)
   const enabledRef = useRef(true)
   const saveFailedRef = useRef(false)
+  const consecutiveFailuresRef = useRef(0)
   const inFlightRef = useRef<Promise<void> | null>(null)
   const debounceTimerRef = useRef<number | null>(null)
   const maxWaitTimerRef = useRef<number | null>(null)
+  const retryTimerRef = useRef<number | null>(null)
   const preservePreviousRef = useRef(preservePrevious)
   const flushRef = useRef<() => Promise<void>>(async () => undefined)
 
@@ -49,6 +54,10 @@ export function useDocumentPersistence({
     if (maxWaitTimerRef.current !== null) {
       window.clearTimeout(maxWaitTimerRef.current)
       maxWaitTimerRef.current = null
+    }
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
     }
   }, [])
 
@@ -96,6 +105,7 @@ export function useDocumentPersistence({
         })
         preservePreviousRef.current = false
         saveFailedRef.current = false
+        consecutiveFailuresRef.current = 0
         savedRevisionRef.current = targetRevision
         const fullySaved = revisionRef.current === targetRevision
         dirtyRef.current = !fullySaved
@@ -104,7 +114,19 @@ export function useDocumentPersistence({
       } catch (saveError) {
         dirtyRef.current = true
         saveFailedRef.current = true
+        consecutiveFailuresRef.current += 1
         console.error("Design autosave failed", asError(saveError))
+
+        if (
+          enabledRef.current &&
+          consecutiveFailuresRef.current <= SAVE_MAX_AUTOMATIC_RETRIES
+        ) {
+          retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null
+            saveFailedRef.current = false
+            void flushRef.current()
+          }, SAVE_RETRY_DELAY_MS * consecutiveFailuresRef.current)
+        }
       }
     })().finally(() => {
       inFlightRef.current = null
@@ -127,41 +149,58 @@ export function useDocumentPersistence({
     flushRef.current = flush
   }, [flush])
 
-  const markDirty = useCallback(() => {
-    revisionRef.current += 1
-    dirtyRef.current = true
-    if (!store) return
+  const scheduleDirty = useCallback(
+    (delayMs: number) => {
+      revisionRef.current += 1
+      dirtyRef.current = true
+      saveFailedRef.current = false
+      consecutiveFailuresRef.current = 0
+      if (!store) return
 
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current)
-    }
-    debounceTimerRef.current = window.setTimeout(() => {
-      debounceTimerRef.current = null
-      void flushRef.current()
-    }, SAVE_DEBOUNCE_MS)
-    maxWaitTimerRef.current ??= window.setTimeout(() => {
-      maxWaitTimerRef.current = null
-      void flushRef.current()
-    }, SAVE_MAX_WAIT_MS)
-  }, [store])
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current)
+        retryTimerRef.current = null
+      }
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current)
+      }
+      debounceTimerRef.current = window.setTimeout(() => {
+        debounceTimerRef.current = null
+        void flushRef.current()
+      }, delayMs)
+      maxWaitTimerRef.current ??= window.setTimeout(() => {
+        maxWaitTimerRef.current = null
+        void flushRef.current()
+      }, SAVE_MAX_WAIT_MS)
+    },
+    [store]
+  )
+
+  const markDirty = useCallback(() => {
+    scheduleDirty(SCENE_SAVE_DELAY_MS)
+  }, [scheduleDirty])
+
+  const markViewportDirty = useCallback(() => {
+    scheduleDirty(VIEWPORT_SAVE_DELAY_MS)
+  }, [scheduleDirty])
 
   useEffect(() => {
     const stops = [
       editor.onEditorEvent("render:requested", markDirty),
-      editor.onEditorEvent("viewport:changed", markDirty),
+      editor.onEditorEvent("viewport:changed", markViewportDirty),
       editor.onEditorEvent("page:changed", markDirty),
     ]
     return () => {
       for (const stop of stops) stop()
     }
-  }, [editor, markDirty])
+  }, [editor, markDirty, markViewportDirty])
 
   useEffect(() => {
     if (!initialDirty || !store) return
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null
       void flushRef.current()
-    }, SAVE_DEBOUNCE_MS)
+    }, SCENE_SAVE_DELAY_MS)
     maxWaitTimerRef.current = window.setTimeout(() => {
       maxWaitTimerRef.current = null
       void flushRef.current()
@@ -173,6 +212,7 @@ export function useDocumentPersistence({
       if (document.visibilityState === "hidden") void flushRef.current()
     }
     const handlePageHide = () => void flushRef.current()
+    const handleFreeze = () => void flushRef.current()
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!dirtyRef.current && !inFlightRef.current) return
       void flushRef.current()
@@ -181,10 +221,12 @@ export function useDocumentPersistence({
     }
 
     document.addEventListener("visibilitychange", handleVisibilityChange)
+    document.addEventListener("freeze", handleFreeze)
     window.addEventListener("pagehide", handlePageHide)
     window.addEventListener("beforeunload", handleBeforeUnload)
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange)
+      document.removeEventListener("freeze", handleFreeze)
       window.removeEventListener("pagehide", handlePageHide)
       window.removeEventListener("beforeunload", handleBeforeUnload)
     }

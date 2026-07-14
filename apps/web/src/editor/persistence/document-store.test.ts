@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { IDBFactory } from "fake-indexeddb"
 
 import {
+  DOCUMENT_DB_NAME,
+  DOCUMENT_STORE_NAME,
   IndexedDbDocumentStore,
   isStoredDocument,
   type StoredDocumentV1,
@@ -70,6 +72,59 @@ describe("IndexedDbDocumentStore", () => {
       current: null,
       previous: null,
     })
+  })
+
+  it("persists downloaded font data across store instances", async () => {
+    const store = new IndexedDbDocumentStore()
+    const bytes = Uint8Array.from([1, 2, 3, 4]).buffer
+
+    await store.write("Example Sans", "Bold", bytes)
+
+    const restored = await new IndexedDbDocumentStore().read(
+      "Example Sans",
+      "Bold"
+    )
+    expect(restored).not.toBe(bytes)
+    expect([...new Uint8Array(restored ?? new ArrayBuffer(0))]).toEqual([
+      1, 2, 3, 4,
+    ])
+  })
+
+  it("keeps the reusable font cache when a document is cleared", async () => {
+    const store = new IndexedDbDocumentStore()
+    await store.save(document("First", 1))
+    await store.write("Example Sans", "Regular", Uint8Array.of(7).buffer)
+
+    await store.clear()
+
+    await expect(store.loadGenerations()).resolves.toEqual({
+      current: null,
+      previous: null,
+    })
+    const restored = await store.read("Example Sans", "Regular")
+    expect([...new Uint8Array(restored ?? new ArrayBuffer(0))]).toEqual([7])
+  })
+
+  it("adds the font cache when upgrading an existing version-one database", async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(DOCUMENT_DB_NAME, 1)
+      request.addEventListener("upgradeneeded", () => {
+        request.result.createObjectStore(DOCUMENT_STORE_NAME, {
+          keyPath: "slot",
+        })
+      })
+      request.addEventListener("success", () => {
+        request.result.close()
+        resolve()
+      })
+      request.addEventListener("error", () => reject(request.error))
+    })
+
+    const store = new IndexedDbDocumentStore()
+    await store.write("Inter", "Bold", Uint8Array.of(9, 8).buffer)
+
+    const restored = await store.read("Inter", "Bold")
+    expect([...new Uint8Array(restored ?? new ArrayBuffer(0))]).toEqual([9, 8])
   })
 })
 

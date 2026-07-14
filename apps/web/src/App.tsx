@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { fontManager } from "@open-pencil/core/text"
 
 import { OpenPencilProvider, type Editor } from "@workspace/open-pencil-react"
 import { AgentBridgeProvider } from "@/agent/AgentBridgeProvider"
@@ -124,6 +125,7 @@ export function App() {
 
   const loadWithLock = useCallback(async (lock: DocumentLock) => {
     const store = new IndexedDbDocumentStore()
+    fontManager.setDownloadedFontCache(store)
     try {
       const result = await loadDocumentSession(store)
       if (result.kind === "ready") {
@@ -162,6 +164,7 @@ export function App() {
       <StorageUnavailableScreen
         error={state.error}
         onContinue={() => {
+          fontManager.setDownloadedFontCache(null)
           state.lock.release()
           lockRef.current = null
           setState({ kind: "ready", session: createUnsavedSession() })
