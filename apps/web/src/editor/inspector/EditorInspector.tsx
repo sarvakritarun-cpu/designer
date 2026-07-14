@@ -147,10 +147,10 @@ export function EditorInspector({
         visibilityState,
       }) => (
         <aside
-          className="fixed top-20 bottom-4 left-4 z-20 flex w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
+          className="fixed top-20 left-4 z-20 flex max-h-[calc(100dvh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
           data-testid="editor-inspector"
         >
-          <div className="flex h-12 items-center gap-3 border-b border-editor-border px-4">
+          <div className="flex h-12 shrink-0 items-center gap-3 border-b border-editor-border px-4">
             <div className="min-w-0 flex-1">
               <EditableDocumentTitle
                 onCommit={onDocumentTitleCommit}
@@ -192,9 +192,9 @@ export function EditorInspector({
             </DropdownMenu>
           </div>
 
-          <ScrollArea
-            className="min-h-0 flex-1 overflow-hidden"
-            scrollbarClassName="py-2"
+          <div
+            className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-color:var(--editor-border)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-editor-border [&::-webkit-scrollbar-track]:bg-transparent"
+            data-testid="inspector-properties-scroll"
           >
             <Accordion
               className="gap-2 border-0 px-3 pt-2 pb-3"
@@ -214,9 +214,9 @@ export function EditorInspector({
               <StrokeSection />
               <ExportSection />
             </Accordion>
-          </ScrollArea>
+          </div>
 
-          <div className="z-10 shrink-0 border-t border-editor-border bg-editor-panel/98 px-3 py-2.5 shadow-[0_-8px_20px_-16px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+          <div className="z-10 shrink-0 border-t border-editor-border bg-editor-panel/98 px-3 py-2.5 backdrop-blur-xl">
             <div
               aria-label="Selection actions"
               className="flex items-center justify-between gap-2"
