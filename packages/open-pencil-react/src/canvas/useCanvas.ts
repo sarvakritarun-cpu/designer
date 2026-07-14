@@ -6,6 +6,7 @@ import { getCanvasKit } from "@open-pencil/core/canvaskit"
 
 import { useEditor } from "../editor/context"
 import { makeGLSurface, sizeCanvas } from "./surface"
+import { hydrateDocumentFonts } from "./fonts"
 import type { UseCanvasOptions, UseCanvasReturn } from "./types"
 
 export function useCanvas(
@@ -212,6 +213,21 @@ export function useCanvas(
           return
         }
 
+        try {
+          const missingFonts = await hydrateDocumentFonts(editor)
+          if (missingFonts.length > 0) {
+            console.warn(
+              "Some document fonts were unavailable and use an Inter fallback:",
+              missingFonts
+            )
+          }
+        } catch (fontError) {
+          console.warn("Document font hydration failed:", fontError)
+        }
+        if (isStale()) {
+          return
+        }
+
         renderNow()
         setError(null)
         setReady(true)
@@ -234,7 +250,7 @@ export function useCanvas(
       lifecycleTokenRef.current += 1
       destroySurface()
     }
-  }, [canvasRef, createSurface, destroySurface, renderNow])
+  }, [canvasRef, createSurface, destroySurface, editor, renderNow])
 
   useEffect(() => {
     const stops = [

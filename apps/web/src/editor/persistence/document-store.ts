@@ -1,6 +1,12 @@
+import type { DownloadedFontCache } from "@open-pencil/core/text"
+
 export const DOCUMENT_DB_NAME = "designer-editor"
-export const DOCUMENT_DB_VERSION = 1
+export const DOCUMENT_DB_VERSION = 2
 export const DOCUMENT_STORE_NAME = "documents"
+export const FONT_ASSET_STORE_NAME = "font-assets"
+
+const FONT_CACHE_MAX_BYTES = 64 * 1024 * 1024
+const FONT_CACHE_MAX_ENTRIES = 128
 
 export type DocumentSlot = "current" | "previous"
 
@@ -25,6 +31,16 @@ export interface StoredDocumentV1 {
 export interface DocumentGenerations {
   current: unknown | null
   previous: unknown | null
+}
+
+interface StoredFontAssetV1 {
+  key: string
+  family: string
+  style: string
+  data: ArrayBuffer
+  byteLength: number
+  cachedAt: number
+  lastUsedAt: number
 }
 
 export interface SaveDocumentOptions {
@@ -80,6 +96,12 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains(DOCUMENT_STORE_NAME)) {
         database.createObjectStore(DOCUMENT_STORE_NAME, { keyPath: "slot" })
       }
+      if (!database.objectStoreNames.contains(FONT_ASSET_STORE_NAME)) {
+        const fontStore = database.createObjectStore(FONT_ASSET_STORE_NAME, {
+          keyPath: "key",
+        })
+        fontStore.createIndex("lastUsedAt", "lastUsedAt")
+      }
     })
     request.addEventListener(
       "success",
@@ -103,7 +125,28 @@ function openDatabase(): Promise<IDBDatabase> {
   })
 }
 
-export class IndexedDbDocumentStore implements DocumentStore {
+function fontAssetKey(family: string, style: string) {
+  return `${family}\u0000${style}`
+}
+
+function isStoredFontAsset(value: unknown): value is StoredFontAssetV1 {
+  if (!value || typeof value !== "object") return false
+  const asset = value as Partial<StoredFontAssetV1>
+  return (
+    typeof asset.key === "string" &&
+    typeof asset.family === "string" &&
+    typeof asset.style === "string" &&
+    asset.data instanceof ArrayBuffer &&
+    asset.data.byteLength > 0 &&
+    asset.byteLength === asset.data.byteLength &&
+    typeof asset.cachedAt === "number" &&
+    typeof asset.lastUsedAt === "number"
+  )
+}
+
+export class IndexedDbDocumentStore
+  implements DocumentStore, DownloadedFontCache
+{
   private databasePromise: Promise<IDBDatabase> | null = null
 
   private getDatabase() {
@@ -149,6 +192,58 @@ export class IndexedDbDocumentStore implements DocumentStore {
     const database = await this.getDatabase()
     const transaction = database.transaction(DOCUMENT_STORE_NAME, "readwrite")
     transaction.objectStore(DOCUMENT_STORE_NAME).clear()
+    await transactionComplete(transaction)
+  }
+
+  async read(family: string, style: string): Promise<ArrayBuffer | null> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(FONT_ASSET_STORE_NAME, "readwrite")
+    const store = transaction.objectStore(FONT_ASSET_STORE_NAME)
+    const asset = await requestResult(store.get(fontAssetKey(family, style)))
+
+    if (!isStoredFontAsset(asset)) {
+      await transactionComplete(transaction)
+      return null
+    }
+
+    store.put({ ...asset, lastUsedAt: Date.now() })
+    await transactionComplete(transaction)
+    return asset.data.slice(0)
+  }
+
+  async write(family: string, style: string, data: ArrayBuffer): Promise<void> {
+    if (data.byteLength === 0 || data.byteLength > FONT_CACHE_MAX_BYTES) return
+
+    const database = await this.getDatabase()
+    const transaction = database.transaction(FONT_ASSET_STORE_NAME, "readwrite")
+    const store = transaction.objectStore(FONT_ASSET_STORE_NAME)
+    const now = Date.now()
+    const copy = data.slice(0)
+    store.put({
+      key: fontAssetKey(family, style),
+      family,
+      style,
+      data: copy,
+      byteLength: copy.byteLength,
+      cachedAt: now,
+      lastUsedAt: now,
+    } satisfies StoredFontAssetV1)
+
+    const assets = (await requestResult(store.getAll())).filter(
+      isStoredFontAsset
+    )
+    assets.sort((a, b) => b.lastUsedAt - a.lastUsedAt)
+    let totalBytes = 0
+    for (const [index, asset] of assets.entries()) {
+      totalBytes += asset.byteLength
+      if (
+        index >= FONT_CACHE_MAX_ENTRIES ||
+        totalBytes > FONT_CACHE_MAX_BYTES
+      ) {
+        store.delete(asset.key)
+      }
+    }
+
     await transactionComplete(transaction)
   }
 }
