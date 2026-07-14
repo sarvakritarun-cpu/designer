@@ -148,12 +148,17 @@ test.describe("React adapter Phase 6 editor shell", () => {
       .toBe(true)
   })
 
-  test("keeps inspector actions separate from scrolling properties", async ({
+  test("sizes the inspector to content and separates overflowing properties", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 341, height: 924 })
     await createRectangle(page, "Overflow card")
     await selectLayer(page, "Overflow card")
+
+    const inspector = page.getByTestId("editor-inspector")
+    const initialBox = await inspector.boundingBox()
+    expect(initialBox).not.toBeNull()
+    expect(initialBox!.height).toBeLessThan(700)
 
     for (const section of ["Fill", "Stroke", "Export"]) {
       await page
@@ -165,11 +170,23 @@ test.describe("React adapter Phase 6 editor shell", () => {
     const actionDock = page.getByRole("toolbar", {
       name: "Selection actions",
     })
+    const propertiesScroll = page.getByTestId("inspector-properties-scroll")
     const exportSection = page.getByTestId("inspector-export")
+
+    await expect
+      .poll(() =>
+        propertiesScroll.evaluate(
+          (element) => element.scrollHeight > element.clientHeight
+        )
+      )
+      .toBe(true)
     await exportSection.scrollIntoViewIfNeeded()
 
     await expect(actionDock).toBeVisible()
     await expect(exportSection).toBeInViewport()
+    await expect
+      .poll(() => propertiesScroll.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0)
 
     const [dockBox, exportBox] = await Promise.all([
       actionDock.boundingBox(),
