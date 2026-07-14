@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import { exportFigFile } from "@open-pencil/core/io"
+
+import type { Editor } from "@workspace/open-pencil-react"
+
+import { LEGACY_TITLE_STORAGE_KEY } from "./bootstrap"
+import type { DocumentStore, StoredDocumentV1 } from "./document-store"
+
+const SAVE_DEBOUNCE_MS = 750
+const SAVE_MAX_WAIT_MS = 5_000
+
+export type SaveStatus = "saved" | "dirty" | "saving" | "error" | "disabled"
+
+export interface DocumentPersistence {
+  status: SaveStatus
+  savedAt: number | null
+  error: Error | null
+  retry(): Promise<void>
+  flush(): Promise<void>
+  startNew(): Promise<void>
+  markDirty(): void
+}
+
+interface UseDocumentPersistenceOptions {
+  editor: Editor
+  store: DocumentStore | null
+  initialDirty: boolean
+  preservePrevious: boolean
+}
+
+function asError(error: unknown) {
+  return error instanceof Error ? error : new Error("Unable to autosave design")
+}
+
+export function useDocumentPersistence({
+  editor,
+  store,
+  initialDirty,
+  preservePrevious,
+}: UseDocumentPersistenceOptions): DocumentPersistence {
+  const [status, setStatus] = useState<SaveStatus>(store ? "saved" : "disabled")
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [error, setError] = useState<Error | null>(null)
+  const revisionRef = useRef(initialDirty ? 1 : 0)
+  const savedRevisionRef = useRef(0)
+  const dirtyRef = useRef(initialDirty)
+  const enabledRef = useRef(true)
+  const saveFailedRef = useRef(false)
+  const inFlightRef = useRef<Promise<void> | null>(null)
+  const debounceTimerRef = useRef<number | null>(null)
+  const maxWaitTimerRef = useRef<number | null>(null)
+  const preservePreviousRef = useRef(preservePrevious)
+  const flushRef = useRef<() => Promise<void>>(async () => undefined)
+
+  const clearTimers = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    if (maxWaitTimerRef.current !== null) {
+      window.clearTimeout(maxWaitTimerRef.current)
+      maxWaitTimerRef.current = null
+    }
+  }, [])
+
+  const flush = useCallback(async (): Promise<void> => {
+    clearTimers()
+    if (!store || !enabledRef.current) return
+
+    if (inFlightRef.current) {
+      await inFlightRef.current
+      if (enabledRef.current && dirtyRef.current && !saveFailedRef.current) {
+        await flushRef.current()
+      }
+      return
+    }
+    if (!dirtyRef.current) return
+
+    const save = (async () => {
+      const targetRevision = revisionRef.current
+      setStatus("saving")
+      setError(null)
+
+      try {
+        const data = await exportFigFile(editor.graph)
+        if (!enabledRef.current) return
+
+        const document: Omit<StoredDocumentV1, "slot"> = {
+          schemaVersion: 1,
+          codec: "open-pencil-fig",
+          savedAt: Date.now(),
+          title: editor.state.documentName,
+          activePageId: editor.state.currentPageId,
+          activePageIndex: Math.max(
+            0,
+            editor.graph
+              .getPages()
+              .findIndex((page) => page.id === editor.state.currentPageId)
+          ),
+          viewport: {
+            panX: editor.state.panX,
+            panY: editor.state.panY,
+            zoom: editor.state.zoom,
+          },
+          data,
+        }
+        await store.save(document, {
+          preservePrevious: preservePreviousRef.current,
+        })
+        preservePreviousRef.current = false
+        saveFailedRef.current = false
+        savedRevisionRef.current = targetRevision
+        const fullySaved = revisionRef.current === targetRevision
+        dirtyRef.current = !fullySaved
+        setSavedAt(document.savedAt)
+        setStatus(fullySaved ? "saved" : "dirty")
+        localStorage.removeItem(LEGACY_TITLE_STORAGE_KEY)
+        void navigator.storage?.persist?.().catch(() => false)
+      } catch (saveError) {
+        dirtyRef.current = true
+        saveFailedRef.current = true
+        setError(asError(saveError))
+        setStatus("error")
+        console.error("Design autosave failed", asError(saveError))
+      }
+    })().finally(() => {
+      inFlightRef.current = null
+    })
+
+    inFlightRef.current = save
+    await save
+
+    if (
+      enabledRef.current &&
+      dirtyRef.current &&
+      savedRevisionRef.current < revisionRef.current &&
+      !saveFailedRef.current
+    ) {
+      await flushRef.current()
+    }
+  }, [clearTimers, editor, store])
+
+  useEffect(() => {
+    flushRef.current = flush
+  }, [flush])
+
+  const markDirty = useCallback(() => {
+    revisionRef.current += 1
+    dirtyRef.current = true
+    if (!store) {
+      setStatus("disabled")
+      return
+    }
+
+    setStatus("dirty")
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current)
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null
+      void flushRef.current()
+    }, SAVE_DEBOUNCE_MS)
+    maxWaitTimerRef.current ??= window.setTimeout(() => {
+      maxWaitTimerRef.current = null
+      void flushRef.current()
+    }, SAVE_MAX_WAIT_MS)
+  }, [store])
+
+  useEffect(() => {
+    const stops = [
+      editor.onEditorEvent("render:requested", markDirty),
+      editor.onEditorEvent("viewport:changed", markDirty),
+      editor.onEditorEvent("page:changed", markDirty),
+    ]
+    return () => {
+      for (const stop of stops) stop()
+    }
+  }, [editor, markDirty])
+
+  useEffect(() => {
+    if (!initialDirty || !store) return
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null
+      void flushRef.current()
+    }, SAVE_DEBOUNCE_MS)
+    maxWaitTimerRef.current = window.setTimeout(() => {
+      maxWaitTimerRef.current = null
+      void flushRef.current()
+    }, SAVE_MAX_WAIT_MS)
+  }, [initialDirty, store])
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") void flushRef.current()
+    }
+    const handlePageHide = () => void flushRef.current()
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current && !inFlightRef.current) return
+      void flushRef.current()
+      event.preventDefault()
+      event.returnValue = ""
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    window.addEventListener("pagehide", handlePageHide)
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      window.removeEventListener("pagehide", handlePageHide)
+      window.removeEventListener("beforeunload", handleBeforeUnload)
+    }
+  }, [])
+
+  useEffect(() => {
+    enabledRef.current = true
+    return () => {
+      enabledRef.current = false
+      clearTimers()
+    }
+  }, [clearTimers])
+
+  const retry = useCallback(async () => {
+    if (!store) return
+    saveFailedRef.current = false
+    setError(null)
+    await flushRef.current()
+  }, [store])
+
+  const startNew = useCallback(async () => {
+    enabledRef.current = false
+    clearTimers()
+    await inFlightRef.current
+    await store?.clear()
+    localStorage.removeItem(LEGACY_TITLE_STORAGE_KEY)
+    dirtyRef.current = false
+    window.location.reload()
+  }, [clearTimers, store])
+
+  return { status, savedAt, error, retry, flush, startNew, markDirty }
+}

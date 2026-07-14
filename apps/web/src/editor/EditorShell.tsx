@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import type { Editor } from "@workspace/open-pencil-react"
 import { useTheme } from "@/components/theme-provider"
 
@@ -6,8 +6,7 @@ import { AIAssistantDock } from "./ai/AIAssistantDock"
 import { EditorCanvas } from "./canvas/EditorCanvas"
 import { EditorInspector } from "./inspector/EditorInspector"
 import { EditorToolbar } from "./toolbar/EditorToolbar"
-
-const DOCUMENT_TITLE_STORAGE_KEY = "open-pencil.document-title"
+import type { DocumentPersistence } from "./persistence/use-document-persistence"
 
 const CREAM_CANVAS_COLOR = { r: 247 / 255, g: 244 / 255, b: 237 / 255, a: 1 }
 const DARK_CANVAS_COLOR = { r: 21 / 255, g: 20 / 255, b: 19 / 255, a: 1 }
@@ -32,35 +31,29 @@ function EditorThemeSync({ editor }: { editor: Editor }) {
   return null
 }
 
-export function EditorShell({ editor }: { editor: Editor }) {
-  const [documentTitle, setDocumentTitle] = useState(() => {
-    if (typeof window === "undefined") {
-      return editor.state.documentName || "Untitled"
-    }
-
-    return (
-      window.localStorage.getItem(DOCUMENT_TITLE_STORAGE_KEY) ||
-      editor.state.documentName ||
-      "Untitled"
-    )
-  })
-
-  useEffect(() => {
-    window.localStorage.setItem(DOCUMENT_TITLE_STORAGE_KEY, documentTitle)
-  }, [documentTitle])
-
+export function EditorShell({
+  documentTitle,
+  editor,
+  onDocumentTitleCommit,
+  persistence,
+}: {
+  documentTitle: string
+  editor: Editor
+  onDocumentTitleCommit: (title: string) => void
+  persistence: DocumentPersistence
+}) {
   return (
     <div className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
       <EditorThemeSync editor={editor} />
       <div className="pointer-events-none absolute inset-x-0 top-4 z-30 px-3">
         <div className="pointer-events-auto mx-auto flex w-fit">
-          <EditorToolbar editor={editor} />
+          <EditorToolbar editor={editor} persistence={persistence} />
         </div>
       </div>
       <EditorCanvas />
       <EditorInspector
         documentTitle={documentTitle}
-        onDocumentTitleCommit={setDocumentTitle}
+        onDocumentTitleCommit={onDocumentTitleCommit}
       />
       <AIAssistantDock />
     </div>
