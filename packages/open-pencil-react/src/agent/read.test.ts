@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import {
   describeAgentScene,
   describeAgentSelection,
+  getAgentImage,
   getAgentNode,
   handleAgentReadRequest,
   listAgentPages,
@@ -87,6 +88,64 @@ describe("agent read handlers", () => {
       error: {
         code: "NODE_NOT_FOUND",
         message: "Node not found: missing",
+      },
+      ok: false,
+    })
+  })
+
+  it("exposes embedded image metadata and returns image bytes by hash", () => {
+    const { editor, rectId } = createFixtureEditor()
+    const hash = "image_hash_1"
+    const bytes = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 1, 2, 3)
+    editor.graph.images.set(hash, bytes)
+    editor.updateNode(rectId, {
+      fills: [
+        {
+          color: { a: 1, b: 0, g: 0, r: 0 },
+          imageHash: hash,
+          imageScaleMode: "FILL",
+          opacity: 1,
+          type: "IMAGE",
+          visible: true,
+        },
+      ],
+    })
+
+    expect(getAgentNode(editor, rectId)).toMatchObject({
+      imageAssets: [
+        {
+          byteLength: bytes.byteLength,
+          hash,
+          mimeType: "image/png",
+        },
+      ],
+    })
+    expect(getAgentImage(editor, hash)).toEqual({
+      base64: btoa(String.fromCharCode(...bytes)),
+      byteLength: bytes.byteLength,
+      hash,
+      mimeType: "image/png",
+    })
+    expect(
+      handleAgentReadRequest(editor, {
+        id: "req_image",
+        method: "agent.get_image",
+        params: { hash },
+      })
+    ).toMatchObject({
+      id: "req_image",
+      ok: true,
+      result: { hash, mimeType: "image/png" },
+    })
+  })
+
+  it("returns IMAGE_NOT_FOUND for a missing image asset", () => {
+    const { editor } = createFixtureEditor()
+
+    expect(getAgentImage(editor, "missing-image")).toEqual({
+      error: {
+        code: "IMAGE_NOT_FOUND",
+        message: "Image not found: missing-image",
       },
       ok: false,
     })

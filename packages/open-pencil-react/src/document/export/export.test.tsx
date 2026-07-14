@@ -1,8 +1,9 @@
 import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { createEditor } from "@open-pencil/core/editor"
+import { IORegistry } from "@open-pencil/core/io"
 import type { SceneNode } from "@open-pencil/core/scene-graph"
 
 import { OpenPencilProvider } from "../../editor"
@@ -116,5 +117,84 @@ describe("useExport", () => {
     })
 
     expect(result.current.mixed).toBe(true)
+  })
+
+  it("exports configured page settings as a local browser download", async () => {
+    const exportContent = vi
+      .spyOn(IORegistry.prototype, "exportContent")
+      .mockResolvedValue({
+        data: Uint8Array.of(1, 2, 3),
+        extension: "png",
+        format: "png",
+        mimeType: "image/png",
+      })
+    const createObjectURL = vi.fn(() => "blob:export")
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL,
+      revokeObjectURL,
+    })
+    let downloadedName = ""
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedName = this.download
+      })
+
+    try {
+      const editor = createEditor()
+      editor.state.documentName = "School / Admissions"
+      editor.createShape("RECTANGLE", 0, 0, 100, 80)
+      const { result } = renderHook(() => useExport(), {
+        wrapper: wrapper(editor),
+      })
+
+      act(() => result.current.addSetting())
+      await act(async () => result.current.exportActive())
+
+      expect(exportContent).toHaveBeenCalledWith(
+        "png",
+        expect.objectContaining({
+          graph: editor.graph,
+          target: {
+            pageId: editor.state.currentPageId,
+            scope: "page",
+          },
+        }),
+        { scale: 1 },
+        undefined
+      )
+      expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+      expect(downloadedName).toBe("Page 1.png")
+      expect(click).toHaveBeenCalledTimes(1)
+      expect(result.current.exportError).toBeNull()
+    } finally {
+      exportContent.mockRestore()
+      click.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("surfaces export failures without leaving the action busy", async () => {
+    const exportContent = vi
+      .spyOn(IORegistry.prototype, "exportContent")
+      .mockRejectedValue(new Error("Renderer unavailable"))
+
+    try {
+      const editor = createEditor()
+      editor.createShape("RECTANGLE", 0, 0, 100, 80)
+      const { result } = renderHook(() => useExport(), {
+        wrapper: wrapper(editor),
+      })
+
+      act(() => result.current.addSetting())
+      await act(async () => result.current.exportActive())
+
+      expect(result.current.exportError).toBe("Renderer unavailable")
+      expect(result.current.isExporting).toBe(false)
+    } finally {
+      exportContent.mockRestore()
+    }
   })
 })

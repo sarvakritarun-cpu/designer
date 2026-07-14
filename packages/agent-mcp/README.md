@@ -88,8 +88,9 @@ Included:
 - MCP stdio entrypoint with `ping` and `server_info`.
 - HTTP/SSE bridge server for local browser sessions.
 - One active editor session with heartbeat + replace behavior.
-- Read-only MCP tools: `describe_scene`, `describe_selection`, `get_node`, and
-  `list_pages`.
+- Read-only MCP tools: `describe_scene`, `describe_selection`, `get_node`,
+  `get_image`, and `list_pages`. Image fills expose their asset hashes, while
+  `get_image` and `export_image` return viewable MCP image content blocks.
 
 Not included:
 

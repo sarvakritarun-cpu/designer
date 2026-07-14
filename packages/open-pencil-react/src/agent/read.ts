@@ -11,6 +11,13 @@ import { handleAgentMutationRequest } from "./modify"
 
 const DEFAULT_MAX_DEPTH = 3
 const DEFAULT_MAX_NODES = 200
+const BASE64_CHUNK_SIZE = 32_768
+
+type ImageAssetSummary = {
+  byteLength: number
+  hash: string
+  mimeType: string
+}
 
 type NodeSummary = {
   bounds: {
@@ -52,6 +59,90 @@ type TreeNode = NodeSummary & {
 
 function toJsonSafeArray(value: unknown[]) {
   return JSON.parse(JSON.stringify(value)) as unknown[]
+}
+
+function detectImageMimeType(data: Uint8Array) {
+  if (
+    data[0] === 0x89 &&
+    data[1] === 0x50 &&
+    data[2] === 0x4e &&
+    data[3] === 0x47
+  ) {
+    return "image/png"
+  }
+  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+    return "image/jpeg"
+  }
+  if (
+    data[0] === 0x52 &&
+    data[1] === 0x49 &&
+    data[2] === 0x46 &&
+    data[3] === 0x46 &&
+    data[8] === 0x57 &&
+    data[9] === 0x45 &&
+    data[10] === 0x42 &&
+    data[11] === 0x50
+  ) {
+    return "image/webp"
+  }
+  if (data[0] === 0x47 && data[1] === 0x49 && data[2] === 0x46) {
+    return "image/gif"
+  }
+  if (
+    data[4] === 0x66 &&
+    data[5] === 0x74 &&
+    data[6] === 0x79 &&
+    data[7] === 0x70 &&
+    data[8] === 0x61 &&
+    data[9] === 0x76 &&
+    data[10] === 0x69 &&
+    (data[11] === 0x66 || data[11] === 0x73)
+  ) {
+    return "image/avif"
+  }
+  return "application/octet-stream"
+}
+
+function encodeBase64(data: Uint8Array) {
+  let binary = ""
+  for (let offset = 0; offset < data.length; offset += BASE64_CHUNK_SIZE) {
+    binary += String.fromCharCode(
+      ...data.subarray(offset, offset + BASE64_CHUNK_SIZE)
+    )
+  }
+  return btoa(binary)
+}
+
+function imageAssetSummary(
+  editor: Editor,
+  hash: string
+): ImageAssetSummary | null {
+  const data = editor.graph.images.get(hash)
+  return data
+    ? {
+        byteLength: data.byteLength,
+        hash,
+        mimeType: detectImageMimeType(data),
+      }
+    : null
+}
+
+function collectImageAssets(editor: Editor, rootIds: readonly string[]) {
+  const hashes = new Set<string>()
+  const visit = (id: string) => {
+    const node = editor.graph.getNode(id)
+    if (!node) return
+    for (const fill of node.fills) {
+      if (fill.type === "IMAGE" && fill.imageHash) {
+        hashes.add(fill.imageHash)
+      }
+    }
+    for (const childId of node.childIds) visit(childId)
+  }
+  for (const rootId of rootIds) visit(rootId)
+  return [...hashes]
+    .map((hash) => imageAssetSummary(editor, hash))
+    .filter((asset): asset is ImageAssetSummary => Boolean(asset))
 }
 
 function serializeNodeSummary(node: SceneNode): NodeSummary {
@@ -189,6 +280,7 @@ export function getAgentNode(editor: Editor, id: string) {
       .map((childId) => editor.graph.getNode(childId))
       .filter((child): child is SceneNode => Boolean(child))
       .map(serializeNodeSummary),
+    imageAssets: collectImageAssets(editor, [id]),
     node: serializeAgentNode(node),
     parent: parent ? serializeNodeSummary(parent) : null,
   }
@@ -197,6 +289,7 @@ export function getAgentNode(editor: Editor, id: string) {
 export function describeAgentSelection(editor: Editor) {
   const selectedIds = [...editor.state.selectedIds]
   return {
+    imageAssets: collectImageAssets(editor, selectedIds),
     nodes: editor.getSelectedNodes().map(serializeAgentNode),
     selectedCount: selectedIds.length,
     selectedIds,
@@ -226,6 +319,9 @@ export function describeAgentScene(
   return {
     currentPage: currentPage ? serializeNodeSummary(currentPage) : null,
     documentName: editor.state.documentName,
+    imageAssets: currentPage
+      ? collectImageAssets(editor, currentPage.childIds)
+      : [],
     nodeCountsByType: currentPage ? countNodeTypes(editor, currentPage.id) : {},
     pageCount: editor.graph.getPages(false).length,
     selection: describeAgentSelection(editor),
@@ -234,6 +330,37 @@ export function describeAgentScene(
       : 0,
     tree,
     truncated: treeState.truncated,
+  }
+}
+
+export function getAgentImage(editor: Editor, hash: string) {
+  const data = editor.graph.images.get(hash)
+  if (!data) {
+    return {
+      error: {
+        code: "IMAGE_NOT_FOUND",
+        message: `Image not found: ${hash}`,
+      },
+      ok: false as const,
+    }
+  }
+
+  const mimeType = detectImageMimeType(data)
+  if (!mimeType.startsWith("image/")) {
+    return {
+      error: {
+        code: "UNSUPPORTED_IMAGE_FORMAT",
+        message: `Image format is not supported for MCP preview: ${hash}`,
+      },
+      ok: false as const,
+    }
+  }
+
+  return {
+    base64: encodeBase64(data),
+    byteLength: data.byteLength,
+    hash,
+    mimeType,
   }
 }
 
@@ -263,6 +390,26 @@ export function handleAgentReadRequest(
     }
 
     const result = getAgentNode(editor, params.id)
+    if ("ok" in result && result.ok === false) {
+      return createAgentBridgeErrorResponse(
+        request.id,
+        result.error.code,
+        result.error.message
+      )
+    }
+    return createAgentBridgeSuccessResponse(request.id, result)
+  }
+
+  if (request.method === "agent.get_image") {
+    if (typeof params.hash !== "string" || !params.hash) {
+      return createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "get_image requires a non-empty image hash."
+      )
+    }
+
+    const result = getAgentImage(editor, params.hash)
     if ("ok" in result && result.ok === false) {
       return createAgentBridgeErrorResponse(
         request.id,
