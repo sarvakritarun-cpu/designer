@@ -13,16 +13,8 @@ import { toolIcon } from "./tool-icons"
 import { ToolbarExportMenu } from "./ToolbarExportMenu"
 import { ToolButton } from "./ToolButton"
 import { ThemeMenu } from "./ThemeMenu"
-import { PersistenceMenu } from "../persistence/PersistenceMenu"
-import type { DocumentPersistence } from "../persistence/use-document-persistence"
 
-export function EditorToolbar({
-  editor,
-  persistence,
-}: {
-  editor: Editor
-  persistence: DocumentPersistence
-}) {
+export function EditorToolbar({ editor }: { editor: Editor }) {
   const { runCommand } = useEditorCommands()
   const viewport = useViewportState()
   const zoomPercent = Math.round(viewport.zoom * 100)
@@ -85,7 +77,6 @@ export function EditorToolbar({
       </div>
       <div className="flex items-center gap-1">
         <div className="mx-1 h-5 w-px bg-editor-border" />
-        <PersistenceMenu persistence={persistence} />
         <ThemeMenu />
         <ToolbarExportMenu />
       </div>
