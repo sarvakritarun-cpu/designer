@@ -20,16 +20,39 @@ async function waitForEditor(page: Page) {
   )
 }
 
-async function waitForSaved(page: Page) {
-  await expect(
-    page.getByRole("button", { name: "Document autosave: Saved" })
-  ).toBeVisible({ timeout: 15_000 })
+async function currentSavedAt(page: Page) {
+  return page.evaluate(async () => {
+    const request = indexedDB.open("designer-editor", 1)
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const transaction = database.transaction("documents", "readonly")
+    const getRequest = transaction.objectStore("documents").get("current")
+    const savedAt = await new Promise<number>((resolve, reject) => {
+      getRequest.onsuccess = () =>
+        resolve(
+          Number((getRequest.result as { savedAt?: unknown })?.savedAt ?? 0)
+        )
+      getRequest.onerror = () => reject(getRequest.error)
+    })
+    database.close()
+    return savedAt
+  })
+}
+
+async function waitForAutosave(page: Page, after = 0) {
+  await expect
+    .poll(() => currentSavedAt(page), { timeout: 15_000 })
+    .toBeGreaterThan(after)
+  return currentSavedAt(page)
 }
 
 test("restores document content, active page, and viewport after refresh", async ({
   page,
 }) => {
   await waitForEditor(page)
+  const savedBeforeChange = await currentSavedAt(page)
 
   const expected = await page.evaluate(async () => {
     const editor = window.openPencilReactPhase1?.editor
@@ -51,7 +74,7 @@ test("restores document content, active page, and viewport after refresh", async
     }
   })
 
-  await waitForSaved(page)
+  await waitForAutosave(page, savedBeforeChange)
   await page.reload()
   await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
     "data-ready",
@@ -100,51 +123,39 @@ test("blocks a second editor tab until the first tab closes", async ({
   )
 })
 
-test("clears both saved generations when starting a new design", async ({
+test("autosaves without showing status or actions in the toolbar", async ({
   page,
 }) => {
   await waitForEditor(page)
+  await expect(
+    page.getByRole("button", { name: /Document autosave/i })
+  ).toHaveCount(0)
+  const savedBeforeChange = await currentSavedAt(page)
+
   await page.evaluate(() => {
     const editor = window.openPencilReactPhase1?.editor
     if (!editor) throw new Error("Editor unavailable")
     const id = editor.createShape("RECTANGLE", 20, 20, 100, 100)
-    editor.updateNode(id, { name: "Delete me" })
+    editor.updateNode(id, { name: "Background save" })
   })
-  await waitForSaved(page)
-
-  page.once("dialog", (dialog) => dialog.accept())
-  await page.getByRole("button", { name: "Document autosave: Saved" }).click()
-  await page.getByRole("menuitem", { name: "Start new design" }).click()
-
-  await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
-    "data-ready",
-    "true"
-  )
-  await page.waitForFunction(() =>
-    Boolean(window.openPencilReactPhase1?.editor)
-  )
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        [
-          ...(window.openPencilReactPhase1?.editor.graph.getAllNodes() ?? []),
-        ].some((node) => node.name === "Delete me")
-      )
-    )
-    .toBe(false)
+  await waitForAutosave(page, savedBeforeChange)
+  await expect(
+    page.getByRole("button", { name: /Document autosave/i })
+  ).toHaveCount(0)
 })
 
 test("restores the previous generation when the current autosave is corrupt", async ({
   page,
 }) => {
   await waitForEditor(page)
+  const savedBeforeFirstChange = await currentSavedAt(page)
   await page.evaluate(() => {
     const editor = window.openPencilReactPhase1?.editor
     if (!editor) throw new Error("Editor unavailable")
     const id = editor.createShape("RECTANGLE", 20, 20, 100, 100)
     editor.updateNode(id, { name: "Previous generation" })
   })
-  await waitForSaved(page)
+  const firstSavedAt = await waitForAutosave(page, savedBeforeFirstChange)
 
   await page.evaluate(() => {
     const editor = window.openPencilReactPhase1?.editor
@@ -152,10 +163,7 @@ test("restores the previous generation when the current autosave is corrupt", as
     const id = editor.createShape("ELLIPSE", 160, 20, 100, 100)
     editor.updateNode(id, { name: "Current generation" })
   })
-  await expect(
-    page.getByRole("button", { name: "Document autosave: Saving…" })
-  ).toBeVisible()
-  await waitForSaved(page)
+  await waitForAutosave(page, firstSavedAt)
 
   await page.evaluate(async () => {
     const request = indexedDB.open("designer-editor", 1)

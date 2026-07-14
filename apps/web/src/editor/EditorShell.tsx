@@ -6,7 +6,6 @@ import { AIAssistantDock } from "./ai/AIAssistantDock"
 import { EditorCanvas } from "./canvas/EditorCanvas"
 import { EditorInspector } from "./inspector/EditorInspector"
 import { EditorToolbar } from "./toolbar/EditorToolbar"
-import type { DocumentPersistence } from "./persistence/use-document-persistence"
 
 const CREAM_CANVAS_COLOR = { r: 247 / 255, g: 244 / 255, b: 237 / 255, a: 1 }
 const DARK_CANVAS_COLOR = { r: 21 / 255, g: 20 / 255, b: 19 / 255, a: 1 }
@@ -35,19 +34,17 @@ export function EditorShell({
   documentTitle,
   editor,
   onDocumentTitleCommit,
-  persistence,
 }: {
   documentTitle: string
   editor: Editor
   onDocumentTitleCommit: (title: string) => void
-  persistence: DocumentPersistence
 }) {
   return (
     <div className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
       <EditorThemeSync editor={editor} />
       <div className="pointer-events-none absolute inset-x-0 top-4 z-30 px-3">
         <div className="pointer-events-auto mx-auto flex w-fit">
-          <EditorToolbar editor={editor} persistence={persistence} />
+          <EditorToolbar editor={editor} />
         </div>
       </div>
       <EditorCanvas />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { exportFigFile } from "@open-pencil/core/io"
 
 import type { Editor } from "@workspace/open-pencil-react"
@@ -9,15 +9,7 @@ import type { DocumentStore, StoredDocumentV1 } from "./document-store"
 const SAVE_DEBOUNCE_MS = 750
 const SAVE_MAX_WAIT_MS = 5_000
 
-export type SaveStatus = "saved" | "dirty" | "saving" | "error" | "disabled"
-
 export interface DocumentPersistence {
-  status: SaveStatus
-  savedAt: number | null
-  error: Error | null
-  retry(): Promise<void>
-  flush(): Promise<void>
-  startNew(): Promise<void>
   markDirty(): void
 }
 
@@ -38,9 +30,6 @@ export function useDocumentPersistence({
   initialDirty,
   preservePrevious,
 }: UseDocumentPersistenceOptions): DocumentPersistence {
-  const [status, setStatus] = useState<SaveStatus>(store ? "saved" : "disabled")
-  const [savedAt, setSavedAt] = useState<number | null>(null)
-  const [error, setError] = useState<Error | null>(null)
   const revisionRef = useRef(initialDirty ? 1 : 0)
   const savedRevisionRef = useRef(0)
   const dirtyRef = useRef(initialDirty)
@@ -78,8 +67,6 @@ export function useDocumentPersistence({
 
     const save = (async () => {
       const targetRevision = revisionRef.current
-      setStatus("saving")
-      setError(null)
 
       try {
         const data = await exportFigFile(editor.graph)
@@ -112,15 +99,11 @@ export function useDocumentPersistence({
         savedRevisionRef.current = targetRevision
         const fullySaved = revisionRef.current === targetRevision
         dirtyRef.current = !fullySaved
-        setSavedAt(document.savedAt)
-        setStatus(fullySaved ? "saved" : "dirty")
         localStorage.removeItem(LEGACY_TITLE_STORAGE_KEY)
         void navigator.storage?.persist?.().catch(() => false)
       } catch (saveError) {
         dirtyRef.current = true
         saveFailedRef.current = true
-        setError(asError(saveError))
-        setStatus("error")
         console.error("Design autosave failed", asError(saveError))
       }
     })().finally(() => {
@@ -147,12 +130,8 @@ export function useDocumentPersistence({
   const markDirty = useCallback(() => {
     revisionRef.current += 1
     dirtyRef.current = true
-    if (!store) {
-      setStatus("disabled")
-      return
-    }
+    if (!store) return
 
-    setStatus("dirty")
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current)
     }
@@ -219,22 +198,5 @@ export function useDocumentPersistence({
     }
   }, [clearTimers])
 
-  const retry = useCallback(async () => {
-    if (!store) return
-    saveFailedRef.current = false
-    setError(null)
-    await flushRef.current()
-  }, [store])
-
-  const startNew = useCallback(async () => {
-    enabledRef.current = false
-    clearTimers()
-    await inFlightRef.current
-    await store?.clear()
-    localStorage.removeItem(LEGACY_TITLE_STORAGE_KEY)
-    dirtyRef.current = false
-    window.location.reload()
-  }, [clearTimers, store])
-
-  return { status, savedAt, error, retry, flush, startNew, markDirty }
+  return { markDirty }
 }

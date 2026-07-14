@@ -38,6 +38,10 @@ async function createSelectedRectangle(page: Page) {
 async function chooseTheme(page: Page, name: "Dark" | "Light" | "System") {
   await page.getByTestId("theme-menu-trigger").click()
   await page.getByRole("menuitemradio", { name }).press("Enter")
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-theme",
+    name === "Dark" ? "dark" : "light"
+  )
 }
 
 test.describe("production editor theme system", () => {

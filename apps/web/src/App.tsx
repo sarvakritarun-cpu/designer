@@ -51,7 +51,7 @@ type AppState =
 
 function EditorSession({ session }: { session: ReadyDocumentSession }) {
   const [title, setTitle] = useState(session.title)
-  const persistence = useDocumentPersistence({
+  const { markDirty } = useDocumentPersistence({
     editor: session.editor,
     store: session.store,
     initialDirty: session.initialDirty,
@@ -62,9 +62,9 @@ function EditorSession({ session }: { session: ReadyDocumentSession }) {
     (nextTitle: string) => {
       setEditorDocumentTitle(session.editor, nextTitle)
       setTitle(nextTitle)
-      persistence.markDirty()
+      markDirty()
     },
-    [persistence, session.editor]
+    [markDirty, session.editor]
   )
 
   useEffect(() => {
@@ -85,7 +85,6 @@ function EditorSession({ session }: { session: ReadyDocumentSession }) {
           documentTitle={title}
           editor={session.editor}
           onDocumentTitleCommit={handleDocumentTitleCommit}
-          persistence={persistence}
         />
       </AgentBridgeProvider>
     </OpenPencilProvider>
