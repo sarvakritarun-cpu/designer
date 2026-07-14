@@ -148,6 +148,38 @@ test.describe("React adapter Phase 6 editor shell", () => {
       .toBe(true)
   })
 
+  test("keeps inspector actions separate from scrolling properties", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 341, height: 924 })
+    await createRectangle(page, "Overflow card")
+    await selectLayer(page, "Overflow card")
+
+    for (const section of ["Fill", "Stroke", "Export"]) {
+      await page
+        .getByTestId(`inspector-${section.toLowerCase()}`)
+        .getByRole("button", { name: new RegExp(section) })
+        .click()
+    }
+
+    const actionDock = page.getByRole("toolbar", {
+      name: "Selection actions",
+    })
+    const exportSection = page.getByTestId("inspector-export")
+    await exportSection.scrollIntoViewIfNeeded()
+
+    await expect(actionDock).toBeVisible()
+    await expect(exportSection).toBeInViewport()
+
+    const [dockBox, exportBox] = await Promise.all([
+      actionDock.boundingBox(),
+      exportSection.boundingBox(),
+    ])
+    expect(dockBox).not.toBeNull()
+    expect(exportBox).not.toBeNull()
+    expect(exportBox!.y + exportBox!.height).toBeLessThanOrEqual(dockBox!.y)
+  })
+
   test("top toolbar exposes page export when nothing is selected", async ({
     page,
   }) => {
