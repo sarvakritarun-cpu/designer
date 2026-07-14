@@ -2,6 +2,7 @@ import { defineConfig } from "tsdown"
 
 export default defineConfig({
   entry: {
+    "http-server": "./src/http-server.ts",
     index: "./src/index.ts",
     stdio: "./src/stdio.ts",
     "bridge/protocol": "./src/bridge/protocol.ts",

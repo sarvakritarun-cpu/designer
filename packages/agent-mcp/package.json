@@ -5,12 +5,14 @@
   "private": true,
   "sideEffects": false,
   "bin": {
-    "designer-agent-mcp": "./dist/stdio.mjs"
+    "designer-agent-mcp": "./dist/stdio.mjs",
+    "designer-agent-mcp-http": "./dist/http-server.mjs"
   },
   "scripts": {
     "build": "tsdown --config tsdown.config.ts",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,md}\"",
+    "start:http": "bun src/http-server.ts",
     "start:stdio": "bun src/stdio.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

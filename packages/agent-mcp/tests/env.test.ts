@@ -33,4 +33,11 @@ describe("agent MCP env config", () => {
     expect(config.bridgeHost).toBe("partykit.dev")
     expect(config.bridgePort).toBe(443)
   })
+
+  it("uses the platform PORT for hosted HTTP deployments", () => {
+    const config = readAgentMcpConfig({ PORT: "3000" })
+
+    expect(config.bridgeHost).toBe("127.0.0.1")
+    expect(config.bridgePort).toBe(3000)
+  })
 })

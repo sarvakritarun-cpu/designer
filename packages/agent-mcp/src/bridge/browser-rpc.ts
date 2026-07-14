@@ -27,9 +27,13 @@ export type BrowserBridgeServerOptions = {
 }
 
 export type BrowserBridgeServer = {
+  handleRequest: (
+    request: IncomingMessage,
+    response: ServerResponse
+  ) => Promise<void>
   port: number
   sessions: BridgeSessionManager
-  start: () => Promise<void>
+  start: (options?: { listen?: boolean }) => Promise<void>
   stop: () => Promise<void>
 }
 
@@ -124,6 +128,7 @@ export function createBrowserBridgeServer({
   sessions,
 }: BrowserBridgeServerOptions): BrowserBridgeServer {
   let server: Server | null = null
+  let started = false
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null
   const pendingRequests = new Map<string, PendingBridgeRequest>()
   const streams = new Map<string, BrowserStream>()
@@ -458,6 +463,7 @@ export function createBrowserBridgeServer({
   }
 
   return {
+    handleRequest: routeRequest,
     get port() {
       const address = server?.listening ? server.address() : null
       return typeof address === "object" && address
@@ -465,22 +471,29 @@ export function createBrowserBridgeServer({
         : config.bridgePort
     },
     sessions,
-    async start() {
-      if (server) {
+    async start(options = {}) {
+      if (started) {
         return
       }
 
-      server = createServer(routeRequest)
-      await new Promise<void>((resolve, reject) => {
-        if (!server) {
-          reject(new Error("Bridge server was not created"))
-          return
-        }
+      started = true
+      if (options.listen ?? true) {
+        server = createServer(routeRequest)
+        await new Promise<void>((resolve, reject) => {
+          if (!server) {
+            reject(new Error("Bridge server was not created"))
+            return
+          }
 
-        server.once("error", reject)
-        server.once("listening", resolve)
-        server.listen(config.bridgePort, config.bridgeHost)
-      })
+          server.once("error", reject)
+          server.once("listening", resolve)
+          server.listen(config.bridgePort, config.bridgeHost)
+        }).catch((error) => {
+          server = null
+          started = false
+          throw error
+        })
+      }
 
       heartbeatTimer = setInterval(() => {
         if (sessions.expireStale(config.heartbeatIntervalMs * 2)) {
@@ -493,6 +506,7 @@ export function createBrowserBridgeServer({
       heartbeatTimer.unref()
     },
     async stop() {
+      started = false
       if (heartbeatTimer) {
         clearInterval(heartbeatTimer)
         heartbeatTimer = null
