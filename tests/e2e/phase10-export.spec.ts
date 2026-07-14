@@ -146,6 +146,7 @@ test.describe("React adapter Phase 10 export settings", () => {
   test("uses the current page as the target when nothing is selected", async ({
     page,
   }) => {
+    await createBlueCard(page)
     await page.evaluate(() => {
       window.openPencilReactPhase1?.editor.select([])
     })
@@ -160,5 +161,14 @@ test.describe("React adapter Phase 10 export settings", () => {
     await expect
       .poll(async () => (await currentPageExportSettings(page))[0])
       .toEqual({ format: "png", scale: 1 })
+
+    const downloadPromise = page.waitForEvent("download")
+    await exportPanel
+      .getByRole("button", { name: "Export Page 1", exact: true })
+      .click()
+    const download = await downloadPromise
+
+    expect(download.suggestedFilename()).toBe("Page 1.png")
+    await expect(download.failure()).resolves.toBeNull()
   })
 })

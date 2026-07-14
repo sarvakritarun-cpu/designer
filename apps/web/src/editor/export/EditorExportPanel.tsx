@@ -1,4 +1,4 @@
-import { X } from "lucide-react"
+import { Download, LoaderCircle, X } from "lucide-react"
 
 import { ExportRoot, ExportSettingItem } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
@@ -18,7 +18,16 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
   return (
     <div className={cn(!compact && "contents")}>
       <ExportRoot>
-        {({ activeName, activeSettings, addSetting, formats, mixed }) => (
+        {({
+          activeName,
+          activeSettings,
+          addSetting,
+          exportActive,
+          exportError,
+          formats,
+          isExporting,
+          mixed,
+        }) => (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 text-ui-control">
               <span className="min-w-0 truncate text-editor-text-muted">
@@ -94,6 +103,28 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
                   </ExportSettingItem>
                 ))}
               </div>
+            )}
+
+            {activeSettings.length > 0 && (
+              <Button
+                className="w-full"
+                disabled={isExporting}
+                onClick={() => void exportActive()}
+                type="button"
+              >
+                {isExporting ? (
+                  <LoaderCircle className="animate-spin" />
+                ) : (
+                  <Download />
+                )}
+                {isExporting ? "Exporting…" : `Export ${activeName}`}
+              </Button>
+            )}
+
+            {exportError && (
+              <p className="text-ui-control text-destructive" role="alert">
+                {exportError}
+              </p>
             )}
           </div>
         )}

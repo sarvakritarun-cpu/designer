@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 
 import type { Editor } from "@open-pencil/core/editor"
 
@@ -10,6 +10,7 @@ import {
   MAX_EXPORT_SCALE,
   MIN_EXPORT_SCALE,
   clampExportScale,
+  downloadConfiguredExports,
   exportSettingsEqual,
   exportSettingsForNode,
   formatSupportsScale,
@@ -42,9 +43,12 @@ export type ExportState = ExportActions & {
   clampExportScale: typeof clampExportScale
   currentPageName: string
   editor: Editor
+  exportActive: () => Promise<void>
+  exportError: string | null
   formatSupportsScale: typeof formatSupportsScale
   formats: ExportFormatId[]
   hasSelection: boolean
+  isExporting: boolean
   maxScale: number
   minScale: number
   mixed: boolean
@@ -57,14 +61,20 @@ export type ExportState = ExportActions & {
 export function useExport(): ExportState {
   const editor = useEditor()
   const version = useEditorVersion()
+  const exportInFlightRef = useRef(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
-  const selectedIds = useMemo(
-    () => [...editor.state.selectedIds],
-    [editor, version]
-  )
+  const selectedIds = useMemo(() => {
+    void version
+    return [...editor.state.selectedIds]
+  }, [editor, version])
   const hasSelection = selectedIds.length > 0
   const activeTarget: ExportPanelTarget = hasSelection ? "selection" : "page"
-  const targetIds = hasSelection ? selectedIds : [editor.state.currentPageId]
+  const targetIds = useMemo(() => {
+    void version
+    return hasSelection ? selectedIds : [editor.state.currentPageId]
+  }, [editor, hasSelection, selectedIds, version])
 
   const selectedNodeName = useMemo(() => {
     if (selectedIds.length === 1) {
@@ -144,6 +154,29 @@ export function useExport(): ExportState {
     )
   }
 
+  const exportActive = useCallback(async () => {
+    if (exportInFlightRef.current) return
+    exportInFlightRef.current = true
+    setIsExporting(true)
+    setExportError(null)
+    try {
+      await downloadConfiguredExports(
+        editor,
+        activeTarget,
+        targetIds,
+        activeName,
+        activeSettings
+      )
+    } catch (error) {
+      setExportError(
+        error instanceof Error ? error.message : "Unable to export design."
+      )
+    } finally {
+      exportInFlightRef.current = false
+      setIsExporting(false)
+    }
+  }, [activeName, activeSettings, activeTarget, editor, targetIds])
+
   return {
     activeName,
     activeSettings,
@@ -154,9 +187,12 @@ export function useExport(): ExportState {
     clampExportScale,
     currentPageName,
     editor,
+    exportActive,
+    exportError,
     formatSupportsScale,
     formats: EXPORT_FORMATS,
     hasSelection,
+    isExporting,
     maxScale: MAX_EXPORT_SCALE,
     minScale: MIN_EXPORT_SCALE,
     mixed,

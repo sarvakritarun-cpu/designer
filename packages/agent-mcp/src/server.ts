@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
 
 import {
@@ -20,6 +21,7 @@ export const PHASE_1_TOOL_NAMES = ["ping", "server_info"] as const
 export const PHASE_3_TOOL_NAMES = [
   "describe_scene",
   "describe_selection",
+  "get_image",
   "get_node",
   "list_pages",
 ] as const
@@ -83,12 +85,59 @@ export type PingResult = {
   serverName: string
 }
 
-function toToolResult(structuredContent: Record<string, unknown>) {
+type StructuredToolResult = CallToolResult & {
+  structuredContent: Record<string, unknown>
+}
+
+function toToolResult(
+  structuredContent: Record<string, unknown>
+): StructuredToolResult {
   return {
     content: [
       {
         type: "text" as const,
         text: JSON.stringify(structuredContent, null, 2),
+      },
+    ],
+    structuredContent,
+  }
+}
+
+function withImageContent(
+  toolResult: StructuredToolResult,
+  nested = false
+): StructuredToolResult {
+  const source = nested
+    ? isRecord(toolResult.structuredContent.result)
+      ? toolResult.structuredContent.result
+      : null
+    : toolResult.structuredContent
+  if (
+    !source ||
+    typeof source.base64 !== "string" ||
+    typeof source.mimeType !== "string" ||
+    !source.mimeType.startsWith("image/")
+  ) {
+    return toolResult
+  }
+
+  const metadata = Object.fromEntries(
+    Object.entries(source).filter(([key]) => key !== "base64")
+  )
+  const structuredContent = nested
+    ? { ...toolResult.structuredContent, result: metadata }
+    : metadata
+
+  return {
+    content: [
+      {
+        data: source.base64,
+        mimeType: source.mimeType,
+        type: "image",
+      },
+      {
+        text: JSON.stringify(structuredContent, null, 2),
+        type: "text",
       },
     ],
     structuredContent,
@@ -107,7 +156,7 @@ function errorToolResult(code: string, message: string) {
 }
 
 async function writeExportImagePath(
-  toolResult: ReturnType<typeof toToolResult>,
+  toolResult: StructuredToolResult,
   outputPath: string
 ) {
   const nestedResult = isRecord(toolResult.structuredContent.result)
@@ -246,6 +295,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
   )
 
   const readToolOutputSchema = {
+    byteLength: z.number().optional(),
     children: z.unknown().optional(),
     currentPage: z.unknown().optional(),
     currentPageId: z.string().optional(),
@@ -256,6 +306,9 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
         message: z.string(),
       })
       .optional(),
+    hash: z.string().optional(),
+    imageAssets: z.unknown().optional(),
+    mimeType: z.string().optional(),
     node: z.unknown().optional(),
     nodeCountsByType: z.record(z.string(), z.number()).optional(),
     nodes: z.unknown().optional(),
@@ -434,8 +487,12 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
   ) =>
     forwardReadTool(sessions, "agent.core_tool", { args, toolName }).then(
       async (result) => {
-        if (toolName !== "export_image" || typeof args.path !== "string") {
+        if (toolName !== "export_image") {
           return result
+        }
+
+        if (typeof args.path !== "string") {
+          return withImageContent(result, true)
         }
 
         try {
@@ -478,13 +535,30 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
   server.registerTool(
     "get_node",
     {
-      description: "Return read-only details for one editor scene node by id.",
+      description:
+        "Return read-only details for one editor scene node by id, including image asset hashes that can be opened with get_image.",
       inputSchema: {
         id: z.string().min(1),
       },
       outputSchema: readToolOutputSchema,
     },
     async ({ id }) => forwardReadTool(sessions, "agent.get_node", { id })
+  )
+
+  server.registerTool(
+    "get_image",
+    {
+      description:
+        "Return an embedded design image as viewable MCP image content using an imageHash reported by get_node, describe_selection, or describe_scene.",
+      inputSchema: {
+        hash: z.string().min(1),
+      },
+      outputSchema: readToolOutputSchema,
+    },
+    async ({ hash }) =>
+      withImageContent(
+        await forwardReadTool(sessions, "agent.get_image", { hash })
+      )
   )
 
   server.registerTool(
@@ -766,7 +840,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
   )
   registerCoreTool(
     "export_image",
-    "Export current page nodes as PNG, JPG, or WEBP base64 for visual QA.",
+    "Export current page nodes as a directly viewable PNG, JPG, or WEBP MCP image for visual QA.",
     {
       format: z.enum(["PNG", "JPG", "WEBP"]).optional(),
       ids: z.array(z.string().min(1)).optional(),

@@ -13,6 +13,7 @@ import {
 import {
   AGENT_MCP_TOOL_NAMES,
   PHASE_1_TOOL_NAMES,
+  PHASE_3_TOOL_NAMES,
   PHASE_4_TOOL_NAMES,
   PHASE_5_TOOL_NAMES,
   PHASE_6_TOOL_NAMES,
@@ -119,6 +120,16 @@ describe("agent MCP Phase 1 server", () => {
 
   it("keeps Phase 1 tool names stable", () => {
     expect(PHASE_1_TOOL_NAMES).toEqual(["ping", "server_info"])
+  })
+
+  it("keeps Phase 3 read tool names stable", () => {
+    expect(PHASE_3_TOOL_NAMES).toEqual([
+      "describe_scene",
+      "describe_selection",
+      "get_image",
+      "get_node",
+      "list_pages",
+    ])
   })
 
   it("keeps Phase 4 tool names stable", () => {
@@ -246,6 +257,53 @@ describe("agent MCP Phase 1 server", () => {
     expect(result.structuredContent).toEqual({
       node: { id: "node_1", name: "Node 1", type: "RECTANGLE" },
     })
+  })
+
+  it("returns embedded assets as MCP image content", async () => {
+    const sessions = new BridgeSessionManager()
+    const imageBytes = Buffer.from("embedded-image")
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => {
+        expect(request).toMatchObject({
+          method: "agent.get_image",
+          params: { hash: "image_hash_1" },
+        })
+        return {
+          id: request.id,
+          ok: true,
+          result: {
+            base64: imageBytes.toString("base64"),
+            byteLength: imageBytes.length,
+            hash: "image_hash_1",
+            mimeType: "image/png",
+          },
+        }
+      }
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: { hash: "image_hash_1" },
+      name: "get_image",
+    })
+
+    expect(result.structuredContent).toEqual({
+      byteLength: imageBytes.length,
+      hash: "image_hash_1",
+      mimeType: "image/png",
+    })
+    expect(result.content).toEqual([
+      {
+        data: imageBytes.toString("base64"),
+        mimeType: "image/png",
+        type: "image",
+      },
+      expect.objectContaining({ type: "text" }),
+    ])
   })
 
   it("forwards set_node_props to the active editor bridge session", async () => {
@@ -684,6 +742,56 @@ describe("agent MCP Phase 1 server", () => {
       success: true,
       toolName: "set_fill",
     })
+  })
+
+  it("returns export_image results as MCP image content", async () => {
+    const sessions = new BridgeSessionManager()
+    const imageBytes = Buffer.from("rendered-image")
+
+    sessions.activate(
+      "session_1",
+      () => {},
+      async (request) => ({
+        id: request.id,
+        ok: true,
+        result: {
+          mutates: false,
+          result: {
+            base64: imageBytes.toString("base64"),
+            byteLength: imageBytes.length,
+            mimeType: "image/png",
+          },
+          success: true,
+          toolName: "export_image",
+        },
+      })
+    )
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: { format: "PNG" },
+      name: "export_image",
+    })
+
+    expect(result.structuredContent).toEqual({
+      mutates: false,
+      result: {
+        byteLength: imageBytes.length,
+        mimeType: "image/png",
+      },
+      success: true,
+      toolName: "export_image",
+    })
+    expect(result.content).toEqual([
+      {
+        data: imageBytes.toString("base64"),
+        mimeType: "image/png",
+        type: "image",
+      },
+      expect.objectContaining({ type: "text" }),
+    ])
   })
 
   it("writes export_image results to path and omits returned base64", async () => {
