@@ -1,3 +1,5 @@
+import { SquareRoundCorner } from "lucide-react"
+
 import { InspectorDisclosure } from "../InspectorDisclosure"
 import { InspectorNumberField } from "../InspectorNumberField"
 
@@ -43,7 +45,8 @@ export function AppearanceSection({
         />
         {hasCornerRadius && (
           <InspectorNumberField
-            label="R"
+            label="Corner radius"
+            labelIcon={<SquareRoundCorner className="size-3.5" />}
             min={0}
             onChange={(value) =>
               actions.previewCornerProp("cornerRadius", value)

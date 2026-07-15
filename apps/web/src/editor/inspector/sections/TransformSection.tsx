@@ -1,3 +1,5 @@
+import { RotateCw } from "lucide-react"
+
 import {
   PositionControlsRoot,
   usePanelMessages,
@@ -46,7 +48,8 @@ export function TransformSection() {
             />
             <InspectorNumberField
               className="col-span-2"
-              label="Rot"
+              label="Rotation"
+              labelIcon={<RotateCw className="size-3.5" />}
               onChange={(value) => actions.previewProp("rotation", value)}
               onCommit={(value) => actions.commitProp("rotation", value)}
               value={rotationValue}

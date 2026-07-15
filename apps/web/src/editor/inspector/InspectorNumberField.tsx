@@ -3,6 +3,7 @@ import {
   ScrubInputField,
   ScrubInputRoot,
 } from "@workspace/open-pencil-react"
+import type { ReactNode } from "react"
 import {
   InputGroup,
   InputGroupAddon,
@@ -13,6 +14,7 @@ export function InspectorNumberField({
   label,
   labelAlign = "inline-start",
   labelClassName,
+  labelIcon,
   max,
   min,
   onChange,
@@ -24,6 +26,7 @@ export function InspectorNumberField({
   className?: string
   labelAlign?: "inline-end" | "inline-start"
   labelClassName?: string
+  labelIcon?: ReactNode
   label: string
   max?: number
   min?: number
@@ -78,7 +81,16 @@ export function InspectorNumberField({
                 actions.startEdit()
               }}
             >
-              {label}
+              {labelIcon ? (
+                <span
+                  aria-hidden="true"
+                  className="grid size-4 place-items-center"
+                >
+                  {labelIcon}
+                </span>
+              ) : (
+                label
+              )}
             </InputGroupAddon>
           )}
         </InputGroup>

@@ -1,13 +1,13 @@
-import { Eye, EyeOff, Plus } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
 
 import {
   PropertyListRoot,
   usePanelMessages,
 } from "@workspace/open-pencil-react"
-import { Button } from "@workspace/ui/components/button"
 import type { Stroke } from "@open-pencil/core/scene-graph"
 
 import { solidStroke } from "../../utils/color"
+import { InspectorAddButton } from "../InspectorAddButton"
 import { ColorSwatchInput } from "../ColorSwatchInput"
 import { InspectorDisclosure } from "../InspectorDisclosure"
 import { InspectorIconButton } from "../InspectorIconButton"
@@ -42,16 +42,10 @@ export function StrokeSection() {
               testId="inspector-stroke"
               title={panelMessages.stroke}
             >
-              <Button
-                className="w-full justify-start gap-2"
+              <InspectorAddButton
+                label={panelMessages.addStroke}
                 onClick={() => actions.add(solidStroke(0, 0, 0))}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                <Plus className="size-3.5" />
-                {panelMessages.addStroke}
-              </Button>
+              />
             </InspectorDisclosure>
           )
         }

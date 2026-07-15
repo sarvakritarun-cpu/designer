@@ -38,6 +38,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import type { Fill } from "@open-pencil/core/scene-graph"
 
 import { cssColor, solidFill } from "../../utils/color"
+import { InspectorAddButton } from "../InspectorAddButton"
 import { ColorSwatchInput } from "../ColorSwatchInput"
 import { InspectorDisclosure } from "../InspectorDisclosure"
 import { InspectorIconButton } from "../InspectorIconButton"
@@ -412,10 +413,7 @@ function FillRow({
   return (
     <div
       className={cn(
-        "grid items-center gap-1 rounded-editor-control py-1 transition-[background-color,opacity]",
-        total > 1
-          ? "grid-cols-[0.75rem_1.75rem_3.75rem_2.5rem_1.5rem_1.5rem]"
-          : "grid-cols-[1.75rem_minmax(3.75rem,1fr)_2.75rem_1.5rem_1.5rem]",
+        "space-y-1 rounded-editor-control py-1 transition-[background-color,opacity]",
         dragIndex === index && "opacity-45",
         dragIndex !== null && dragIndex !== index && "hover:bg-editor-control"
       )}
@@ -430,114 +428,134 @@ function FillRow({
         onDrop(index)
       }}
     >
-      {total > 1 && (
-        <Tooltip content="Drag to reorder fill">
-          <button
-            aria-label={`Reorder fill ${index + 1}`}
-            className="grid size-4 cursor-grab place-items-center text-editor-text-muted outline-none focus-visible:text-editor-text active:cursor-grabbing"
-            draggable
-            onDragEnd={onDragEnd}
-            onDragStart={(event) => onDragStart(index, event)}
-            type="button"
-          >
-            <GripVertical className="size-3.5" />
-          </button>
-        </Tooltip>
-      )}
+      <div
+        className={cn(
+          "grid items-center gap-1",
+          total > 1
+            ? "grid-cols-[0.75rem_1.75rem_minmax(4rem,1fr)_1.5rem]"
+            : "grid-cols-[1.75rem_minmax(4rem,1fr)_1.5rem]"
+        )}
+      >
+        {total > 1 && (
+          <Tooltip content="Drag to reorder fill">
+            <button
+              aria-label={`Reorder fill ${index + 1}`}
+              className="grid size-4 cursor-grab place-items-center text-editor-text-muted outline-none focus-visible:text-editor-text active:cursor-grabbing"
+              draggable
+              onDragEnd={onDragEnd}
+              onDragStart={(event) => onDragStart(index, event)}
+              type="button"
+            >
+              <GripVertical className="size-3.5" />
+            </button>
+          </Tooltip>
+        )}
 
-      {fill.type === "SOLID" ? (
-        <ColorSwatchInput
-          color={fill.color}
-          label={`Edit fill ${index + 1} color`}
-          onCommit={(color, previous) =>
-            actions.commitPatch(
-              index,
-              { color, visible: true } as Partial<Fill>,
-              { color: previous, visible: fill.visible } as Partial<Fill>,
-              "Update fill color"
-            )
-          }
-          onPreview={(color) =>
+        {fill.type === "SOLID" ? (
+          <ColorSwatchInput
+            color={fill.color}
+            label={`Edit fill ${index + 1} color`}
+            onCommit={(color, previous) =>
+              actions.commitPatch(
+                index,
+                { color, visible: true } as Partial<Fill>,
+                { color: previous, visible: fill.visible } as Partial<Fill>,
+                "Update fill color"
+              )
+            }
+            onPreview={(color) =>
+              actions.previewPatch(index, {
+                color,
+                visible: true,
+              } as Partial<Fill>)
+            }
+            onUpdate={(color) =>
+              actions.patch(index, { color, visible: true } as Partial<Fill>)
+            }
+          />
+        ) : isGradientFill(fill) ? (
+          <GradientFillPopover actions={actions} fill={fill} index={index} />
+        ) : (
+          <span
+            aria-label={`${fillTypeLabel(fill)} fill preview`}
+            className="size-7 rounded-editor-control border border-editor-border"
+            style={{ background: fillSwatch(fill) }}
+          />
+        )}
+
+        {editable ? (
+          <Select
+            onValueChange={(value) => onTypeChange(value as EditableFillType)}
+            value={fill.type}
+          >
+            <SelectTrigger
+              aria-label={`Fill ${index + 1} type`}
+              className="w-full min-w-0 gap-0.5 px-1 [&_svg]:size-3"
+              size="sm"
+            >
+              <SelectValue>{fillTypeLabel(fill)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start">
+              {FILL_TYPES.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="truncate px-2 text-ui-control text-editor-text-muted capitalize">
+            {fillTypeLabel(fill)}
+          </span>
+        )}
+
+        <InspectorIconButton
+          destructive
+          label={`Remove fill ${index + 1}`}
+          onClick={() => onRemove(index)}
+        >
+          <Trash2 />
+        </InspectorIconButton>
+      </div>
+
+      <div
+        className={cn(
+          "grid items-center gap-1",
+          total > 1
+            ? "ml-[calc(0.75rem+0.25rem)] grid-cols-[minmax(0,1fr)_1.5rem]"
+            : "grid-cols-[minmax(0,1fr)_1.5rem]"
+        )}
+      >
+        <InspectorNumberField
+          className="h-7 [&>div:first-child]:px-1"
+          label={`Fill ${index + 1} opacity`}
+          max={100}
+          min={0}
+          onChange={(value) =>
             actions.previewPatch(index, {
-              color,
-              visible: true,
+              opacity: value / 100,
             } as Partial<Fill>)
           }
-          onUpdate={(color) =>
-            actions.patch(index, { color, visible: true } as Partial<Fill>)
+          onCommit={(value, previous) =>
+            actions.commitPatch(
+              index,
+              { opacity: value / 100 } as Partial<Fill>,
+              { opacity: previous / 100 } as Partial<Fill>,
+              "Update fill opacity"
+            )
           }
+          suffix="%"
+          value={Math.round(fill.opacity * 100)}
         />
-      ) : isGradientFill(fill) ? (
-        <GradientFillPopover actions={actions} fill={fill} index={index} />
-      ) : (
-        <span
-          aria-label={`${fillTypeLabel(fill)} fill preview`}
-          className="size-7 rounded-editor-control border border-editor-border"
-          style={{ background: fillSwatch(fill) }}
-        />
-      )}
-
-      {editable ? (
-        <Select
-          onValueChange={(value) => onTypeChange(value as EditableFillType)}
-          value={fill.type}
+        <InspectorIconButton
+          label={
+            fill.visible ? `Hide fill ${index + 1}` : `Show fill ${index + 1}`
+          }
+          onClick={() => actions.toggleVisibility(index)}
         >
-          <SelectTrigger
-            aria-label={`Fill ${index + 1} type`}
-            className="w-full min-w-0 gap-0.5 px-1 [&_svg]:size-3"
-            size="sm"
-          >
-            <SelectValue>{fillTypeLabel(fill)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent align="start">
-            {FILL_TYPES.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : (
-        <span className="truncate px-2 text-ui-control text-editor-text-muted capitalize">
-          {fillTypeLabel(fill)}
-        </span>
-      )}
-
-      <InspectorNumberField
-        className="h-7 [&>div:first-child]:px-1"
-        label={`Fill ${index + 1} opacity`}
-        max={100}
-        min={0}
-        onChange={(value) =>
-          actions.previewPatch(index, { opacity: value / 100 } as Partial<Fill>)
-        }
-        onCommit={(value, previous) =>
-          actions.commitPatch(
-            index,
-            { opacity: value / 100 } as Partial<Fill>,
-            { opacity: previous / 100 } as Partial<Fill>,
-            "Update fill opacity"
-          )
-        }
-        suffix="%"
-        value={Math.round(fill.opacity * 100)}
-      />
-
-      <InspectorIconButton
-        label={
-          fill.visible ? `Hide fill ${index + 1}` : `Show fill ${index + 1}`
-        }
-        onClick={() => actions.toggleVisibility(index)}
-      >
-        {fill.visible ? <Eye /> : <EyeOff />}
-      </InspectorIconButton>
-      <InspectorIconButton
-        destructive
-        label={`Remove fill ${index + 1}`}
-        onClick={() => onRemove(index)}
-      >
-        <Trash2 />
-      </InspectorIconButton>
+          {fill.visible ? <Eye /> : <EyeOff />}
+        </InspectorIconButton>
+      </div>
     </div>
   )
 }
@@ -642,17 +660,11 @@ export function FillSection() {
                 />
               ))}
 
-              <Button
-                aria-label="Add fill"
-                className="mt-1 w-full justify-start gap-2"
+              <InspectorAddButton
+                className="mt-2"
+                label={fills.length ? "Add fill" : panelMessages.addFill}
                 onClick={() => actions.add(solidFill(0, 0, 0))}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                <Plus className="size-3.5" />
-                {fills.length ? "Add fill" : panelMessages.addFill}
-              </Button>
+              />
             </div>
           </InspectorDisclosure>
         )
