@@ -39,7 +39,9 @@ async function createAndSelectRectangle(page: Page) {
   })
 
   const fillPanel = page.getByTestId("inspector-fill")
-  await fillPanel.getByRole("button", { name: /Fill/ }).click()
+  await expect(
+    fillPanel.locator('[data-slot="accordion-trigger"]')
+  ).toHaveAttribute("aria-expanded", "true")
   await fillPanel.evaluate(async (element) => {
     await Promise.all(
       element

@@ -69,10 +69,12 @@ async function select(page: Page, ids: string[]) {
     editor.requestRender()
   }, ids)
   await expect(page.getByTestId("editor-inspector")).toBeVisible()
-  await page
+  const trigger = page
     .getByTestId("inspector-alignment")
-    .getByRole("button", { name: /Alignment Align and distribute/ })
-    .click()
+    .locator('[data-slot="accordion-trigger"]')
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click()
+  }
 }
 
 async function nodePosition(page: Page, id: string) {

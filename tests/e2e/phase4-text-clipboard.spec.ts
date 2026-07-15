@@ -245,6 +245,12 @@ test.describe("React adapter Phase 4 text, clipboard, and drop", () => {
     page,
   }) => {
     const nodeId = await createTextNode(page, "Editable")
+    const typographyTrigger = page
+      .getByTestId("inspector-typography")
+      .locator('[data-slot="accordion-trigger"]')
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "true")
+    await typographyTrigger.click()
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "false")
     const point = await pagePointForCanvasPoint(page, 110, 115)
 
     await page.mouse.dblclick(point.x, point.y)
@@ -252,6 +258,7 @@ test.describe("React adapter Phase 4 text, clipboard, and drop", () => {
     await expect
       .poll(async () => (await editorSnapshot(page)).editingTextId)
       .toBe(nodeId)
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "true")
   })
 
   test("text editing supports Backspace and Enter", async ({ page }) => {

@@ -131,13 +131,17 @@ test.describe("React adapter Phase 7 property panel", () => {
     await selectLayer(page, "Blue card")
     await expect(page.getByTestId("editor-inspector")).toBeVisible()
 
+    await page
+      .getByTestId("inspector-transform")
+      .getByRole("button", { name: /Transform/ })
+      .click()
     await fillInspectorNumber(page, "X", "144")
     await fillInspectorNumber(page, "W", "320")
     await page
       .getByTestId("inspector-appearance")
       .getByRole("button", { name: /Style/ })
       .click()
-    await fillInspectorNumber(page, "R", "28")
+    await fillInspectorNumber(page, "Corner radius", "28")
     await page
       .getByTestId("inspector-stroke")
       .getByRole("button", { name: /Stroke/ })
@@ -170,10 +174,10 @@ test.describe("React adapter Phase 7 property panel", () => {
       editor.requestRender()
     })
 
-    await page
+    const typographyTrigger = page
       .getByTestId("inspector-typography")
-      .getByRole("button", { name: /Typography/ })
-      .click()
+      .locator('[data-slot="accordion-trigger"]')
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "true")
     await fillInspectorNumber(page, "Size", "36")
     await page
       .getByTestId("inspector-typography")
@@ -207,6 +211,95 @@ test.describe("React adapter Phase 7 property panel", () => {
         })
       )
       .toBe(true)
+  })
+
+  test("smart focus preserves manual panels and respects context suppression", async ({
+    page,
+  }) => {
+    await createBlueCard(page)
+    await selectLayer(page, "Blue card")
+
+    const fillTrigger = page
+      .getByTestId("inspector-fill")
+      .locator('[data-slot="accordion-trigger"]')
+    const transformTrigger = page
+      .getByTestId("inspector-transform")
+      .locator('[data-slot="accordion-trigger"]')
+
+    await expect(fillTrigger).toHaveAttribute("aria-expanded", "true")
+    await transformTrigger.click()
+    await expect(transformTrigger).toHaveAttribute("aria-expanded", "true")
+
+    const textId = await page.evaluate(() => {
+      const editor = window.openPencilReactPhase1?.editor
+      if (!editor) {
+        throw new Error("OpenPencil React test editor is not available")
+      }
+
+      const id = editor.createShape("TEXT", 520, 180, 240, 60)
+      editor.updateNode(id, { name: "Focus text", text: "Focus text" })
+      editor.select([id])
+      editor.requestRender()
+      return id
+    })
+
+    const typographyTrigger = page
+      .getByTestId("inspector-typography")
+      .locator('[data-slot="accordion-trigger"]')
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "true")
+    await expect(transformTrigger).toHaveAttribute("aria-expanded", "true")
+    await expect(fillTrigger).toHaveAttribute("aria-expanded", "false")
+
+    await typographyTrigger.click()
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "false")
+    await page.evaluate(() => {
+      const editor = window.openPencilReactPhase1?.editor
+      editor?.requestRender()
+      editor?.requestRepaint()
+    })
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "false")
+
+    await page.evaluate((id) => {
+      const editor = window.openPencilReactPhase1?.editor
+      editor?.startTextEditing(id)
+      editor?.requestRender()
+    }, textId)
+    await expect(typographyTrigger).toHaveAttribute("aria-expanded", "true")
+    await expect(transformTrigger).toHaveAttribute("aria-expanded", "true")
+  })
+
+  test("smart focus maps paths and multi-selection to their primary panels", async ({
+    page,
+  }) => {
+    const ids = await page.evaluate(() => {
+      const editor = window.openPencilReactPhase1?.editor
+      if (!editor) {
+        throw new Error("OpenPencil React test editor is not available")
+      }
+
+      const lineId = editor.createShape("LINE", 420, 240, 180, 1)
+      const rectangleId = editor.createShape("RECTANGLE", 660, 240, 180, 120)
+      editor.select([lineId])
+      editor.requestRender()
+      return { lineId, rectangleId }
+    })
+
+    const strokeTrigger = page
+      .getByTestId("inspector-stroke")
+      .locator('[data-slot="accordion-trigger"]')
+    const alignmentTrigger = page
+      .getByTestId("inspector-alignment")
+      .locator('[data-slot="accordion-trigger"]')
+
+    await expect(strokeTrigger).toHaveAttribute("aria-expanded", "true")
+    await page.evaluate(({ lineId, rectangleId }) => {
+      const editor = window.openPencilReactPhase1?.editor
+      editor?.select([lineId, rectangleId])
+      editor?.requestRender()
+    }, ids)
+
+    await expect(alignmentTrigger).toHaveAttribute("aria-expanded", "true")
+    await expect(strokeTrigger).toHaveAttribute("aria-expanded", "false")
   })
 
   test("inspector supports editable document title and shadcn item section rows", async ({

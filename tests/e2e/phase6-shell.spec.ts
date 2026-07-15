@@ -160,11 +160,13 @@ test.describe("React adapter Phase 6 editor shell", () => {
     expect(initialBox).not.toBeNull()
     expect(initialBox!.height).toBeLessThan(700)
 
-    for (const section of ["Fill", "Stroke", "Export"]) {
-      await page
+    for (const section of ["Transform", "Fill", "Stroke", "Export"]) {
+      const trigger = page
         .getByTestId(`inspector-${section.toLowerCase()}`)
-        .getByRole("button", { name: new RegExp(section) })
-        .click()
+        .locator('[data-slot="accordion-trigger"]')
+      if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+        await trigger.click()
+      }
     }
 
     const actionDock = page.getByRole("toolbar", {

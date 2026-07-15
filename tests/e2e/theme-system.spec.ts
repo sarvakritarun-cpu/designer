@@ -246,10 +246,11 @@ test.describe("production editor theme system", () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await waitForEditor(page)
     await createSelectedRectangle(page)
-    await page
-      .getByTestId("inspector-fill")
-      .getByRole("button", { name: /Fill/ })
-      .click()
+    await expect(
+      page
+        .getByTestId("inspector-fill")
+        .locator('[data-slot="accordion-trigger"]')
+    ).toHaveAttribute("aria-expanded", "true")
 
     await page.getByTestId("theme-menu-trigger").click()
     await expect(page).toHaveScreenshot("editor-light-properties.png", {
