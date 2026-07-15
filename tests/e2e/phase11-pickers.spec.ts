@@ -131,7 +131,9 @@ test.describe("React adapter Phase 11 pickers", () => {
     await selectLayer(page, "Headline text")
 
     const typographyPanel = page.getByTestId("inspector-typography")
-    await typographyPanel.getByRole("button", { name: /Typography/ }).click()
+    await expect(
+      typographyPanel.locator('[data-slot="accordion-trigger"]')
+    ).toHaveAttribute("aria-expanded", "true")
     await typographyPanel.evaluate(async (element) => {
       await Promise.all(
         element
@@ -161,7 +163,9 @@ test.describe("React adapter Phase 11 pickers", () => {
     await selectLayer(page, "Blue card")
 
     const fillPanel = page.getByTestId("inspector-fill")
-    await fillPanel.getByRole("button", { name: /Fill/ }).click()
+    await expect(
+      fillPanel.locator('[data-slot="accordion-trigger"]')
+    ).toHaveAttribute("aria-expanded", "true")
     await fillPanel.getByRole("combobox", { name: "Fill 1 type" }).click()
     await page.getByRole("option", { name: "Linear", exact: true }).click()
     await fillPanel.getByRole("button", { name: "Edit Linear fill" }).click()

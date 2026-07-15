@@ -43,7 +43,10 @@ async function clearPage(page: Page) {
 async function openTypography(page: Page) {
   const section = page.getByTestId("inspector-typography")
   await expect(section).toBeVisible()
-  await section.getByRole("button", { name: /Typography/ }).click()
+  const trigger = section.locator('[data-slot="accordion-trigger"]')
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click()
+  }
   return section
 }
 

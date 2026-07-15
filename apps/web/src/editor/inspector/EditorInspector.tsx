@@ -34,6 +34,7 @@ import {
 } from "@workspace/ui/components/sheet"
 
 import { InspectorIconButton } from "./InspectorIconButton"
+import { useInspectorFocus } from "./useInspectorFocus"
 import { AppearanceSection } from "./sections/AppearanceSection"
 import { AlignmentSection } from "./sections/AlignmentSection"
 import { ExportSection } from "./sections/ExportSection"
@@ -124,6 +125,7 @@ export function EditorInspector({
   onDocumentTitleCommit: (value: string) => void
 }) {
   const selection = useSelectionState()
+  const inspectorFocus = useInspectorFocus(selection)
   const { getCommand, runCommand } = useEditorCommands()
   const [variablesOpen, setVariablesOpen] = useState(false)
   const duplicateCommand = getCommand("selection.duplicate")
@@ -198,8 +200,9 @@ export function EditorInspector({
           >
             <Accordion
               className="gap-2 border-0 px-3 pt-2 pb-3"
-              defaultValue={["transform"]}
               multiple
+              onValueChange={inspectorFocus.onOpenSectionsChange}
+              value={inspectorFocus.openSections}
             >
               <TransformSection />
               <AlignmentSection />

@@ -190,6 +190,26 @@ test.describe("React adapter Phase 3 drawing interactions", () => {
       .toBe(0)
   })
 
+  test("waits for shape creation to finish before focusing Fill", async ({
+    page,
+  }) => {
+    await selectTool(page, "Rectangle")
+    const from = await pagePointForCanvasPoint(page, 100, 120)
+    const to = await pagePointForCanvasPoint(page, 190, 170)
+
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 10 })
+
+    const fillTrigger = page
+      .getByTestId("inspector-fill")
+      .locator('[data-slot="accordion-trigger"]')
+    await expect(fillTrigger).toHaveAttribute("aria-expanded", "false")
+
+    await page.mouse.up()
+    await expect(fillTrigger).toHaveAttribute("aria-expanded", "true")
+  })
+
   test("shift drawing constrains ellipse bounds", async ({ page }) => {
     await selectTool(page, "Ellipse")
     const from = await pagePointForCanvasPoint(page, 100, 100)
@@ -250,6 +270,11 @@ test.describe("React adapter Phase 3 drawing interactions", () => {
     })
     expect(snapshot.editingTextId).toBe(snapshot.selected?.id)
     expect(snapshot.activeTool).toBe("SELECT")
+    await expect(
+      page
+        .getByTestId("inspector-typography")
+        .locator('[data-slot="accordion-trigger"]')
+    ).toHaveAttribute("aria-expanded", "true")
   })
 
   test("pen tool closes a vector path", async ({ page }) => {
