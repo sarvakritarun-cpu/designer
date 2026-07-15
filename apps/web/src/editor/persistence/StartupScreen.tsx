@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { AlertTriangle, LoaderCircle, LockKeyhole } from "lucide-react"
+import { AlertTriangle, LockKeyhole } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 
@@ -10,24 +10,6 @@ function ScreenCard({ children }: { children: ReactNode }) {
         {children}
       </section>
     </main>
-  )
-}
-
-export function RestoringScreen() {
-  return (
-    <ScreenCard>
-      <div className="flex items-center gap-3">
-        <LoaderCircle className="size-5 animate-spin text-editor-text-muted" />
-        <div>
-          <h1 className="font-heading text-ui-title font-semibold">
-            Restoring design
-          </h1>
-          <p className="mt-1 text-ui-control text-editor-text-muted">
-            Loading your latest local autosave…
-          </p>
-        </div>
-      </div>
-    </ScreenCard>
   )
 }
 

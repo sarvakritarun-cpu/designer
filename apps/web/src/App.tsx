@@ -4,6 +4,7 @@ import { fontManager } from "@open-pencil/core/text"
 import { OpenPencilProvider, type Editor } from "@workspace/open-pencil-react"
 import { AgentBridgeProvider } from "@/agent/AgentBridgeProvider"
 import { EditorApp } from "@/editor/EditorApp"
+import { CanvasSkeleton } from "@/editor/canvas/EditorCanvas"
 import { setEditorDocumentTitle } from "@/editor/create-editor"
 import {
   createEmptyStoredSession,
@@ -22,7 +23,6 @@ import { IndexedDbDocumentStore } from "@/editor/persistence/document-store"
 import {
   LockedScreen,
   RecoveryScreen,
-  RestoringScreen,
   StorageUnavailableScreen,
 } from "@/editor/persistence/StartupScreen"
 import { useDocumentPersistence } from "@/editor/persistence/use-document-persistence"
@@ -155,7 +155,13 @@ export function App() {
     void acquireAndLoad()
   }, [acquireAndLoad])
 
-  if (state.kind === "loading") return <RestoringScreen />
+  if (state.kind === "loading") {
+    return (
+      <main className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
+        <CanvasSkeleton />
+      </main>
+    )
+  }
   if (state.kind === "locked") {
     return <LockedScreen onRetry={() => void acquireAndLoad()} />
   }
