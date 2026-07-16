@@ -1,0 +1,14 @@
+.git
+.vercel
+node_modules
+**/node_modules
+.turbo
+**/.turbo
+**/.next
+**/.eve
+**/.output
+**/dist
+**/*.tsbuildinfo
+**/.env.local
+test-results
+playwright-report

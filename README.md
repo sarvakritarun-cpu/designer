@@ -72,14 +72,43 @@ bun run test
 bun run build
 ```
 
-## Deployment boundary
+## Vercel deployment
+
+The repository is connected to two Vercel projects:
+
+| Project          | Root directory | Responsibility                          |
+| ---------------- | -------------- | --------------------------------------- |
+| `designer-web`   | `apps/web`     | Vite editor and same-origin agent proxy |
+| `designer-agent` | `apps/agent`   | Next.js and Eve runtime                 |
+
+`apps/web/vercel.json` forwards `/api/agent/*` to the production agent service
+without caching streamed responses. The browser continues to use
+`/api/agent/eve/v1/*`; it does not need the agent origin in client-side
+configuration.
+
+Configure these server-side variables on `designer-agent` before using chat:
+
+```text
+OPENAI_API_KEY=<OpenAI API key>
+DESIGNER_MCP_URL=<HTTPS URL reachable from Vercel>
+```
+
+`DESIGNER_MCP_URL=http://127.0.0.1:7631/mcp` is only valid for local
+development. A Vercel deployment cannot reach the MCP server on a developer
+machine through that address.
+
+Deploy the agent from the repository root:
+
+```bash
+vercel deploy --prod
+```
+
+## MVP deployment boundary
 
 The current MVP intentionally has no end-user authentication and is meant for
-a trusted single-machine or internal environment. Do not expose the Eve or MCP
-ports directly to the public internet. In a deployed environment, route
-`/api/agent/*` at the Designer origin to the Next.js service and preserve
-streaming. Authentication, tenant isolation, durable chat recovery, asset
-generation, and publishing are outside this MVP.
+a trusted internal environment. Do not expose the MCP service without an
+appropriate network boundary. Authentication, tenant isolation, durable chat
+recovery, asset generation, and publishing are outside this MVP.
 
 For a trusted production-like host, build and start both the Next.js gateway
 and its compiled Eve runtime with:
