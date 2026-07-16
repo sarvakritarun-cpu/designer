@@ -19,7 +19,6 @@
       "version": "0.0.1",
       "dependencies": {
         "@ai-sdk/openai": "^4.0.15",
-        "@azure/identity": "^4.13.1",
         "ai": "7.0.29",
         "eve": "0.24.4",
         "next": "16.2.10",

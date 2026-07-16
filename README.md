@@ -8,8 +8,7 @@ Next.js agent service, and changes the editable canvas through Designer MCP.
 
 - Node.js 24 or newer
 - Bun 1.3.14
-- An Azure Foundry `gpt-5.5` deployment with either Microsoft Entra access or
-  an Azure OpenAI API key
+- An Azure Foundry `gpt-5.5` deployment and Azure OpenAI API key
 
 This MVP calls Azure Foundry's GA `/openai/v1/responses` endpoint directly. It
 uses the `gpt-5.5` Responses deployment and does not require an `api-version`
@@ -30,12 +29,10 @@ cp apps/agent/.env.example apps/agent/.env.local
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-For local Microsoft Entra authentication, run `az login` and leave
-`AZURE_OPENAI_API_KEY` and `OPENAI_API_KEY` empty. To use key authentication,
-set either key in `apps/agent/.env.local`; the Azure-specific variable takes
-precedence. The example environment file already contains the Azure Foundry v1
-base URL, token scope, and deployment name. Then start the editor, Eve service,
-and Designer MCP server together:
+Set `AZURE_OPENAI_API_KEY` or `OPENAI_API_KEY` in `apps/agent/.env.local`; the
+Azure-specific variable takes precedence. The example environment file already
+contains the Azure Foundry v1 base URL and deployment name. Then start the
+editor, Eve service, and Designer MCP server together:
 
 ```bash
 bun run dev
@@ -110,7 +107,6 @@ AZURE_OPENAI_API_KEY=<optional Azure Foundry API key>
 OPENAI_API_KEY=<optional legacy key variable>
 OPENAI_BASE_URL=https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1
 AZURE_AI_DEPLOYMENT=gpt-5.5
-AZURE_OPENAI_TOKEN_SCOPE=https://ai.azure.com/.default
 DESIGNER_MCP_URL=https://mcp.designer.sarvakrit.com/mcp
 EVE_ALLOW_ANONYMOUS=true
 ```

@@ -7,7 +7,6 @@
       "env": [
         "AZURE_AI_DEPLOYMENT",
         "AZURE_OPENAI_API_KEY",
-        "AZURE_OPENAI_TOKEN_SCOPE",
         "DESIGNER_MCP_URL",
         "EVE_ALLOW_ANONYMOUS",
         "OPENAI_API_KEY",

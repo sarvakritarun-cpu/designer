@@ -5,7 +5,6 @@ import {
   getAgentModelDeployment,
   getAzureFoundryApiKey,
   getAzureFoundryBaseUrl,
-  getAzureFoundryTokenScope,
   getDesignerMcpUrl,
 } from "./config"
 
@@ -34,7 +33,6 @@ describe("Azure Foundry model configuration", () => {
       "https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1"
     )
     expect(getAgentModelDeployment({})).toBe("gpt-5.5")
-    expect(getAzureFoundryTokenScope({})).toBe("https://ai.azure.com/.default")
   })
 
   it("uses configured Azure Foundry values", () => {

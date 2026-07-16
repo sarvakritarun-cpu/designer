@@ -1,5 +1,4 @@
 import { createOpenAI } from "@ai-sdk/openai"
-import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity"
 import { defineAgent } from "eve"
 
 import {
@@ -7,19 +6,12 @@ import {
   getAgentModelDeployment,
   getAzureFoundryApiKey,
   getAzureFoundryBaseUrl,
-  getAzureFoundryTokenScope,
 } from "./lib/config"
 import { getAzureFoundryAuth } from "./lib/azure-foundry"
 
 const configuredApiKey = getAzureFoundryApiKey()
-const tokenProvider = configuredApiKey
-  ? undefined
-  : getBearerTokenProvider(
-      new DefaultAzureCredential(),
-      getAzureFoundryTokenScope()
-    )
 const azureFoundry = createOpenAI({
-  ...getAzureFoundryAuth({ apiKey: configuredApiKey, tokenProvider }),
+  ...getAzureFoundryAuth(configuredApiKey),
   baseURL: getAzureFoundryBaseUrl(),
   name: "azure-foundry",
 })
