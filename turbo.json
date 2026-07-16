@@ -4,6 +4,12 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": [
+        "AZURE_AI_DEPLOYMENT",
+        "DESIGNER_MCP_URL",
+        "OPENAI_API_KEY",
+        "OPENAI_BASE_URL"
+      ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", ".output/**"]
     },
