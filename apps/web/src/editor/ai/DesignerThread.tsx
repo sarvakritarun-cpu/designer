@@ -18,6 +18,7 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
 } from "@assistant-ui/react"
+import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown"
 import {
   Marker,
   MarkerContent,
@@ -37,6 +38,7 @@ import {
   Sparkles,
   Square,
 } from "lucide-react"
+import remarkGfm from "remark-gfm"
 
 import { formatToolInputSummary } from "./tool-input-summary"
 import {
@@ -48,6 +50,7 @@ import {
 import { getToolProgressLabel } from "./tool-status"
 
 const ApprovalErrorVersionContext = createContext(0)
+const MARKDOWN_REMARK_PLUGINS = [remarkGfm]
 const ASSISTANT_PART_GROUPING = groupPartByType({
   reasoning: ["group-activity"],
   "tool-call": ["group-activity"],
@@ -439,14 +442,17 @@ function UserMessage() {
   )
 }
 
-function AssistantTextPart() {
+export function AssistantTextPart() {
   return (
-    <p className="my-0 whitespace-pre-line">
-      <MessagePartPrimitive.Text />
+    <div className="min-w-0">
+      <MarkdownTextPrimitive
+        className="break-words [&_a]:text-agent-inspect [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-editor-border [&_blockquote]:pl-3 [&_blockquote]:text-editor-text-muted [&_code]:rounded-editor-control [&_code]:bg-editor-control [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:font-semibold [&_hr]:my-4 [&_hr]:border-editor-border [&_li]:pl-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5 [&_p]:my-0 [&_p:not(:first-child)]:mt-3 [&_pre]:my-3 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-editor-section [&_pre]:border [&_pre]:border-editor-border [&_pre]:bg-editor-control [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_strong]:text-editor-text [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-editor-border [&_td]:p-2 [&_th]:border [&_th]:border-editor-border [&_th]:bg-editor-control [&_th]:p-2 [&_th]:text-left [&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5"
+        remarkPlugins={MARKDOWN_REMARK_PLUGINS}
+      />
       <MessagePartPrimitive.InProgress>
         <span className="ml-1 inline-block size-1.5 animate-pulse rounded-full bg-editor-text-muted align-middle" />
       </MessagePartPrimitive.InProgress>
-    </p>
+    </div>
   )
 }
 
