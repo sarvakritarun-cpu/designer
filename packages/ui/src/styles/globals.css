@@ -55,6 +55,14 @@
   --color-editor-surface: var(--editor-surface);
   --color-editor-panel: var(--editor-panel);
   --color-editor-canvas: var(--editor-canvas);
+  --color-agent-system: var(--agent-system);
+  --color-agent-inspect: var(--agent-inspect);
+  --color-agent-search: var(--agent-search);
+  --color-agent-create: var(--agent-create);
+  --color-agent-edit: var(--agent-edit);
+  --color-agent-review: var(--agent-review);
+  --color-agent-export: var(--agent-export);
+  --color-agent-recovery: var(--agent-recovery);
   --radius-sm: calc(var(--radius) * 0.5); /* 6px when radius is 12px */
   --radius-md: calc(var(--radius) * 0.667); /* 8px when radius is 12px */
   --radius-lg: var(--radius); /* 12px when radius is 12px */
@@ -129,6 +137,14 @@
   --editor-selection: rgba(28, 28, 28, 0.08);
   --editor-shadow-panel: rgba(0, 0, 0, 0.1) 0px 4px 12px;
   --editor-shadow-popover: rgba(0, 0, 0, 0.1) 0px 4px 12px;
+  --agent-system: #5f5f5d;
+  --agent-inspect: #0369a1;
+  --agent-search: #7c3aed;
+  --agent-create: #0f766e;
+  --agent-edit: #4f46e5;
+  --agent-review: #b45309;
+  --agent-export: #047857;
+  --agent-recovery: #475569;
 }
 
 .dark {
@@ -182,6 +198,14 @@
   --editor-selection: rgba(247, 244, 237, 0.15);
   --editor-shadow-panel: rgba(0, 0, 0, 0.3) 0px 10px 40px;
   --editor-shadow-popover: rgba(0, 0, 0, 0.4) 0px 4px 20px;
+  --agent-system: #a19e95;
+  --agent-inspect: #7dd3fc;
+  --agent-search: #c4b5fd;
+  --agent-create: #5eead4;
+  --agent-edit: #a5b4fc;
+  --agent-review: #fbbf24;
+  --agent-export: #6ee7b7;
+  --agent-recovery: #cbd5e1;
 }
 
 @layer base {
@@ -206,6 +230,28 @@
 
 @utility font-weight-480 {
   font-weight: 480;
+}
+
+@keyframes agent-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@utility agent-shimmer {
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--editor-text-muted) 72%, transparent) 0%,
+    var(--editor-text) 42%,
+    color-mix(in oklab, var(--editor-text-muted) 72%, transparent) 68%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  animation: agent-shimmer 1.8s linear infinite;
 }
 
 @utility text-display-hero {

@@ -5,13 +5,15 @@ import { useEveAgentRuntime } from "@assistant-ui/eve"
 import { useAgentBridgeStatus } from "@/agent/context"
 
 import { canSendToDesignerAgent, EVE_AGENT_HOST } from "./assistant-config"
-import { DesignerThread } from "./DesignerThread"
+import { DesignerAssistantSurface } from "./DesignerAssistantSurface"
 
 export function DesignerAssistant() {
   const bridge = useAgentBridgeStatus()
   const [error, setError] = useState<Error | null>(null)
+  const [approvalErrorVersion, setApprovalErrorVersion] = useState(0)
   const handleError = useCallback((nextError: Error) => {
     setError(nextError)
+    setApprovalErrorVersion((version) => version + 1)
   }, [])
   const handleFinish = useCallback(() => {
     setError(null)
@@ -27,7 +29,10 @@ export function DesignerAssistant() {
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <DesignerThread error={error} />
+      <DesignerAssistantSurface
+        approvalErrorVersion={approvalErrorVersion}
+        error={error}
+      />
     </AssistantRuntimeProvider>
   )
 }

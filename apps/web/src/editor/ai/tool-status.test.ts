@@ -5,10 +5,10 @@ import { getToolProgressLabel } from "./tool-status"
 describe("getToolProgressLabel", () => {
   it("maps design mutations to user-facing progress", () => {
     expect(getToolProgressLabel("designer__render_design", false)).toBe(
-      "Applying design changes"
+      "Building the editable design"
     )
     expect(getToolProgressLabel("designer__render_design", true)).toBe(
-      "Applied design changes"
+      "Created the editable design"
     )
   })
 
