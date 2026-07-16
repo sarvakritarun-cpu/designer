@@ -8,9 +8,10 @@ Next.js agent service, and changes the editable canvas through Designer MCP.
 
 - Node.js 24 or newer
 - Bun 1.3.14
-- An OpenAI API key
+- An Azure Foundry API key for the deployed Kimi model
 
-This MVP uses the OpenAI provider directly. It does not require AI Gateway.
+This MVP calls the Azure Foundry OpenAI-compatible endpoint directly. It uses
+the `Kimi-K2.6` Chat Completions deployment and does not require AI Gateway.
 
 ## Run the AI design flow
 
@@ -27,8 +28,9 @@ cp apps/agent/.env.example apps/agent/.env.local
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Set `OPENAI_API_KEY` in `apps/agent/.env.local`, then start the editor, Eve
-service, and Designer MCP server together:
+Set `OPENAI_API_KEY` in `apps/agent/.env.local`. The example environment file
+already contains the Azure Foundry inference base URL and Kimi deployment name.
+Then start the editor, Eve service, and Designer MCP server together:
 
 ```bash
 bun run dev
@@ -89,7 +91,9 @@ configuration.
 Configure these server-side variables on `designer-agent` before using chat:
 
 ```text
-OPENAI_API_KEY=<OpenAI API key>
+OPENAI_API_KEY=<Azure Foundry API key>
+OPENAI_BASE_URL=https://sarvakritarun-0891-resource.services.ai.azure.com/openai/v1
+AZURE_AI_DEPLOYMENT=Kimi-K2.6
 DESIGNER_MCP_URL=<HTTPS URL reachable from Vercel>
 ```
 
