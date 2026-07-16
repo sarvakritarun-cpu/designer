@@ -1,0 +1,24 @@
+{
+  "name": "Sarvakrit Designer",
+  "short_name": "Designer",
+  "description": "An AI-assisted canvas editor for creating and refining designs.",
+  "start_url": "/",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/web-app-manifest-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/web-app-manifest-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "theme_color": "#f7f4ed",
+  "background_color": "#f7f4ed",
+  "display": "standalone"
+}
