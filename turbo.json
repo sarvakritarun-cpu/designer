@@ -7,8 +7,12 @@
       "env": [
         "AZURE_AI_DEPLOYMENT",
         "DESIGNER_MCP_URL",
+        "EVE_ALLOW_ANONYMOUS",
         "OPENAI_API_KEY",
-        "OPENAI_BASE_URL"
+        "OPENAI_BASE_URL",
+        "VITE_AGENT_MCP_BRIDGE_ENABLED",
+        "VITE_AGENT_MCP_BRIDGE_URL",
+        "VITE_AI_ASSISTANT_DOCK_ENABLED"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", ".output/**"]
