@@ -16,6 +16,13 @@ import {
   EmptyBridgeSessionSummary,
   type BridgeSessionCoordinator,
 } from "./bridge/sessions"
+import {
+  DESIGN_PRINCIPLES,
+  type DesignIntent,
+  type DesignQualityReport,
+  type RenderDesignNodeInput,
+  validateSocialPostDesign,
+} from "./design-quality"
 
 export const PHASE_1_TOOL_NAMES = ["ping", "server_info"] as const
 export const PHASE_3_TOOL_NAMES = [
@@ -31,7 +38,7 @@ export const PHASE_4_TOOL_NAMES = [
 ] as const
 export const PHASE_5_TOOL_NAMES = ["batch_update"] as const
 export const PHASE_6_TOOL_NAMES = ["create_node", "delete_node"] as const
-export const PHASE_7_TOOL_NAMES = ["render_design"] as const
+export const PHASE_7_TOOL_NAMES = ["validate_design", "render_design"] as const
 export const PHASE_8_TOOL_NAMES = [
   "run_core_tool",
   "render",
@@ -152,6 +159,23 @@ function errorToolResult(code: string, message: string) {
   return toToolResult({
     error: { code, message },
     ok: false,
+  })
+}
+
+function designQualityFailure(report: DesignQualityReport) {
+  const messages = report.issues
+    .filter(({ severity }) => severity === "error")
+    .map(
+      ({ message, nodePath }) => `${nodePath ? `${nodePath}: ` : ""}${message}`
+    )
+
+  return toToolResult({
+    error: {
+      code: "DESIGN_QUALITY_FAILED",
+      message: `Design quality gate failed. ${messages.join(" ")}`,
+    },
+    ok: false,
+    qualityReport: report,
   })
 }
 
@@ -377,15 +401,6 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     "STAR",
     "TEXT",
   ])
-  type RenderDesignNodeInput = {
-    children?: RenderDesignNodeInput[]
-    height?: number
-    props?: Record<string, unknown>
-    type: z.infer<typeof renderDesignNodeTypeSchema>
-    width?: number
-    x?: number
-    y?: number
-  }
   const renderDesignNodeInputSchema: z.ZodType<RenderDesignNodeInput> = z.lazy(
     () =>
       z.object({
@@ -398,18 +413,64 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
         y: z.number().optional(),
       })
   )
+  const designIntentSchema = z.object({
+    audience: z.string().min(2).max(120),
+    contentHierarchy: z.array(z.string().min(1).max(120)).min(1).max(4),
+    focalPoint: z.string().min(2).max(160),
+    layoutStrategy: z.enum([
+      "asymmetric",
+      "centered",
+      "editorial",
+      "grid",
+      "image-led",
+      "split",
+      "typographic",
+    ]),
+    primaryMessage: z.string().min(1).max(240),
+    purpose: z.string().min(2).max(160),
+    tone: z.array(z.string().min(1).max(40)).min(1).max(3),
+  })
+  const designQualityIssueSchema = z.object({
+    code: z.string(),
+    message: z.string(),
+    nodePath: z.string().optional(),
+    principle: z.enum(DESIGN_PRINCIPLES),
+    severity: z.enum(["error", "warning"]),
+  })
+  const designQualityReportSchema = z.object({
+    issues: z.array(designQualityIssueSchema),
+    metrics: z.object({
+      colorCount: z.number(),
+      contentHeightRatio: z.number(),
+      contentWidthRatio: z.number(),
+      fontFamilyCount: z.number(),
+      largestFontSize: z.number(),
+      nodeCount: z.number(),
+      smallestFontSize: z.number(),
+      textNodeCount: z.number(),
+    }),
+    passed: z.boolean(),
+    principles: z.array(z.enum(DESIGN_PRINCIPLES)),
+    profile: z.literal("social-post"),
+    score: z.number().min(0).max(100),
+  })
+  const designQualityInputSchema = {
+    intent: designIntentSchema,
+    root: renderDesignNodeInputSchema,
+  }
   const renderDesignOutputSchema = {
     ...readToolOutputSchema,
-    canUndoAfter: z.boolean(),
-    canUndoBefore: z.boolean(),
-    createdNodeIds: z.array(z.string()),
-    nodeCount: z.number(),
-    parentId: z.string(),
-    rootNodeId: z.string(),
-    sceneVersionAfter: z.number(),
-    sceneVersionBefore: z.number(),
-    selectedIds: z.array(z.string()),
-    success: z.boolean(),
+    canUndoAfter: z.boolean().optional(),
+    canUndoBefore: z.boolean().optional(),
+    createdNodeIds: z.array(z.string()).optional(),
+    nodeCount: z.number().optional(),
+    parentId: z.string().optional(),
+    qualityReport: designQualityReportSchema.optional(),
+    rootNodeId: z.string().optional(),
+    sceneVersionAfter: z.number().optional(),
+    sceneVersionBefore: z.number().optional(),
+    selectedIds: z.array(z.string()).optional(),
+    success: z.boolean().optional(),
   }
   const undoOutputSchema = {
     ...readToolOutputSchema,
@@ -675,18 +736,52 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
   )
 
   server.registerTool(
+    "validate_design",
+    {
+      description:
+        "Validate a planned 1080 by 1080 social-post design against built-in hierarchy, typography, spacing, contrast, balance, containment, and color-discipline rules without mutating the canvas.",
+      inputSchema: designQualityInputSchema,
+      outputSchema: designQualityReportSchema,
+    },
+    async (args: { intent: DesignIntent; root: RenderDesignNodeInput }) =>
+      toToolResult(validateSocialPostDesign(args.root, args.intent))
+  )
+
+  server.registerTool(
     "render_design",
     {
       description:
-        "Render a validated JSON design tree into the connected editor as one undoable transaction.",
+        "Render a 1080 by 1080 social-post design into the connected editor as one undoable transaction. The same built-in design-quality gate used by validate_design runs before any mutation.",
       inputSchema: {
+        intent: designIntentSchema,
         parentId: z.string().min(1).optional(),
         root: renderDesignNodeInputSchema,
       },
       outputSchema: renderDesignOutputSchema,
     },
-    async (args: { parentId?: string; root: RenderDesignNodeInput }) =>
-      forwardReadTool(sessions, "agent.render_design", args)
+    async (args: {
+      intent: DesignIntent
+      parentId?: string
+      root: RenderDesignNodeInput
+    }) => {
+      const qualityReport = validateSocialPostDesign(args.root, args.intent)
+      if (!qualityReport.passed) {
+        return designQualityFailure(qualityReport)
+      }
+
+      const result = await forwardReadTool(sessions, "agent.render_design", {
+        parentId: args.parentId,
+        root: args.root,
+      })
+      if (result.structuredContent.success !== true) {
+        return result
+      }
+
+      return toToolResult({
+        ...result.structuredContent,
+        qualityReport,
+      })
+    }
   )
 
   server.registerTool(

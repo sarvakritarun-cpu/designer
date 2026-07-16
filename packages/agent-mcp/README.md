@@ -78,7 +78,7 @@ A hosted deployment should keep the same `/agent-bridge/*` route shape and retur
 
 Current phase intentionally has no auth layer and expects secure/private network boundaries.
 
-## Phase 1 scope
+## Current scope
 
 Included:
 
@@ -91,11 +91,17 @@ Included:
 - Read-only MCP tools: `describe_scene`, `describe_selection`, `get_node`,
   `get_image`, and `list_pages`. Image fills expose their asset hashes, while
   `get_image` and `export_image` return viewable MCP image content blocks.
+- Undoable mutation tools for node creation, deletion, property updates, batch
+  updates, and complete editable design trees.
+- Creative wrappers for text, fonts, fills, strokes, effects, images, icons,
+  export, and page analysis.
+- `validate_design`, a non-mutating social-post preflight for hierarchy,
+  typography, spacing, contrast, balance, containment, and color discipline.
+  `render_design` runs the same gate before contacting the editor bridge, so a
+  failed design cannot partially mutate the canvas.
 
 Not included:
 
-- Mutation tools.
-- HTTP MCP transport (stdio-first in this phase).
 - AuthN/Z and multi-tenant routing.
 
 ## Protocol contract

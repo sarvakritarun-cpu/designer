@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest"
 import {
   DESIGN_AGENT_LIMITS,
   getAgentModelDeployment,
+  getAzureFoundryApiKey,
   getAzureFoundryBaseUrl,
+  getAzureFoundryTokenScope,
   getDesignerMcpUrl,
 } from "./config"
 
@@ -27,11 +29,12 @@ describe("Azure Foundry model configuration", () => {
     })
   })
 
-  it("uses the Designer Kimi deployment by default", () => {
+  it("uses the Designer gpt-5.5 Responses deployment by default", () => {
     expect(getAzureFoundryBaseUrl({})).toBe(
-      "https://sarvakritarun-0891-resource.services.ai.azure.com/openai/v1"
+      "https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1"
     )
-    expect(getAgentModelDeployment({})).toBe("Kimi-K2.6")
+    expect(getAgentModelDeployment({})).toBe("gpt-5.5")
+    expect(getAzureFoundryTokenScope({})).toBe("https://ai.azure.com/.default")
   })
 
   it("uses configured Azure Foundry values", () => {
@@ -45,5 +48,18 @@ describe("Azure Foundry model configuration", () => {
         AZURE_AI_DEPLOYMENT: " custom-kimi ",
       })
     ).toBe("custom-kimi")
+  })
+
+  it("prefers the Azure-specific API key and supports OPENAI_API_KEY", () => {
+    expect(
+      getAzureFoundryApiKey({
+        AZURE_OPENAI_API_KEY: " azure-key ",
+        OPENAI_API_KEY: "openai-key",
+      })
+    ).toBe("azure-key")
+    expect(getAzureFoundryApiKey({ OPENAI_API_KEY: " openai-key " })).toBe(
+      "openai-key"
+    )
+    expect(getAzureFoundryApiKey({})).toBeUndefined()
   })
 })
