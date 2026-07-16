@@ -1,5 +1,5 @@
 import { createEditor, type Editor } from "@open-pencil/core/editor"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   handleAgentBatchUpdate,
@@ -36,6 +36,7 @@ function createFixtureEditor() {
 describe("agent mutation handlers", () => {
   it("renders a nested design tree and exposes it through describe_scene", () => {
     const editor = createEditor()
+    const zoomToSelection = vi.spyOn(editor, "zoomToSelection")
     const existingId = editor.createShape("RECTANGLE", 0, 0, 80, 60)
     editor.select([existingId])
     editor.undo.clear()
@@ -151,6 +152,7 @@ describe("agent mutation handlers", () => {
     }
     expect(result.createdNodeIds[0]).toBe(result.rootNodeId)
     expect([...editor.state.selectedIds]).toEqual([result.rootNodeId])
+    expect(zoomToSelection).toHaveBeenCalledOnce()
 
     const [rootId, titleId, cardId, groupId, starId, sectionId, labelId] =
       result.createdNodeIds
@@ -240,6 +242,49 @@ describe("agent mutation handlers", () => {
       type: "TEXT",
     })
     expect([...editor.state.selectedIds]).toEqual([rootId])
+  })
+
+  it("brings a generated design into the visible canvas viewport", () => {
+    const viewport = { height: 600, width: 800 }
+    const editor = createEditor({ getViewportSize: () => viewport })
+    editor.state.panX = -20_000
+    editor.state.panY = -20_000
+
+    const response = handleAgentRenderDesign(editor, {
+      id: "req_render_visible",
+      method: "agent.render_design",
+      params: {
+        root: {
+          height: 280,
+          type: "FRAME",
+          width: 400,
+          x: 6_000,
+          y: 4_000,
+        },
+      },
+    })
+
+    expect(response.ok).toBe(true)
+    if (!response.ok) {
+      throw new Error("expected render_design to succeed")
+    }
+
+    const { rootNodeId } = response.result as { rootNodeId: string }
+    const root = editor.graph.getNode(rootNodeId)
+    expect(root).toBeTruthy()
+    if (!root) {
+      throw new Error("expected generated root node")
+    }
+
+    const screenLeft = root.x * editor.state.zoom + editor.state.panX
+    const screenTop = root.y * editor.state.zoom + editor.state.panY
+    const screenRight = screenLeft + root.width * editor.state.zoom
+    const screenBottom = screenTop + root.height * editor.state.zoom
+
+    expect(screenLeft).toBeGreaterThanOrEqual(0)
+    expect(screenTop).toBeGreaterThanOrEqual(0)
+    expect(screenRight).toBeLessThanOrEqual(viewport.width)
+    expect(screenBottom).toBeLessThanOrEqual(viewport.height)
   })
 
   it("rejects invalid render_design trees before mutating the scene", () => {
@@ -517,6 +562,7 @@ describe("agent mutation handlers", () => {
 
   it("creates each supported node type on the current page and selects it", () => {
     const editor = createEditor()
+    const zoomToSelection = vi.spyOn(editor, "zoomToSelection")
     const supportedTypes = [
       "FRAME",
       "RECTANGLE",
@@ -564,6 +610,8 @@ describe("agent mutation handlers", () => {
       })
       expect([...editor.state.selectedIds]).toEqual([createdNodeId])
     }
+
+    expect(zoomToSelection).toHaveBeenCalledTimes(supportedTypes.length)
   })
 
   it("creates a child text node with safe props and undoes the creation", () => {

@@ -1,7 +1,11 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { defineAgent } from "eve"
 
-import { getAgentModelDeployment, getAzureFoundryBaseUrl } from "./lib/config"
+import {
+  DESIGN_AGENT_LIMITS,
+  getAgentModelDeployment,
+  getAzureFoundryBaseUrl,
+} from "./lib/config"
 
 const azureFoundry = createOpenAICompatible({
   apiKey: process.env.OPENAI_API_KEY,
@@ -11,10 +15,7 @@ const azureFoundry = createOpenAICompatible({
 })
 
 export default defineAgent({
-  limits: {
-    maxInputTokensPerSession: 200_000,
-    maxOutputTokensPerSession: 20_000,
-  },
+  limits: DESIGN_AGENT_LIMITS,
   model: azureFoundry.chatModel(getAgentModelDeployment()),
   modelContextWindowTokens: 262_144,
   reasoning: "provider-default",

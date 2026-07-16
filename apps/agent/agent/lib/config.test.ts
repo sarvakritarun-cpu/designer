@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  DESIGN_AGENT_LIMITS,
   getAgentModelDeployment,
   getAzureFoundryBaseUrl,
   getDesignerMcpUrl,
@@ -19,6 +20,13 @@ describe("getDesignerMcpUrl", () => {
 })
 
 describe("Azure Foundry model configuration", () => {
+  it("does not interrupt design generation with token continuation prompts", () => {
+    expect(DESIGN_AGENT_LIMITS).toEqual({
+      maxInputTokensPerSession: false,
+      maxOutputTokensPerSession: false,
+    })
+  })
+
   it("uses the Designer Kimi deployment by default", () => {
     expect(getAzureFoundryBaseUrl({})).toBe(
       "https://sarvakritarun-0891-resource.services.ai.azure.com/openai/v1"

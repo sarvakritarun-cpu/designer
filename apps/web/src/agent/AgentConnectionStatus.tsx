@@ -32,23 +32,46 @@ function statusLabel(status: string) {
   return "Agent disconnected"
 }
 
-export function AgentConnectionStatus() {
+export function AgentConnectionStatus({
+  compact = false,
+}: {
+  compact?: boolean
+}) {
   const state = useAgentBridgeStatus()
 
   if (!state) {
     return null
   }
 
+  const label = statusLabel(state.status)
+  const title = state.error ?? state.sessionId
+
+  if (compact) {
+    return (
+      <span
+        aria-label={label}
+        className="inline-flex size-4 items-center justify-center"
+        role="status"
+        title={title}
+      >
+        <span
+          aria-hidden="true"
+          className={`size-2 shrink-0 rounded-full ${statusClass(state.status)}`}
+        />
+      </span>
+    )
+  }
+
   return (
     <span
       className="flex min-w-0 items-center gap-1.5 text-muted-foreground"
-      title={state.error ?? state.sessionId}
+      title={title}
     >
       <span
         aria-hidden="true"
         className={`size-2 shrink-0 rounded-full ${statusClass(state.status)}`}
       />
-      <span className="truncate">{statusLabel(state.status)}</span>
+      <span className="truncate">{label}</span>
     </span>
   )
 }

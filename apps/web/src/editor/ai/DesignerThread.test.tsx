@@ -69,7 +69,7 @@ describe("ReasoningPart", () => {
 })
 
 describe("ToolProgress approvals", () => {
-  it("submits an approval only once and disables both actions", () => {
+  it("submits an approval only once and immediately marks it approved", () => {
     const respondToApproval = vi.fn()
     render(
       <ToolProgress
@@ -80,16 +80,31 @@ describe("ToolProgress approvals", () => {
       />
     )
     const allow = screen.getByRole("button", { name: "Allow" })
-    const deny = screen.getByRole("button", { name: "Deny" })
 
     fireEvent.click(allow)
     fireEvent.click(allow)
 
     expect(respondToApproval).toHaveBeenCalledTimes(1)
     expect(respondToApproval).toHaveBeenCalledWith({ approved: true })
-    expect((allow as HTMLButtonElement).disabled).toBe(true)
-    expect((deny as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText("Allowing…")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Deny" })).toBeNull()
+    expect(screen.getByText("Approved")).toBeTruthy()
+  })
+
+  it("labels session continuation separately from canvas approval", () => {
+    render(
+      <ToolProgress
+        {...toolProps({
+          approval: { id: "approval-runtime" },
+          toolName: "Session limit continuation",
+        })}
+      />
+    )
+
+    expect(screen.getByText("Continue this AI session")).toBeTruthy()
+    expect(
+      screen.getByText(/reached its configured session budget/i)
+    ).toBeTruthy()
   })
 
   it("keeps the resolved approval visible", () => {

@@ -74,6 +74,15 @@ describe("Designer tool activity presentation", () => {
     )
   })
 
+  it("recognizes Eve session continuation prompts as runtime activity", () => {
+    expect(
+      getToolActivityPresentation("Session limit continuation")
+    ).toMatchObject({
+      category: "system",
+      runningLabel: "Continuing the AI session",
+    })
+  })
+
   it("resolves the nested operation for run_core_tool", () => {
     expect(
       getEffectiveToolName("designer__run_core_tool", {

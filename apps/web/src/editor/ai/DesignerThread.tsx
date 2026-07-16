@@ -18,7 +18,6 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
 } from "@assistant-ui/react"
-import { useSelectionState } from "@workspace/open-pencil-react/editor"
 import {
   Marker,
   MarkerContent,
@@ -32,13 +31,11 @@ import {
   CircleAlert,
   Copy,
   LoaderCircle,
-  MousePointer2,
   SendHorizontal,
   ShieldCheck,
   ShieldX,
   Sparkles,
   Square,
-  Wrench,
 } from "lucide-react"
 
 import { formatToolInputSummary } from "./tool-input-summary"
@@ -46,15 +43,9 @@ import {
   getEffectiveToolName,
   getToolActivityColorClass,
   getToolActivityPresentation,
+  isSessionLimitContinuationTool,
 } from "./tool-activity"
 import { getToolProgressLabel } from "./tool-status"
-
-const SUGGESTIONS = [
-  "Create an Instagram post for a summer sale",
-  "Make a bold event announcement",
-  "Improve the spacing and visual hierarchy",
-  "Apply my brand style to this design",
-]
 
 const ApprovalErrorVersionContext = createContext(0)
 const ASSISTANT_PART_GROUPING = groupPartByType({
@@ -62,23 +53,6 @@ const ASSISTANT_PART_GROUPING = groupPartByType({
   "tool-call": ["group-activity"],
   "standalone-tool-call": [],
 })
-
-function SelectionContextPill() {
-  const selection = useSelectionState()
-  const label =
-    selection.selectedCount === 0
-      ? "Editing the current canvas"
-      : selection.selectedCount === 1
-        ? `${selection.selectedNodeType?.toLowerCase() ?? "element"} selected`
-        : `${selection.selectedCount} elements selected`
-
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-editor-border bg-editor-control px-2 py-1 text-ui-meta text-editor-text-muted">
-      <MousePointer2 className="size-3 shrink-0" />
-      <span className="truncate">{label}</span>
-    </span>
-  )
-}
 
 function ActivityGroup({
   children,
@@ -250,33 +224,42 @@ function ApprovalCard({
   pendingDecision,
   respond,
   status,
-  submitting,
   toolName,
 }: Pick<ToolCallMessagePartProps, "approval" | "args" | "toolName"> & {
   failed: boolean
   pendingDecision: PendingApprovalDecision | null
   respond: (approved: boolean) => void
   status: ToolCallMessagePartProps["status"]
-  submitting: boolean
 }) {
   const presentation = getToolActivityPresentation(toolName, args)
-  const approvalApproved = approval?.approved === true
-  const approvalDenied = approval?.approved === false
+  const runtimeContinuation = isSessionLimitContinuationTool(toolName, args)
+  const approvalApproved =
+    approval?.approved === true || pendingDecision?.approved === true
+  const approvalDenied =
+    approval?.approved === false || pendingDecision?.approved === false
   const approvalPending =
-    approval?.approved === undefined && approval?.resolution === undefined
+    approval?.approved === undefined &&
+    approval?.resolution === undefined &&
+    pendingDecision === null
   const running = status.type === "running"
   const complete = status.type === "complete"
   const title = approvalPending
-    ? "Review this canvas action"
+    ? runtimeContinuation
+      ? "Continue this AI session"
+      : "Review this canvas action"
     : approvalDenied
-      ? "Canvas action denied"
+      ? runtimeContinuation
+        ? "AI session stopped"
+        : "Canvas action denied"
       : failed
         ? `Could not finish ${presentation.runningLabel.toLowerCase()}`
         : running
           ? presentation.runningLabel
           : complete
             ? presentation.completeLabel
-            : "Canvas action approved"
+            : runtimeContinuation
+              ? "AI session continuation approved"
+              : "Canvas action approved"
 
   return (
     <div className="my-2 ml-0.5 rounded-editor-section border border-agent-review/35 bg-agent-review/6 p-3 shadow-sm">
@@ -298,8 +281,9 @@ function ApprovalCard({
           </div>
           {approvalPending ? (
             <p className="text-ui-small mt-0.5 leading-relaxed text-editor-text-muted">
-              {presentation.runningLabel}. Approve only if this matches what you
-              asked Designer AI to do.
+              {runtimeContinuation
+                ? "Designer AI reached its configured session budget. Continue only if you want it to keep working."
+                : `${presentation.runningLabel}. Approve only if this matches what you asked Designer AI to do.`}
             </p>
           ) : null}
           <details className="mt-2">
@@ -313,21 +297,17 @@ function ApprovalCard({
             <div className="mt-3 flex gap-2">
               <button
                 className="h-7 rounded-full bg-primary px-3 text-ui-control font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={submitting}
                 onClick={() => respond(true)}
                 type="button"
               >
-                {submitting && pendingDecision?.approved
-                  ? "Allowing…"
-                  : "Allow"}
+                Allow
               </button>
               <button
                 className="h-7 rounded-full border border-editor-border bg-editor-panel px-3 text-ui-control font-medium text-editor-text transition-colors hover:bg-editor-control-hover disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={submitting}
                 onClick={() => respond(false)}
                 type="button"
               >
-                {submitting && !pendingDecision?.approved ? "Denying…" : "Deny"}
+                Deny
               </button>
             </div>
           ) : (
@@ -338,7 +318,9 @@ function ApprovalCard({
                 <ShieldX className="size-3.5" />
               )}
               {approvalApproved
-                ? "Approved"
+                ? runtimeContinuation
+                  ? "Continuation approved"
+                  : "Approved"
                 : approval?.resolution === "expired"
                   ? "Approval expired"
                   : approval?.resolution === "cancelled"
@@ -372,12 +354,10 @@ export function ToolProgress({
     useState<PendingApprovalDecision | null>(null)
   const complete = status.type === "complete"
   const failed = isError || status.type === "incomplete"
-  const waitingForApproval =
-    approval &&
-    approval.approved === undefined &&
-    approval.resolution === undefined
-  const submittingApproval =
-    waitingForApproval && pendingDecision?.errorVersion === approvalErrorVersion
+  const effectivePendingDecision =
+    pendingDecision?.errorVersion === approvalErrorVersion
+      ? pendingDecision
+      : null
   const presentation = getToolActivityPresentation(toolName, args)
   const Icon = presentation.icon
   const progressLabel = failed
@@ -407,10 +387,9 @@ export function ToolProgress({
         approval={approval}
         args={args}
         failed={Boolean(failed)}
-        pendingDecision={pendingDecision}
+        pendingDecision={effectivePendingDecision}
         respond={submitApproval}
         status={status}
-        submitting={Boolean(submittingApproval)}
         toolName={toolName}
       />
     )
@@ -558,10 +537,7 @@ function AssistantMessage() {
 function EmptyThread() {
   return (
     <ThreadPrimitive.Empty>
-      <div className="flex min-h-full flex-col justify-start px-5 py-6 sm:justify-center sm:py-8">
-        <span className="mb-4 grid size-10 place-items-center rounded-full bg-primary text-primary-foreground shadow-button-inset">
-          <BrainCircuit className="size-3.5 shrink-0" />
-        </span>
+      <div className="flex min-h-full flex-col justify-center px-6 py-8">
         <h2 className="text-lg font-semibold tracking-tight text-editor-text">
           What should we design?
         </h2>
@@ -569,18 +545,6 @@ function EmptyThread() {
           Describe the result you want. Designer AI will build it directly on
           your editable canvas.
         </p>
-        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {SUGGESTIONS.map((suggestion) => (
-            <ThreadPrimitive.Suggestion
-              className="text-ui-small min-h-14 rounded-editor-section border border-editor-border bg-editor-control/45 px-3 py-2.5 text-left leading-snug text-editor-text transition-[background-color,border-color,transform] hover:-translate-y-px hover:border-editor-text-muted/35 hover:bg-editor-control-hover disabled:cursor-not-allowed disabled:opacity-50"
-              key={suggestion}
-              prompt={suggestion}
-              send
-            >
-              {suggestion}
-            </ThreadPrimitive.Suggestion>
-          ))}
-        </div>
       </div>
     </ThreadPrimitive.Empty>
   )
@@ -588,10 +552,7 @@ function EmptyThread() {
 
 function Composer() {
   return (
-    <div className="border-t border-editor-border bg-editor-panel/98 px-3 pt-2.5 pb-3 backdrop-blur-xl">
-      <div className="mb-2 flex min-w-0 items-center">
-        <SelectionContextPill />
-      </div>
+    <div className="border-t border-editor-border bg-editor-panel/98 p-3 backdrop-blur-xl">
       <ComposerPrimitive.Root className="relative rounded-[1.15rem] border border-editor-border bg-editor-control shadow-[0_6px_24px_-16px_rgba(0,0,0,0.24)] transition-[border-color,box-shadow] focus-within:border-editor-text-muted/45 focus-within:shadow-[0_10px_30px_-18px_rgba(0,0,0,0.32)]">
         <ComposerPrimitive.Input
           aria-label="Describe a design"
@@ -618,13 +579,6 @@ function Composer() {
           </ThreadPrimitive.If>
         </div>
       </ComposerPrimitive.Root>
-      <div className="mt-2 flex items-center justify-between gap-2 px-1 text-[10px] text-editor-text-muted">
-        <span className="flex items-center gap-1.5">
-          <Wrench className="size-3" />
-          Changes stay editable
-        </span>
-        <span>Enter to send · Shift+Enter for a new line</span>
-      </div>
     </div>
   )
 }
