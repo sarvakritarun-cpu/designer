@@ -1961,6 +1961,14 @@ function ensureBatchUpdateParams(
   return { ok: true, operations }
 }
 
+function focusAgentSelection(editor: Editor) {
+  try {
+    editor.zoomToSelection()
+  } catch {
+    // Viewport focus is best-effort and must never invalidate committed work.
+  }
+}
+
 export function handleAgentCreateNode(
   editor: Editor,
   request: AgentBridgeRequest
@@ -2028,6 +2036,7 @@ export function handleAgentCreateNode(
 
   editor.select([createdNodeId])
   editor.requestRender()
+  focusAgentSelection(editor)
 
   const node = editor.graph.getNode(createdNodeId)
   return createAgentBridgeSuccessResponse(request.id, {
@@ -2113,6 +2122,8 @@ export function handleAgentRenderDesign(
       error instanceof Error ? error.message : String(error)
     )
   }
+
+  focusAgentSelection(editor)
 
   return createAgentBridgeSuccessResponse(request.id, {
     canUndoAfter: editor.undo.canUndo,

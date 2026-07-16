@@ -3,6 +3,16 @@ const DEFAULT_AZURE_FOUNDRY_BASE_URL =
   "https://sarvakritarun-0891-resource.services.ai.azure.com/openai/v1"
 const DEFAULT_AGENT_MODEL_DEPLOYMENT = "Kimi-K2.6"
 
+/**
+ * The design MVP should complete a requested canvas operation without Eve
+ * pausing for a fresh token-budget approval window. Product-level cost limits
+ * can be reintroduced later without surfacing as repeated canvas approvals.
+ */
+export const DESIGN_AGENT_LIMITS = {
+  maxInputTokensPerSession: false,
+  maxOutputTokensPerSession: false,
+} as const
+
 export function getDesignerMcpUrl(
   env: Record<string, string | undefined> = process.env
 ) {

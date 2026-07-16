@@ -3,6 +3,7 @@ import {
   Download,
   Eye,
   FileImage,
+  Gauge,
   ImagePlus,
   Library,
   Paintbrush,
@@ -255,6 +256,15 @@ const TOOL_PRESENTATIONS: Record<string, ToolActivityPresentation> = {
   },
 }
 
+const RUNTIME_PRESENTATIONS: Record<string, ToolActivityPresentation> = {
+  session_limit_continuation: {
+    category: "system",
+    completeLabel: "Continued the AI session",
+    icon: Gauge,
+    runningLabel: "Continuing the AI session",
+  },
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
@@ -263,6 +273,23 @@ function humanizeToolName(toolName: string) {
   return toolName
     .replace(/[_-]+/g, " ")
     .replace(/^./, (letter) => letter.toUpperCase())
+}
+
+function normalizePresentationKey(toolName: string) {
+  return toolName
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_")
+}
+
+export function isSessionLimitContinuationTool(
+  toolName: string,
+  args?: unknown
+) {
+  return (
+    normalizePresentationKey(getEffectiveToolName(toolName, args)) ===
+    "session_limit_continuation"
+  )
 }
 
 export function getBareToolName(toolName: string) {
@@ -280,7 +307,9 @@ export function getEffectiveToolName(toolName: string, args: unknown) {
 
 export function getToolActivityPresentation(toolName: string, args?: unknown) {
   const effectiveName = getEffectiveToolName(toolName, args)
-  const presentation = TOOL_PRESENTATIONS[effectiveName]
+  const presentation =
+    TOOL_PRESENTATIONS[effectiveName] ??
+    RUNTIME_PRESENTATIONS[normalizePresentationKey(effectiveName)]
   if (presentation) {
     return presentation
   }

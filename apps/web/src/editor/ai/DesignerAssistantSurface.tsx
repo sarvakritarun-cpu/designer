@@ -72,16 +72,11 @@ function AssistantHeader({
 }) {
   return (
     <div className="flex h-12 shrink-0 items-center gap-2 border-b border-editor-border px-3">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-button-inset">
-        <Sparkles className="size-3.5" />
-      </span>
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
         <div className="truncate text-ui-title font-semibold text-editor-text">
           Designer AI
         </div>
-        <div className="text-ui-meta">
-          <AgentConnectionStatus />
-        </div>
+        <AgentConnectionStatus compact />
       </div>
       <button
         aria-label={
