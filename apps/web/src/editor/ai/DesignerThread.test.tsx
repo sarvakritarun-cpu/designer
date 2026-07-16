@@ -7,16 +7,32 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react"
+import {
+  AssistantRuntimeProvider,
+  MessagePrimitive,
+  ThreadPrimitive,
+  useLocalRuntime,
+} from "@assistant-ui/react"
 import type {
+  ChatModelAdapter,
   ReasoningMessagePartProps,
+  ThreadMessageLike,
   ToolCallMessagePartProps,
 } from "@assistant-ui/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { ReasoningPart, ToolProgress } from "./DesignerThread"
+import {
+  AssistantTextPart,
+  ReasoningPart,
+  ToolProgress,
+} from "./DesignerThread"
 import { formatToolInputSummary } from "./tool-input-summary"
 
 afterEach(cleanup)
+
+const noOpAdapter: ChatModelAdapter = {
+  async *run() {},
+}
 
 function reasoningProps(
   text: string,
@@ -65,6 +81,56 @@ describe("ReasoningPart", () => {
   it("shows a planning fallback before reasoning text arrives", () => {
     render(<ReasoningPart {...reasoningProps("", { type: "running" })} />)
     expect(screen.getByText("Planning the design…")).toBeTruthy()
+  })
+})
+
+describe("AssistantTextPart", () => {
+  it("renders assistant markdown as semantic HTML", async () => {
+    const messages: ThreadMessageLike[] = [
+      {
+        content: [
+          {
+            text: "Your **Happy Diwali** post is ready!\n\n- Editable text\n- Editable shapes",
+            type: "text",
+          },
+        ],
+        role: "assistant",
+        status: { reason: "stop", type: "complete" },
+      },
+    ]
+
+    function RuntimeProvider() {
+      const runtime = useLocalRuntime(noOpAdapter, {
+        initialMessages: messages,
+      })
+
+      return (
+        <AssistantRuntimeProvider runtime={runtime}>
+          <ThreadPrimitive.Messages
+            components={{
+              Message: () => (
+                <MessagePrimitive.Root>
+                  <MessagePrimitive.Parts>
+                    {({ part }) =>
+                      part.type === "text" ? <AssistantTextPart /> : null
+                    }
+                  </MessagePrimitive.Parts>
+                </MessagePrimitive.Root>
+              ),
+            }}
+          />
+        </AssistantRuntimeProvider>
+      )
+    }
+
+    const { container } = render(<RuntimeProvider />)
+
+    await waitFor(() =>
+      expect(screen.getByText("Happy Diwali").tagName).toBe("STRONG")
+    )
+    expect(screen.getByRole("list")).toBeTruthy()
+    expect(screen.getAllByRole("listitem")).toHaveLength(2)
+    expect(container.textContent).not.toContain("**")
   })
 })
 

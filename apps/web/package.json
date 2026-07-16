@@ -15,6 +15,7 @@
   "dependencies": {
     "@assistant-ui/eve": "0.0.3",
     "@assistant-ui/react": "0.14.26",
+    "@assistant-ui/react-markdown": "0.14.5",
     "@open-pencil/core": "^0.13.2",
     "@rc-component/color-picker": "^3.1.1",
     "@workspace/open-pencil-react": "workspace:*",
@@ -24,7 +25,8 @@
     "eve": "0.24.4",
     "lucide-react": "^1.23.0",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "remark-gfm": "4.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^10",
