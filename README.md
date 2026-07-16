@@ -88,6 +88,15 @@ without caching streamed responses. The browser continues to use
 `/api/agent/eve/v1/*`; it does not need the agent origin in client-side
 configuration.
 
+The agent workspace disables Turbo caching for its build task. `withEve()`
+generates Vercel Build Output services and routes as build side effects, so the
+agent build must run on every deployment rather than replaying cached Next.js
+artifacts without the Eve service bundle.
+
+On Vercel, the agent build runs Next.js only and lets `withEve()` build Eve as
+a Vercel service. Outside Vercel, the same build command runs `eve build`
+before `next build` so `next start` can proxy to the local production runtime.
+
 Configure these server-side variables on `designer-agent` before using chat:
 
 ```text

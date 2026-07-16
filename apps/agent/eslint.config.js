@@ -5,5 +5,11 @@ import nextTypeScript from "eslint-config-next/typescript"
 export default defineConfig([
   ...nextCoreWebVitals,
   ...nextTypeScript,
-  globalIgnores([".eve/**", ".next/**", ".output/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".eve/**",
+    ".next/**",
+    ".output/**",
+    ".vercel/**",
+    "next-env.d.ts",
+  ]),
 ])
