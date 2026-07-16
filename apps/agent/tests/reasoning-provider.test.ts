@@ -1,10 +1,10 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { createOpenAI } from "@ai-sdk/openai"
 import { streamText } from "ai"
 import { describe, expect, it, vi } from "vitest"
 
-function sseResponse(chunks: readonly Record<string, unknown>[]) {
+function sseResponse(events: readonly Record<string, unknown>[]) {
   const body = [
-    ...chunks.map((chunk) => `data: ${JSON.stringify(chunk)}`),
+    ...events.map((event) => `data: ${JSON.stringify(event)}`),
     "data: [DONE]",
     "",
   ].join("\n\n")
@@ -14,112 +14,133 @@ function sseResponse(chunks: readonly Record<string, unknown>[]) {
   })
 }
 
-function completionChunk(
-  delta: Record<string, unknown>,
-  finishReason: string | null = null
-) {
+function responseCreated() {
   return {
-    choices: [{ delta, finish_reason: finishReason, index: 0 }],
-    created: 1,
-    id: "chatcmpl-test",
-    model: "Kimi-K2.6",
-    object: "chat.completion.chunk",
+    response: {
+      created_at: 1,
+      id: "resp-test",
+      model: "gpt-5.5",
+      service_tier: null,
+    },
+    type: "response.created",
   }
 }
 
-describe("Azure Foundry OpenAI-compatible provider", () => {
-  it("streams Kimi reasoning_content as AI SDK reasoning events", async () => {
-    const provider = createOpenAICompatible({
-      apiKey: "test-key",
-      baseURL: "https://example.test/openai/v1",
-      fetch: vi.fn(async () =>
-        sseResponse([
-          completionChunk({
-            reasoning_content: "Inspect the canvas. ",
-            role: "assistant",
-          }),
-          completionChunk({ reasoning_content: "Then update it." }),
-          completionChunk({ content: "Done." }),
-          completionChunk({}, "stop"),
-        ])
-      ),
-      name: "azure-foundry-test",
-    })
-    const result = streamText({
-      model: provider.chatModel("Kimi-K2.6"),
-      prompt: "Create a design",
-    })
-    const reasoningDeltas: string[] = []
+function responseCompleted() {
+  return {
+    response: {
+      incomplete_details: null,
+      reasoning: null,
+      service_tier: null,
+      usage: {
+        input_tokens: 10,
+        input_tokens_details: { cached_tokens: 0 },
+        output_tokens: 4,
+        output_tokens_details: { reasoning_tokens: 0 },
+      },
+    },
+    type: "response.completed",
+  }
+}
 
-    for await (const part of result.fullStream) {
-      if (part.type === "reasoning-delta") {
-        reasoningDeltas.push(part.text)
-      }
-    }
-
-    expect(reasoningDeltas.join("")).toBe("Inspect the canvas. Then update it.")
-  })
-
-  it("replays reasoning_content with an assistant tool call", async () => {
+describe("Azure Foundry Responses provider", () => {
+  it("streams gpt-5.5 through the v1 Responses endpoint without api-version", async () => {
+    let requestUrl = ""
     let requestBody: Record<string, unknown> | undefined
-    const provider = createOpenAICompatible({
+    const provider = createOpenAI({
       apiKey: "test-key",
-      baseURL: "https://example.test/openai/v1",
-      fetch: vi.fn(async (_url, init) => {
+      baseURL: "https://foundry.test/openai/v1",
+      fetch: vi.fn(async (input, init) => {
+        requestUrl = String(input)
         requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>
         return sseResponse([
-          completionChunk({ content: "The canvas is connected." }),
-          completionChunk({}, "stop"),
+          responseCreated(),
+          {
+            item: { id: "msg-1", phase: "final_answer", type: "message" },
+            output_index: 0,
+            type: "response.output_item.added",
+          },
+          {
+            delta: "Done.",
+            item_id: "msg-1",
+            type: "response.output_text.delta",
+          },
+          {
+            item: { id: "msg-1", phase: "final_answer", type: "message" },
+            output_index: 0,
+            type: "response.output_item.done",
+          },
+          responseCompleted(),
         ])
       }),
       name: "azure-foundry-test",
     })
     const result = streamText({
-      messages: [
-        { content: "Inspect the canvas", role: "user" },
-        {
-          content: [
-            {
-              text: "I should verify the bridge first.",
-              type: "reasoning",
-            },
-            {
-              input: {},
-              toolCallId: "call-1",
-              toolName: "server_info",
-              type: "tool-call",
-            },
-          ],
-          role: "assistant",
-        },
-        {
-          content: [
-            {
-              output: { type: "json", value: { connected: true } },
-              toolCallId: "call-1",
-              toolName: "server_info",
-              type: "tool-result",
-            },
-          ],
-          role: "tool",
-        },
-      ],
-      model: provider.chatModel("Kimi-K2.6"),
+      model: provider.responses("gpt-5.5"),
+      prompt: "Create a design",
     })
 
-    await result.consumeStream()
+    await expect(result.text).resolves.toBe("Done.")
+    expect(requestUrl).toBe("https://foundry.test/openai/v1/responses")
+    expect(requestUrl).not.toContain("api-version")
+    expect(requestBody).toMatchObject({ model: "gpt-5.5", stream: true })
+  })
 
-    const messages = requestBody?.messages as Array<Record<string, unknown>>
-    expect(messages[1]).toMatchObject({
-      reasoning_content: "I should verify the bridge first.",
-      role: "assistant",
+  it("converts streamed Responses function calls into AI SDK tool calls", async () => {
+    const provider = createOpenAI({
+      apiKey: "test-key",
+      baseURL: "https://foundry.test/openai/v1",
+      fetch: vi.fn(async () =>
+        sseResponse([
+          responseCreated(),
+          {
+            item: {
+              arguments: "",
+              call_id: "call-1",
+              id: "fc-1",
+              name: "server_info",
+              namespace: null,
+              type: "function_call",
+            },
+            output_index: 0,
+            type: "response.output_item.added",
+          },
+          {
+            delta: "{}",
+            item_id: "fc-1",
+            output_index: 0,
+            type: "response.function_call_arguments.delta",
+          },
+          {
+            item: {
+              arguments: "{}",
+              call_id: "call-1",
+              id: "fc-1",
+              name: "server_info",
+              namespace: null,
+              status: "completed",
+              type: "function_call",
+            },
+            output_index: 0,
+            type: "response.output_item.done",
+          },
+          responseCompleted(),
+        ])
+      ),
+      name: "azure-foundry-test",
     })
-    expect(messages[1]?.tool_calls).toEqual([
-      {
-        function: { arguments: "{}", name: "server_info" },
-        id: "call-1",
-        type: "function",
-      },
-    ])
+    const result = streamText({
+      model: provider.responses("gpt-5.5"),
+      prompt: "Inspect the canvas",
+    })
+    const toolCalls: Array<{ input: unknown; toolName: string }> = []
+
+    for await (const part of result.fullStream) {
+      if (part.type === "tool-call") {
+        toolCalls.push({ input: part.input, toolName: part.toolName })
+      }
+    }
+
+    expect(toolCalls).toEqual([{ input: {}, toolName: "server_info" }])
   })
 })

@@ -8,10 +8,12 @@ Next.js agent service, and changes the editable canvas through Designer MCP.
 
 - Node.js 24 or newer
 - Bun 1.3.14
-- An Azure Foundry API key for the deployed Kimi model
+- An Azure Foundry `gpt-5.5` deployment with either Microsoft Entra access or
+  an Azure OpenAI API key
 
-This MVP calls the Azure Foundry OpenAI-compatible endpoint directly. It uses
-the `Kimi-K2.6` Chat Completions deployment and does not require AI Gateway.
+This MVP calls Azure Foundry's GA `/openai/v1/responses` endpoint directly. It
+uses the `gpt-5.5` Responses deployment and does not require an `api-version`
+query parameter or AI Gateway.
 
 ## Run the AI design flow
 
@@ -28,9 +30,12 @@ cp apps/agent/.env.example apps/agent/.env.local
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Set `OPENAI_API_KEY` in `apps/agent/.env.local`. The example environment file
-already contains the Azure Foundry inference base URL and Kimi deployment name.
-Then start the editor, Eve service, and Designer MCP server together:
+For local Microsoft Entra authentication, run `az login` and leave
+`AZURE_OPENAI_API_KEY` and `OPENAI_API_KEY` empty. To use key authentication,
+set either key in `apps/agent/.env.local`; the Azure-specific variable takes
+precedence. The example environment file already contains the Azure Foundry v1
+base URL, token scope, and deployment name. Then start the editor, Eve service,
+and Designer MCP server together:
 
 ```bash
 bun run dev
@@ -54,7 +59,8 @@ Next.js service without buffering the streamed response. Set
 - Creates one editable 1080 × 1080 Instagram design per request.
 - Uses text, shapes, gradients, effects, and Iconify vector icons.
 - Places a new frame 120 px to the right of existing top-level frames.
-- Reviews one preview and applies at most one correction pass.
+- Validates design fundamentals before canvas mutation.
+- Reviews the exported preview and applies at most two correction passes.
 - Keeps already-applied canvas changes if a generation is cancelled.
 - Starts a fresh chat session after a browser refresh.
 - Exposes only the bounded Designer MCP workflow; Eve shell, filesystem, and
@@ -100,9 +106,11 @@ before `next build` so `next start` can proxy to the local production runtime.
 Configure these server-side variables on `designer-agent` before using chat:
 
 ```text
-OPENAI_API_KEY=<Azure Foundry API key>
-OPENAI_BASE_URL=https://sarvakritarun-0891-resource.services.ai.azure.com/openai/v1
-AZURE_AI_DEPLOYMENT=Kimi-K2.6
+AZURE_OPENAI_API_KEY=<optional Azure Foundry API key>
+OPENAI_API_KEY=<optional legacy key variable>
+OPENAI_BASE_URL=https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1
+AZURE_AI_DEPLOYMENT=gpt-5.5
+AZURE_OPENAI_TOKEN_SCOPE=https://ai.azure.com/.default
 DESIGNER_MCP_URL=https://mcp.designer.sarvakrit.com/mcp
 EVE_ALLOW_ANONYMOUS=true
 ```
