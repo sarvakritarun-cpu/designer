@@ -1,7 +1,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -17,6 +16,7 @@ import {
   MessagePartPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
+  useAuiState,
 } from "@assistant-ui/react"
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown"
 import {
@@ -57,7 +57,7 @@ const ASSISTANT_PART_GROUPING = groupPartByType({
   "standalone-tool-call": [],
 })
 
-function ActivityGroup({
+export function ActivityGroup({
   children,
   running,
   stepCount,
@@ -68,28 +68,15 @@ function ActivityGroup({
   stepCount: number
   waitingForApproval: boolean
 }) {
-  const detailsRef = useRef<HTMLDetailsElement>(null)
-  const initializedRef = useRef(false)
-  const previousRunningRef = useRef(false)
-
-  useEffect(() => {
-    const details = detailsRef.current
-    if (!details) {
-      return
-    }
-
-    if (!initializedRef.current || previousRunningRef.current !== running) {
-      details.open = running
-      initializedRef.current = true
-    }
-
-    previousRunningRef.current = running
-  }, [running])
+  // Use the turn status only for the initial state. Streaming part transitions
+  // must not override the user's disclosure choice.
+  const [open, setOpen] = useState(running)
 
   return (
     <details
       className="group/activity my-2 overflow-hidden rounded-editor-section border border-editor-border bg-editor-surface/65"
-      ref={detailsRef}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      open={open}
     >
       <summary className="cursor-pointer list-none px-3 py-2.5 marker:hidden">
         <Marker render={<span />} role={running ? "status" : undefined}>
@@ -457,6 +444,12 @@ export function AssistantTextPart() {
 }
 
 function AssistantMessage() {
+  const messageStatus = useAuiState((state) => state.message.status)
+  const running =
+    messageStatus?.type === "running" ||
+    messageStatus?.type === "requires-action"
+  const waitingForApproval = messageStatus?.type === "requires-action"
+
   return (
     <MessagePrimitive.Root className="px-4 py-3">
       <div className="flex items-start gap-2.5">
@@ -473,14 +466,9 @@ function AssistantMessage() {
                 case "group-activity":
                   return (
                     <ActivityGroup
-                      running={
-                        part.status.type === "running" ||
-                        part.status.type === "requires-action"
-                      }
+                      running={running}
                       stepCount={part.indices.length}
-                      waitingForApproval={
-                        part.status.type === "requires-action"
-                      }
+                      waitingForApproval={waitingForApproval}
                     >
                       {children}
                     </ActivityGroup>

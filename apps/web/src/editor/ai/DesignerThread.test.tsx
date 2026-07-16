@@ -22,6 +22,7 @@ import type {
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+  ActivityGroup,
   AssistantTextPart,
   ReasoningPart,
   ToolProgress,
@@ -61,6 +62,59 @@ function toolProps(
     ...overrides,
   }
 }
+
+describe("ActivityGroup", () => {
+  it("does not reopen after the user collapses it during streaming", async () => {
+    const { container, rerender } = render(
+      <ActivityGroup running stepCount={1} waitingForApproval={false}>
+        <div>Planning</div>
+      </ActivityGroup>
+    )
+    const details = container.querySelector("details")
+
+    await waitFor(() => expect(details?.open).toBe(true))
+    fireEvent.click(screen.getByText("Designing your canvas…"))
+    await waitFor(() => expect(details?.open).toBe(false))
+
+    rerender(
+      <ActivityGroup running={false} stepCount={1} waitingForApproval={false}>
+        <div>Planning</div>
+      </ActivityGroup>
+    )
+    rerender(
+      <ActivityGroup running stepCount={2} waitingForApproval={false}>
+        <div>Planning</div>
+        <div>Editing</div>
+      </ActivityGroup>
+    )
+
+    expect(details?.open).toBe(false)
+  })
+
+  it("does not close after the user expands a settled activity rail", async () => {
+    const { container, rerender } = render(
+      <ActivityGroup running={false} stepCount={2} waitingForApproval={false}>
+        <div>Planning</div>
+        <div>Editing</div>
+      </ActivityGroup>
+    )
+    const details = container.querySelector("details")
+
+    expect(details?.open).toBe(false)
+    fireEvent.click(screen.getByText("Design work completed · 2 steps"))
+    await waitFor(() => expect(details?.open).toBe(true))
+
+    rerender(
+      <ActivityGroup running stepCount={3} waitingForApproval={false}>
+        <div>Planning</div>
+        <div>Editing</div>
+        <div>Reviewing</div>
+      </ActivityGroup>
+    )
+
+    expect(details?.open).toBe(true)
+  })
+})
 
 describe("ReasoningPart", () => {
   it("keeps streamed reasoning behind progressive disclosure", async () => {
