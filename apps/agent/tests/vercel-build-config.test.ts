@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs"
+
+import { describe, expect, it } from "vitest"
+
+describe("Vercel agent build configuration", () => {
+  it("always regenerates Eve's Vercel service output", () => {
+    const turboConfig = JSON.parse(
+      readFileSync(new URL("../turbo.json", import.meta.url), "utf8")
+    ) as {
+      extends?: string[]
+      tasks?: { build?: { cache?: boolean } }
+    }
+
+    expect(turboConfig.extends).toEqual(["//"])
+    expect(turboConfig.tasks?.build?.cache).toBe(false)
+  })
+
+  it("uses the Vercel-aware build entrypoint", () => {
+    const packageJson = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8")
+    ) as { scripts?: { build?: string } }
+    const buildScript = readFileSync(
+      new URL("../scripts/build.mjs", import.meta.url),
+      "utf8"
+    )
+
+    expect(packageJson.scripts?.build).toBe("node scripts/build.mjs")
+    expect(buildScript).toContain("if (!process.env.VERCEL)")
+    expect(buildScript).toContain('run("next", ["build"])')
+  })
+})
