@@ -94,12 +94,26 @@ Configure these server-side variables on `designer-agent` before using chat:
 OPENAI_API_KEY=<Azure Foundry API key>
 OPENAI_BASE_URL=https://sarvakritarun-0891-resource.services.ai.azure.com/openai/v1
 AZURE_AI_DEPLOYMENT=Kimi-K2.6
-DESIGNER_MCP_URL=<HTTPS URL reachable from Vercel>
+DESIGNER_MCP_URL=https://mcp.designer.sarvakrit.com/mcp
+EVE_ALLOW_ANONYMOUS=true
 ```
 
 `DESIGNER_MCP_URL=http://127.0.0.1:7631/mcp` is only valid for local
 development. A Vercel deployment cannot reach the MCP server on a developer
 machine through that address.
+
+Configure these build-time variables on `designer-web`:
+
+```text
+VITE_AI_ASSISTANT_DOCK_ENABLED=true
+VITE_AGENT_MCP_BRIDGE_ENABLED=true
+VITE_AGENT_MCP_BRIDGE_URL=https://mcp.designer.sarvakrit.com
+```
+
+The browser bridge value is the service origin because the client appends
+`/agent-bridge/*`. Eve uses the separate `/mcp` endpoint. Set
+`EVE_ALLOW_ANONYMOUS=false` to disable public browser sessions without a code
+change.
 
 Deploy the agent from the repository root:
 
@@ -109,10 +123,11 @@ vercel deploy --prod
 
 ## MVP deployment boundary
 
-The current MVP intentionally has no end-user authentication and is meant for
-a trusted internal environment. Do not expose the MCP service without an
-appropriate network boundary. Authentication, tenant isolation, durable chat
-recovery, asset generation, and publishing are outside this MVP.
+The current MVP intentionally enables anonymous Eve sessions when
+`EVE_ALLOW_ANONYMOUS=true` and is meant for a trusted internal environment.
+Do not expose the agent or MCP service without an appropriate network
+boundary. Authentication, tenant isolation, durable chat recovery, asset
+generation, and publishing are outside this MVP.
 
 For a trusted production-like host, build and start both the Next.js gateway
 and its compiled Eve runtime with:
