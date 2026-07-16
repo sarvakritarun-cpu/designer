@@ -29,6 +29,90 @@ const clients: Client[] = []
 const servers: Awaited<ReturnType<typeof createConnectedServer>>[] = []
 const tempDirs: string[] = []
 
+const socialPostIntent = {
+  audience: "People celebrating Labour Day",
+  contentHierarchy: ["Happy Labour Day", "Honor every contribution"],
+  focalPoint: "The Labour Day headline",
+  layoutStrategy: "editorial",
+  primaryMessage: "Happy Labour Day",
+  purpose: "Create a celebratory social post",
+  tone: ["bold", "respectful"],
+}
+
+function socialPostRoot() {
+  return {
+    children: [
+      {
+        height: 180,
+        props: {
+          fills: [
+            {
+              color: { b: 1, g: 1, r: 1 },
+              type: "SOLID",
+            },
+          ],
+          fontFamily: "Montserrat",
+          fontSize: 104,
+          fontWeight: 700,
+          text: "HAPPY LABOUR DAY",
+          textAutoResize: "HEIGHT",
+        },
+        type: "TEXT",
+        width: 860,
+        x: 96,
+        y: 120,
+      },
+      {
+        height: 80,
+        props: {
+          fills: [
+            {
+              color: { b: 0.9, g: 0.9, r: 0.9 },
+              type: "SOLID",
+            },
+          ],
+          fontFamily: "Inter",
+          fontSize: 34,
+          text: "Honor every contribution.",
+          textAutoResize: "HEIGHT",
+        },
+        type: "TEXT",
+        width: 680,
+        x: 96,
+        y: 420,
+      },
+      {
+        height: 260,
+        props: {
+          fills: [
+            {
+              color: { b: 0.2, g: 0.45, r: 0.9 },
+              type: "SOLID",
+            },
+          ],
+        },
+        type: "RECTANGLE",
+        width: 620,
+        x: 96,
+        y: 620,
+      },
+    ],
+    height: 1080,
+    props: {
+      clipsContent: true,
+      fills: [
+        {
+          color: { b: 0.14, g: 0.1, r: 0.08 },
+          type: "SOLID",
+        },
+      ],
+      name: "Generated social post",
+    },
+    type: "FRAME",
+    width: 1080,
+  }
+}
+
 async function createConnectedServer(sessions?: BridgeSessionManager) {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair()
@@ -145,7 +229,7 @@ describe("agent MCP Phase 1 server", () => {
   })
 
   it("keeps Phase 7 tool names stable", () => {
-    expect(PHASE_7_TOOL_NAMES).toEqual(["render_design"])
+    expect(PHASE_7_TOOL_NAMES).toEqual(["validate_design", "render_design"])
   })
 
   it("keeps Phase 8 creative tool names stable", () => {
@@ -539,6 +623,7 @@ describe("agent MCP Phase 1 server", () => {
   })
 
   it("forwards render_design to the active editor bridge session", async () => {
+    const root = socialPostRoot()
     const sessions = new BridgeSessionManager()
     sessions.activate(
       "session_1",
@@ -548,30 +633,7 @@ describe("agent MCP Phase 1 server", () => {
           method: "agent.render_design",
           params: {
             parentId: "page_1",
-            root: {
-              children: [
-                {
-                  props: { text: "Hello" },
-                  type: "TEXT",
-                  x: 16,
-                  y: 20,
-                },
-                {
-                  children: [
-                    {
-                      height: 32,
-                      type: "STAR",
-                      width: 32,
-                    },
-                  ],
-                  type: "GROUP",
-                },
-              ],
-              height: 240,
-              props: { name: "Generated" },
-              type: "FRAME",
-              width: 320,
-            },
+            root,
           },
         })
         return {
@@ -598,36 +660,14 @@ describe("agent MCP Phase 1 server", () => {
     const client = clients[0]
     const result = await client.callTool({
       arguments: {
+        intent: socialPostIntent,
         parentId: "page_1",
-        root: {
-          children: [
-            {
-              props: { text: "Hello" },
-              type: "TEXT",
-              x: 16,
-              y: 20,
-            },
-            {
-              children: [
-                {
-                  height: 32,
-                  type: "STAR",
-                  width: 32,
-                },
-              ],
-              type: "GROUP",
-            },
-          ],
-          height: 240,
-          props: { name: "Generated" },
-          type: "FRAME",
-          width: 320,
-        },
+        root,
       },
       name: "render_design",
     })
 
-    expect(result.structuredContent).toEqual({
+    expect(result.structuredContent).toMatchObject({
       canUndoAfter: true,
       canUndoBefore: false,
       createdNodeIds: ["node_1", "node_2", "node_3", "node_4"],
@@ -638,6 +678,61 @@ describe("agent MCP Phase 1 server", () => {
       sceneVersionBefore: 4,
       selectedIds: ["node_1"],
       success: true,
+      qualityReport: {
+        passed: true,
+        profile: "social-post",
+      },
+    })
+  })
+
+  it("validates a design locally without requiring an editor bridge", async () => {
+    const server = await createConnectedServer()
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: {
+        intent: socialPostIntent,
+        root: socialPostRoot(),
+      },
+      name: "validate_design",
+    })
+
+    expect(result.structuredContent).toMatchObject({
+      issues: [],
+      passed: true,
+      profile: "social-post",
+      score: 100,
+    })
+  })
+
+  it("blocks a failed design before sending a mutation to the editor", async () => {
+    let mutationRequested = false
+    const sessions = new BridgeSessionManager()
+    sessions.activate(
+      "session_1",
+      () => {},
+      async () => {
+        mutationRequested = true
+        throw new Error("quality gate should block this request")
+      }
+    )
+    const root = socialPostRoot()
+    root.props.clipsContent = false
+    root.children[0].props.fontSize = 30
+
+    const server = await createConnectedServer(sessions)
+    servers.push(server)
+    const client = clients[0]
+    const result = await client.callTool({
+      arguments: { intent: socialPostIntent, root },
+      name: "render_design",
+    })
+
+    expect(mutationRequested).toBe(false)
+    expect(result.structuredContent).toMatchObject({
+      error: { code: "DESIGN_QUALITY_FAILED" },
+      ok: false,
+      qualityReport: { passed: false },
     })
   })
 
