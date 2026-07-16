@@ -55,6 +55,10 @@
   --color-editor-surface: var(--editor-surface);
   --color-editor-panel: var(--editor-panel);
   --color-editor-canvas: var(--editor-canvas);
+  --color-editor-window-close: var(--editor-window-close);
+  --color-editor-window-minimize: var(--editor-window-minimize);
+  --color-editor-window-maximize: var(--editor-window-maximize);
+  --color-editor-window-icon: var(--editor-window-icon);
   --color-agent-system: var(--agent-system);
   --color-agent-inspect: var(--agent-inspect);
   --color-agent-search: var(--agent-search);
@@ -137,6 +141,10 @@
   --editor-selection: rgba(28, 28, 28, 0.08);
   --editor-shadow-panel: rgba(0, 0, 0, 0.1) 0px 4px 12px;
   --editor-shadow-popover: rgba(0, 0, 0, 0.1) 0px 4px 12px;
+  --editor-window-close: #ff5f57;
+  --editor-window-minimize: #febc2e;
+  --editor-window-maximize: #28c840;
+  --editor-window-icon: rgba(0, 0, 0, 0.65);
   --agent-system: #5f5f5d;
   --agent-inspect: #0369a1;
   --agent-search: #7c3aed;
@@ -198,6 +206,10 @@
   --editor-selection: rgba(247, 244, 237, 0.15);
   --editor-shadow-panel: rgba(0, 0, 0, 0.3) 0px 10px 40px;
   --editor-shadow-popover: rgba(0, 0, 0, 0.4) 0px 4px 20px;
+  --editor-window-close: #ff5f57;
+  --editor-window-minimize: #febc2e;
+  --editor-window-maximize: #28c840;
+  --editor-window-icon: rgba(0, 0, 0, 0.65);
   --agent-system: #a19e95;
   --agent-inspect: #7dd3fc;
   --agent-search: #c4b5fd;

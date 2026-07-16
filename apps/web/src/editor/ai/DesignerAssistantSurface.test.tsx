@@ -92,14 +92,6 @@ vi.mock("@assistant-ui/react", async () => {
   }
 })
 
-vi.mock("@/agent/AgentConnectionStatus", async () => {
-  const React = await import("react")
-  return {
-    AgentConnectionStatus: () =>
-      React.createElement("span", null, "Agent connected"),
-  }
-})
-
 vi.mock("./DesignerThread", async () => {
   const React = await import("react")
   return {
@@ -123,6 +115,8 @@ describe("DesignerAssistantSurface", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open Designer AI" }))
     expect(screen.getByTestId("assistant-modal")).toBeTruthy()
+    expect(screen.queryByText("Designer AI")).toBeNull()
+    expect(screen.queryByRole("status")).toBeNull()
 
     fireEvent.click(screen.getByRole("button", { name: "Expand assistant" }))
     expect(screen.queryByTestId("assistant-modal")).toBeNull()

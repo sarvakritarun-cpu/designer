@@ -178,7 +178,7 @@ function ToolStatusIcon({
     return <CircleAlert className="size-3.5 text-destructive" />
   }
   if (complete) {
-    return <Check className="size-3.5 text-emerald-500" />
+    return <Check className="size-3.5 text-agent-export" />
   }
   if (running) {
     return (
@@ -197,10 +197,10 @@ function ToolActivityDetails({
 }) {
   return (
     <div className="mr-1 ml-7 rounded-editor-control border border-editor-border bg-editor-panel/70 p-2">
-      <div className="mb-1 text-[10px] font-medium tracking-wide text-editor-text-muted uppercase">
+      <div className="mb-1 text-ui-meta font-medium text-editor-text-muted uppercase">
         {getEffectiveToolName(toolName, args)}
       </div>
-      <pre className="max-h-40 overflow-auto font-mono text-[10px] leading-relaxed whitespace-pre-wrap text-editor-text-muted">
+      <pre className="max-h-40 overflow-auto font-mono text-ui-meta leading-relaxed whitespace-pre-wrap text-editor-text-muted">
         {formatToolInputSummary(args)}
       </pre>
     </div>
@@ -252,7 +252,7 @@ function ApprovalCard({
               : "Canvas action approved"
 
   return (
-    <div className="my-2 ml-0.5 rounded-editor-section border border-agent-review/35 bg-agent-review/6 p-3 shadow-sm">
+    <div className="my-2 ml-0.5 rounded-editor-section border border-agent-review/35 bg-agent-review/6 p-3">
       <div className="flex items-start gap-2.5">
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-agent-review/12 text-agent-review">
           {approvalPending ? (
@@ -286,7 +286,7 @@ function ApprovalCard({
           {approvalPending ? (
             <div className="mt-3 flex gap-2">
               <button
-                className="h-7 rounded-full bg-primary px-3 text-ui-control font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-7 rounded-full bg-editor-text px-3 text-ui-control font-medium text-editor-panel transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => respond(true)}
                 type="button"
               >
@@ -303,7 +303,7 @@ function ApprovalCard({
           ) : (
             <div className="mt-3 flex items-center gap-1.5 text-ui-control text-editor-text-muted">
               {approvalApproved ? (
-                <ShieldCheck className="size-3.5 text-emerald-500" />
+                <ShieldCheck className="size-3.5 text-agent-export" />
               ) : (
                 <ShieldX className="size-3.5" />
               )}
@@ -422,7 +422,7 @@ export function ToolProgress({
 function UserMessage() {
   return (
     <MessagePrimitive.Root className="flex justify-end px-4 py-2">
-      <div className="text-ui-body max-w-[88%] rounded-2xl rounded-br-md border border-editor-border bg-editor-control-active px-3.5 py-2.5 text-editor-text shadow-sm">
+      <div className="text-ui-body max-w-[88%] rounded-editor-section rounded-br-editor-control border border-editor-border bg-editor-control-active px-3.5 py-2.5 text-editor-text">
         <MessagePrimitive.Parts />
       </div>
     </MessagePrimitive.Root>
@@ -452,77 +452,72 @@ function AssistantMessage() {
 
   return (
     <MessagePrimitive.Root className="px-4 py-3">
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-button-inset">
-          <Sparkles className="size-3.5" />
-        </span>
-        <div className="text-ui-body min-w-0 flex-1 leading-relaxed text-editor-text">
-          <MessagePrimitive.GroupedParts
-            groupBy={ASSISTANT_PART_GROUPING}
-            indicator="empty"
-          >
-            {({ part, children }) => {
-              switch (part.type) {
-                case "group-activity":
-                  return (
-                    <ActivityGroup
-                      running={running}
-                      stepCount={part.indices.length}
-                      waitingForApproval={waitingForApproval}
-                    >
-                      {children}
-                    </ActivityGroup>
-                  )
-                case "reasoning":
-                  return <ReasoningPart {...part} />
-                case "tool-call":
-                  return part.toolUI ?? <ToolProgress {...part} />
-                case "text":
-                  return <AssistantTextPart />
-                case "image":
-                  return <MessagePartPrimitive.Image />
-                case "indicator":
-                  return (
-                    <Marker className="my-2" role="status">
-                      <MarkerIcon className="bg-agent-edit/10 text-agent-edit">
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      </MarkerIcon>
-                      <MarkerContent className="agent-shimmer">
-                        Getting started…
-                      </MarkerContent>
-                    </Marker>
-                  )
-                default:
-                  return null
-              }
-            }}
-          </MessagePrimitive.GroupedParts>
-          <MessagePrimitive.Error>
-            <div className="text-ui-small mt-3 flex gap-2 rounded-editor-section border border-destructive/20 bg-destructive/8 p-3 text-destructive">
-              <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                Designer AI stopped unexpectedly. Send your request again to
-                continue from the current canvas.
-              </span>
-            </div>
-          </MessagePrimitive.Error>
-          <ActionBarPrimitive.Root
-            autohide="not-last"
-            className="mt-2 flex min-h-7 items-center"
-            hideWhenRunning
-          >
-            <ActionBarPrimitive.Copy asChild>
-              <button
-                aria-label="Copy response"
-                className="grid size-7 place-items-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-hover hover:text-editor-text"
-                title="Copy response"
-                type="button"
-              >
-                <Copy className="size-3.5" />
-              </button>
-            </ActionBarPrimitive.Copy>
-          </ActionBarPrimitive.Root>
-        </div>
+      <div className="text-ui-body min-w-0 leading-relaxed text-editor-text">
+        <MessagePrimitive.GroupedParts
+          groupBy={ASSISTANT_PART_GROUPING}
+          indicator="empty"
+        >
+          {({ part, children }) => {
+            switch (part.type) {
+              case "group-activity":
+                return (
+                  <ActivityGroup
+                    running={running}
+                    stepCount={part.indices.length}
+                    waitingForApproval={waitingForApproval}
+                  >
+                    {children}
+                  </ActivityGroup>
+                )
+              case "reasoning":
+                return <ReasoningPart {...part} />
+              case "tool-call":
+                return part.toolUI ?? <ToolProgress {...part} />
+              case "text":
+                return <AssistantTextPart />
+              case "image":
+                return <MessagePartPrimitive.Image />
+              case "indicator":
+                return (
+                  <Marker className="my-2" role="status">
+                    <MarkerIcon className="bg-agent-edit/10 text-agent-edit">
+                      <LoaderCircle className="size-3.5 animate-spin" />
+                    </MarkerIcon>
+                    <MarkerContent className="agent-shimmer">
+                      Getting started…
+                    </MarkerContent>
+                  </Marker>
+                )
+              default:
+                return null
+            }
+          }}
+        </MessagePrimitive.GroupedParts>
+        <MessagePrimitive.Error>
+          <div className="text-ui-small mt-3 flex gap-2 rounded-editor-section border border-destructive/20 bg-destructive/8 p-3 text-destructive">
+            <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              Designer AI stopped unexpectedly. Send your request again to
+              continue from the current canvas.
+            </span>
+          </div>
+        </MessagePrimitive.Error>
+        <ActionBarPrimitive.Root
+          autohide="not-last"
+          className="mt-2 flex min-h-7 items-center"
+          hideWhenRunning
+        >
+          <ActionBarPrimitive.Copy asChild>
+            <button
+              aria-label="Copy response"
+              className="grid size-7 place-items-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-hover hover:text-editor-text"
+              title="Copy response"
+              type="button"
+            >
+              <Copy className="size-3.5" />
+            </button>
+          </ActionBarPrimitive.Copy>
+        </ActionBarPrimitive.Root>
       </div>
     </MessagePrimitive.Root>
   )
@@ -532,7 +527,7 @@ function EmptyThread() {
   return (
     <ThreadPrimitive.Empty>
       <div className="flex min-h-full flex-col justify-center px-6 py-8">
-        <h2 className="text-lg font-semibold tracking-tight text-editor-text">
+        <h2 className="text-lg font-semibold text-editor-text">
           What should we design?
         </h2>
         <p className="text-ui-small mt-1 max-w-72 leading-relaxed text-editor-text-muted">
@@ -546,8 +541,8 @@ function EmptyThread() {
 
 function Composer() {
   return (
-    <div className="border-t border-editor-border bg-editor-panel/98 p-3 backdrop-blur-xl">
-      <ComposerPrimitive.Root className="relative rounded-[1.15rem] border border-editor-border bg-editor-control shadow-[0_6px_24px_-16px_rgba(0,0,0,0.24)] transition-[border-color,box-shadow] focus-within:border-editor-text-muted/45 focus-within:shadow-[0_10px_30px_-18px_rgba(0,0,0,0.32)]">
+    <div className="bg-editor-panel/98 p-3 backdrop-blur-xl">
+      <ComposerPrimitive.Root className="relative rounded-editor-section border-[0.5px] border-editor-border/60 bg-editor-control transition-colors focus-within:bg-editor-control-hover">
         <ComposerPrimitive.Input
           aria-label="Describe a design"
           className="text-ui-body max-h-32 min-h-12 w-full resize-none bg-transparent px-3.5 pt-3 pb-10 text-editor-text outline-none placeholder:text-editor-text-muted disabled:cursor-not-allowed disabled:opacity-60"
@@ -558,7 +553,7 @@ function Composer() {
           <ThreadPrimitive.If running>
             <ComposerPrimitive.Cancel
               aria-label="Stop generating"
-              className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-85"
+              className="flex size-7 items-center justify-center rounded-full bg-editor-text text-editor-panel transition-opacity hover:opacity-85"
             >
               <Square className="size-3 fill-current" />
             </ComposerPrimitive.Cancel>
@@ -566,7 +561,7 @@ function Composer() {
           <ThreadPrimitive.If running={false}>
             <ComposerPrimitive.Send
               aria-label="Send prompt"
-              className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground transition-[opacity,transform] hover:scale-105 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+              className="flex size-7 items-center justify-center rounded-full bg-editor-text text-editor-panel transition-[opacity,transform] hover:scale-105 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <SendHorizontal className="size-3.5" />
             </ComposerPrimitive.Send>
@@ -588,7 +583,7 @@ export function DesignerThread({
     <ApprovalErrorVersionContext.Provider value={approvalErrorVersion}>
       <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
         {error ? (
-          <div className="text-ui-small mx-3 mt-3 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-destructive">
+          <div className="text-ui-small mx-3 mt-3 flex items-start gap-2 rounded-editor-control border border-destructive/30 bg-destructive/10 p-2 text-destructive">
             <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
             <span className="min-w-0 flex-1">{error.message}</span>
           </div>
@@ -603,7 +598,7 @@ export function DesignerThread({
           />
           <ThreadPrimitive.ScrollToBottom
             aria-label="Scroll to latest message"
-            className="sticky bottom-2 mx-auto flex size-7 items-center justify-center rounded-full border border-editor-border bg-editor-panel text-muted-foreground shadow-sm hover:text-editor-text disabled:hidden"
+            className="sticky bottom-2 mx-auto flex size-7 items-center justify-center rounded-full border border-editor-border bg-editor-panel text-editor-text-muted shadow-button-inset hover:text-editor-text disabled:hidden"
           >
             <ArrowDown className="size-3.5" />
           </ThreadPrimitive.ScrollToBottom>
