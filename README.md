@@ -48,8 +48,9 @@ connected**, then submit a design prompt. The services use these defaults:
 | Designer MCP   | `http://127.0.0.1:7631/mcp` |
 | Browser bridge | `http://127.0.0.1:7631`     |
 
-The browser calls `/api/agent/eve/v1/*`. Next.js rewrites `/api/agent/*` to the
-Eve runtime path without needing a separate frontend proxy.
+The browser calls `/api/agent/eve/v1/*`. A streaming Next.js route forwards
+that stable browser contract to Eve's `/eve/v1/*` service routes without a
+separate frontend deployment.
 
 ## MVP behavior
 

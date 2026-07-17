@@ -14,14 +14,6 @@ const nextConfig: NextConfig = {
     }
     return config
   },
-  async rewrites() {
-    return [
-      {
-        source: "/api/agent/:path*",
-        destination: "/:path*",
-      },
-    ]
-  },
 }
 
 export default withEve(nextConfig)
