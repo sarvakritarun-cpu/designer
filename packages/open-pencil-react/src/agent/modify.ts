@@ -2566,6 +2566,44 @@ function ensureCoreToolParams(
   }
 }
 
+export function resolveAgentExportPageId(
+  editor: Editor,
+  nodeIds: string[],
+  fallbackPageId: string
+) {
+  const exportPageIds = new Set<string>()
+  for (const nodeId of nodeIds) {
+    let node = editor.graph.getNode(nodeId)
+    if (!node) {
+      throw new Error(`Cannot export missing node: ${nodeId}`)
+    }
+
+    const visitedNodeIds = new Set<string>()
+    while (node.type !== "CANVAS") {
+      if (!node.parentId || visitedNodeIds.has(node.id)) {
+        throw new Error(`Cannot resolve the page for export node: ${nodeId}`)
+      }
+      visitedNodeIds.add(node.id)
+
+      const parent = editor.graph.getNode(node.parentId)
+      if (!parent) {
+        throw new Error(`Cannot resolve the page for export node: ${nodeId}`)
+      }
+      node = parent
+    }
+    exportPageIds.add(node.id)
+  }
+
+  if (exportPageIds.size > 1) {
+    throw new Error("Export nodes must belong to the same page")
+  }
+
+  return (
+    (exportPageIds.values().next().value as string | undefined) ??
+    fallbackPageId
+  )
+}
+
 function createFigmaApi(editor: Editor) {
   const figma = new FigmaAPI(editor.graph)
   figma.setRenderer(editor.renderer)
@@ -2580,6 +2618,11 @@ function createFigmaApi(editor: Editor) {
     .filter((node): node is NonNullable<typeof node> => Boolean(node))
 
   figma.exportImage = async (nodeIds, options) => {
+    const pageId = resolveAgentExportPageId(
+      editor,
+      nodeIds,
+      figma.currentPageId
+    )
     const activeRenderer = editor.renderer
     const exportRenderer = activeRenderer
       ? { ck: activeRenderer.ck, renderer: activeRenderer }
@@ -2589,23 +2632,16 @@ function createFigmaApi(editor: Editor) {
     renderer.invalidateAllPictures()
     const restoreTextMeasurer = await renderer.prepareForExport(
       editor.graph,
-      figma.currentPageId,
+      pageId,
       nodeIds
     )
     try {
-      return renderNodesToImage(
-        ck,
-        renderer,
-        editor.graph,
-        figma.currentPageId,
-        nodeIds,
-        {
-          format: options.format ?? ("PNG" as RasterExportFormat),
-          quality: options.quality,
-          scale: options.scale ?? 1,
-          trimTransparent: false,
-        }
-      )
+      return renderNodesToImage(ck, renderer, editor.graph, pageId, nodeIds, {
+        format: options.format ?? ("PNG" as RasterExportFormat),
+        quality: options.quality,
+        scale: options.scale ?? 1,
+        trimTransparent: false,
+      })
     } finally {
       restoreTextMeasurer()
     }

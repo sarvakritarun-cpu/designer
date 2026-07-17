@@ -147,9 +147,10 @@ export function AIGenerationProvider({
     const current = stateRef.current
     if (statusRef.current !== "running") return
 
+    const focused = jumpToLatestAgentDesign(editor)
     endAgentViewportRun(editor)
 
-    if (!current.hasCanvasMutation) {
+    if (!current.hasCanvasMutation && !focused) {
       statusRef.current = "idle"
       setState(INITIAL_AI_GENERATION_STATE)
       return
@@ -158,7 +159,9 @@ export function AIGenerationProvider({
     statusRef.current = "complete"
     setState((value) => ({
       ...value,
+      followEnabled: focused ? true : value.followEnabled,
       ghostFading: false,
+      hasCanvasMutation: true,
       showGhost: false,
       status: "complete",
     }))
