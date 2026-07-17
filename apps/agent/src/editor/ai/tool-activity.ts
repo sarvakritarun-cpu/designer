@@ -134,6 +134,18 @@ const TOOL_PRESENTATIONS: Record<string, ToolActivityPresentation> = {
     icon: Shapes,
     runningLabel: "Adding an element",
   },
+  generate_vector_artwork: {
+    category: "create",
+    completeLabel: "Created custom vector artwork",
+    icon: Sparkles,
+    runningLabel: "Creating custom vector artwork",
+  },
+  import_svg_from_asset: {
+    category: "create",
+    completeLabel: "Placed editable vector artwork",
+    icon: ImagePlus,
+    runningLabel: "Placing editable vector artwork",
+  },
   import_svg: {
     category: "create",
     completeLabel: "Imported vector artwork",
@@ -257,6 +269,12 @@ const TOOL_PRESENTATIONS: Record<string, ToolActivityPresentation> = {
 }
 
 const RUNTIME_PRESENTATIONS: Record<string, ToolActivityPresentation> = {
+  load_skill: {
+    category: "system",
+    completeLabel: "Applied the design playbook",
+    icon: Library,
+    runningLabel: "Loading the design playbook",
+  },
   session_limit_continuation: {
     category: "system",
     completeLabel: "Continued the AI session",

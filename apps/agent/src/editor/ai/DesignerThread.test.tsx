@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { useState } from "react"
 import {
   cleanup,
   fireEvent,
@@ -9,31 +10,201 @@ import {
 } from "@testing-library/react"
 import {
   AssistantRuntimeProvider,
+  ComposerPrimitive,
   MessagePrimitive,
+  Suggestions,
   ThreadPrimitive,
+  useAui,
   useLocalRuntime,
 } from "@assistant-ui/react"
+import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 import type {
   ChatModelAdapter,
   ReasoningMessagePartProps,
   ThreadMessageLike,
   ToolCallMessagePartProps,
 } from "@assistant-ui/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
 import {
   ActivityGroup,
   AssistantTextPart,
+  DesignerDirectiveText,
+  DesignerSkillSuggestion,
+  DesignerThread,
   ReasoningPart,
   ToolProgress,
 } from "./DesignerThread"
+import { DesignerSkillProvider } from "./DesignerSkillContext"
+import { DESIGNER_SKILL_SUGGESTIONS } from "./designer-skills"
 import { formatToolInputSummary } from "./tool-input-summary"
 
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    }
+  )
+})
+
 afterEach(cleanup)
+afterAll(() => vi.unstubAllGlobals())
 
 const noOpAdapter: ChatModelAdapter = {
   async *run() {},
 }
+
+function DesignerThreadTestProvider() {
+  const runtime = useLocalRuntime(noOpAdapter)
+  const aui = useAui({
+    suggestions: Suggestions(DESIGNER_SKILL_SUGGESTIONS),
+  })
+  const [selectedSkillId, setSelectedSkillId] =
+    useState<GraphicDesignSkillId | null>(null)
+
+  return (
+    <AssistantRuntimeProvider aui={aui} runtime={runtime}>
+      <DesignerSkillProvider
+        selectedSkillId={selectedSkillId}
+        setSelectedSkillId={setSelectedSkillId}
+      >
+        <DesignerThread approvalErrorVersion={0} error={null} />
+      </DesignerSkillProvider>
+    </AssistantRuntimeProvider>
+  )
+}
+
+function DesignerSkillSuggestionTestProvider() {
+  const runtime = useLocalRuntime(noOpAdapter)
+  const aui = useAui({
+    suggestions: Suggestions(DESIGNER_SKILL_SUGGESTIONS),
+  })
+  const [selectedSkillId, setSelectedSkillId] =
+    useState<GraphicDesignSkillId | null>(null)
+
+  return (
+    <AssistantRuntimeProvider aui={aui} runtime={runtime}>
+      <DesignerSkillProvider
+        selectedSkillId={selectedSkillId}
+        setSelectedSkillId={setSelectedSkillId}
+      >
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Suggestions
+            components={{ Suggestion: DesignerSkillSuggestion }}
+          />
+          <ComposerPrimitive.Root>
+            <ComposerPrimitive.Input aria-label="Test design prompt" />
+          </ComposerPrimitive.Root>
+          <output data-testid="selected-skill">{selectedSkillId}</output>
+        </ThreadPrimitive.Root>
+      </DesignerSkillProvider>
+    </AssistantRuntimeProvider>
+  )
+}
+
+describe("Designer skill discovery", () => {
+  it("selects a suggested skill and fills the composer", async () => {
+    render(<DesignerSkillSuggestionTestProvider />)
+
+    fireEvent.click(screen.getByText("Logo design"))
+
+    await waitFor(() =>
+      expect(
+        screen.getByDisplayValue("Create a distinctive logo for my brand")
+      ).toBeTruthy()
+    )
+    expect(screen.getByTestId("selected-skill").textContent).toBe("logo-design")
+  })
+
+  it("selects a skill from the Assistant UI slash-command popover", async () => {
+    render(<DesignerThreadTestProvider />)
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose a design skill" })
+    )
+    fireEvent.click(await screen.findByText("Marketing creative"))
+
+    expect(
+      screen.getByRole("button", { name: "Clear Marketing creative skill" })
+    ).toBeTruthy()
+  })
+
+  it("shows and moves a visible active option with keyboard navigation", async () => {
+    render(<DesignerThreadTestProvider />)
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose a design skill" })
+    )
+    const input = screen.getByRole("textbox", { name: "Describe a design" })
+    const options = await screen.findAllByRole("option")
+
+    expect(options[0]?.getAttribute("data-highlighted")).toBe("")
+    expect(options[0]?.getAttribute("aria-selected")).toBe("true")
+
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+
+    await waitFor(() => {
+      expect(options[1]?.getAttribute("data-highlighted")).toBe("")
+      expect(options[1]?.getAttribute("aria-selected")).toBe("true")
+      expect(input.getAttribute("aria-activedescendant")).toBe(options[1]?.id)
+    })
+
+    fireEvent.keyDown(input, { key: "Enter" })
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Clear Logo design skill" })
+      ).toBeTruthy()
+    )
+    expect(screen.queryByRole("listbox", { name: "Design skills" })).toBeNull()
+  })
+
+  it("uses the keyboard active treatment for mouse navigation too", async () => {
+    render(<DesignerThreadTestProvider />)
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose a design skill" })
+    )
+    const marketingOption = await screen.findByRole("option", {
+      name: /Marketing creative/,
+    })
+    fireEvent.mouseMove(marketingOption)
+
+    await waitFor(() => {
+      expect(marketingOption.getAttribute("data-highlighted")).toBe("")
+      expect(marketingOption.getAttribute("aria-selected")).toBe("true")
+    })
+  })
+
+  it("renders a persisted skill directive as a user-message chip", () => {
+    render(
+      <DesignerDirectiveText
+        status={{ type: "complete" }}
+        text={":command[Logo design]{name=logo-design}\nCreate a school logo"}
+        type="text"
+      />
+    )
+
+    const skillChip = screen.getByLabelText("Design skill: Logo design")
+    expect(skillChip.textContent).toBe("Logo design")
+    expect(skillChip.className).toContain("border-editor-border")
+    expect(skillChip.className).toContain("bg-editor-control")
+    expect(skillChip.className).not.toContain("agent-create")
+    expect(screen.getByText("Create a school logo")).toBeTruthy()
+    expect(screen.queryByText(/:command\[/)).toBeNull()
+  })
+})
 
 function reasoningProps(
   text: string,

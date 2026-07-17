@@ -31,6 +31,8 @@ const EXPECTED_DESIGNER_TOOLS = [
   "set_blend",
   "set_effects",
   "set_image_fill",
+  "generate_vector_artwork",
+  "import_svg_from_asset",
   "import_svg",
   "insert_icon",
   "fetch_icons",
@@ -80,6 +82,13 @@ describe("Designer tool activity presentation", () => {
     ).toMatchObject({
       category: "system",
       runningLabel: "Continuing the AI session",
+    })
+  })
+
+  it("presents Eve skill loading as stable runtime activity", () => {
+    expect(getToolActivityPresentation("load_skill")).toMatchObject({
+      category: "system",
+      completeLabel: "Applied the design playbook",
     })
   })
 

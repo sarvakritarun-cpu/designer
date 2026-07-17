@@ -245,6 +245,8 @@ describe("agent MCP Phase 1 server", () => {
       "set_blend",
       "set_effects",
       "set_image_fill",
+      "set_image_fill_from_asset",
+      "import_svg_from_asset",
       "import_svg",
       "insert_icon",
       "fetch_icons",

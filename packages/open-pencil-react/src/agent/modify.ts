@@ -37,7 +37,13 @@ import {
   type RasterExportFormat,
 } from "@open-pencil/core/io"
 import { ALL_TOOLS, type ParamDef, type ToolDef } from "@open-pencil/core/tools"
+import {
+  getDesignerAssetContentPath,
+  ImportSvgFromAssetInputSchema,
+  SetImageFillFromAssetInputSchema,
+} from "@workspace/agent-contracts"
 import type { CanvasKit } from "canvaskit-wasm"
+import svgpath from "svgpath"
 
 import {
   createAgentBridgeErrorResponse,
@@ -45,6 +51,7 @@ import {
   type AgentBridgeRequest,
   type AgentBridgeResponse,
 } from "./protocol"
+import { focusAgentSelection } from "./viewport"
 
 type AgentBridgeParams = Record<string, unknown>
 
@@ -1961,14 +1968,6 @@ function ensureBatchUpdateParams(
   return { ok: true, operations }
 }
 
-function focusAgentSelection(editor: Editor) {
-  try {
-    editor.zoomToSelection()
-  } catch {
-    // Viewport focus is best-effort and must never invalidate committed work.
-  }
-}
-
 export function handleAgentCreateNode(
   editor: Editor,
   request: AgentBridgeRequest
@@ -2567,6 +2566,44 @@ function ensureCoreToolParams(
   }
 }
 
+export function resolveAgentExportPageId(
+  editor: Editor,
+  nodeIds: string[],
+  fallbackPageId: string
+) {
+  const exportPageIds = new Set<string>()
+  for (const nodeId of nodeIds) {
+    let node = editor.graph.getNode(nodeId)
+    if (!node) {
+      throw new Error(`Cannot export missing node: ${nodeId}`)
+    }
+
+    const visitedNodeIds = new Set<string>()
+    while (node.type !== "CANVAS") {
+      if (!node.parentId || visitedNodeIds.has(node.id)) {
+        throw new Error(`Cannot resolve the page for export node: ${nodeId}`)
+      }
+      visitedNodeIds.add(node.id)
+
+      const parent = editor.graph.getNode(node.parentId)
+      if (!parent) {
+        throw new Error(`Cannot resolve the page for export node: ${nodeId}`)
+      }
+      node = parent
+    }
+    exportPageIds.add(node.id)
+  }
+
+  if (exportPageIds.size > 1) {
+    throw new Error("Export nodes must belong to the same page")
+  }
+
+  return (
+    (exportPageIds.values().next().value as string | undefined) ??
+    fallbackPageId
+  )
+}
+
 function createFigmaApi(editor: Editor) {
   const figma = new FigmaAPI(editor.graph)
   figma.setRenderer(editor.renderer)
@@ -2581,6 +2618,11 @@ function createFigmaApi(editor: Editor) {
     .filter((node): node is NonNullable<typeof node> => Boolean(node))
 
   figma.exportImage = async (nodeIds, options) => {
+    const pageId = resolveAgentExportPageId(
+      editor,
+      nodeIds,
+      figma.currentPageId
+    )
     const activeRenderer = editor.renderer
     const exportRenderer = activeRenderer
       ? { ck: activeRenderer.ck, renderer: activeRenderer }
@@ -2590,23 +2632,16 @@ function createFigmaApi(editor: Editor) {
     renderer.invalidateAllPictures()
     const restoreTextMeasurer = await renderer.prepareForExport(
       editor.graph,
-      figma.currentPageId,
+      pageId,
       nodeIds
     )
     try {
-      return renderNodesToImage(
-        ck,
-        renderer,
-        editor.graph,
-        figma.currentPageId,
-        nodeIds,
-        {
-          format: options.format ?? ("PNG" as RasterExportFormat),
-          quality: options.quality,
-          scale: options.scale ?? 1,
-          trimTransparent: false,
-        }
-      )
+      return renderNodesToImage(ck, renderer, editor.graph, pageId, nodeIds, {
+        format: options.format ?? ("PNG" as RasterExportFormat),
+        quality: options.quality,
+        scale: options.scale ?? 1,
+        trimTransparent: false,
+      })
     } finally {
       restoreTextMeasurer()
     }
@@ -2715,6 +2750,431 @@ export async function handleAgentCoreTool(
   })
 }
 
+const MAX_ASSET_CONTENT_BYTES = 4 * 1024 * 1024
+const MAX_VECTOR_ASSET_BYTES = 1024 * 1024
+const MAX_VECTOR_PATHS = 120
+
+function isWebp(bytes: Uint8Array) {
+  if (bytes.byteLength < 12) return false
+  return (
+    new TextDecoder("ascii").decode(bytes.subarray(0, 4)) === "RIFF" &&
+    new TextDecoder("ascii").decode(bytes.subarray(8, 12)) === "WEBP"
+  )
+}
+
+async function verifyImageDecodes(bytes: Uint8Array) {
+  if (typeof createImageBitmap !== "function") {
+    return
+  }
+
+  const imageBuffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(imageBuffer).set(bytes)
+  const bitmap = await createImageBitmap(
+    new Blob([imageBuffer], { type: "image/webp" })
+  )
+  try {
+    if (bitmap.width <= 0 || bitmap.height <= 0) {
+      throw new Error("The asset image has invalid dimensions.")
+    }
+  } finally {
+    bitmap.close()
+  }
+}
+
+export async function handleAgentSetImageFillFromAsset(
+  editor: Editor,
+  request: AgentBridgeRequest
+): Promise<AgentBridgeResponse> {
+  const parsed = SetImageFillFromAssetInputSchema.safeParse(request.params)
+  if (!parsed.success) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_REQUEST",
+      "set_image_fill_from_asset requires a valid node ID and Designer asset ID."
+    )
+  }
+  const { asset_id: assetId, id, scale_mode: scaleMode } = parsed.data
+  let response: Response
+  try {
+    response = await fetch(getDesignerAssetContentPath(assetId), {
+      credentials: "same-origin",
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
+    })
+  } catch (error) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      error instanceof Error
+        ? error.message
+        : "The image asset could not be loaded."
+    )
+  }
+
+  if (!response.ok) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      `The image asset returned status ${response.status}.`
+    )
+  }
+  const contentType = response.headers.get("content-type")?.split(";", 1)[0]
+  const declaredSize = Number(response.headers.get("content-length"))
+  if (
+    contentType !== "image/webp" ||
+    (Number.isFinite(declaredSize) && declaredSize > MAX_ASSET_CONTENT_BYTES)
+  ) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The image asset response is invalid."
+    )
+  }
+
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes.byteLength > MAX_ASSET_CONTENT_BYTES || !isWebp(bytes)) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The image asset is not a valid normalized WebP image."
+    )
+  }
+
+  try {
+    await verifyImageDecodes(bytes)
+  } catch {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The image asset could not be decoded."
+    )
+  }
+
+  const beforeCanUndo = editor.undo.canUndo
+  const beforeSceneVersion = editor.state.sceneVersion
+  const beforeSelection = new Set(editor.state.selectedIds)
+  const beforeSnapshot = editor.snapshotPage()
+  const figma = createFigmaApi(editor)
+  const node = figma.getNodeById(id)
+  if (!node) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "NODE_NOT_FOUND",
+      `Node "${id}" not found.`
+    )
+  }
+
+  try {
+    const image = figma.createImage(bytes)
+    const resolvedScaleMode = scaleMode ?? "FILL"
+    const existingFills = editor.graph.getNode(id)?.fills ?? []
+    if (
+      existingFills.length === 1 &&
+      existingFills[0]?.type === "IMAGE" &&
+      existingFills[0].imageHash === image.hash &&
+      existingFills[0].imageScaleMode === resolvedScaleMode
+    ) {
+      return createAgentBridgeSuccessResponse(request.id, {
+        canUndoAfter: beforeCanUndo,
+        canUndoBefore: beforeCanUndo,
+        imageHash: image.hash,
+        mutates: false,
+        noOp: true,
+        scaleMode: resolvedScaleMode,
+        sceneVersionAfter: beforeSceneVersion,
+        sceneVersionBefore: beforeSceneVersion,
+        success: true,
+        toolName: "set_image_fill_from_asset",
+      })
+    }
+
+    node.fills = [
+      {
+        color: BLACK,
+        imageHash: image.hash,
+        imageScaleMode: resolvedScaleMode,
+        opacity: 1,
+        type: "IMAGE",
+        visible: true,
+      },
+    ]
+
+    const afterSnapshot = editor.snapshotPage()
+    const afterSelection = new Set(editor.state.selectedIds)
+    editor.pushUndoEntry({
+      label: "Agent set image fill from asset",
+      forward: () => {
+        restoreCoreToolSnapshot(editor, afterSnapshot, afterSelection)
+      },
+      inverse: () => {
+        restoreCoreToolSnapshot(editor, beforeSnapshot, beforeSelection)
+      },
+    })
+    editor.requestRender()
+
+    return createAgentBridgeSuccessResponse(request.id, {
+      canUndoAfter: editor.undo.canUndo,
+      canUndoBefore: beforeCanUndo,
+      imageHash: image.hash,
+      mutates: true,
+      scaleMode: resolvedScaleMode,
+      sceneVersionAfter: editor.state.sceneVersion,
+      sceneVersionBefore: beforeSceneVersion,
+      success: true,
+      toolName: "set_image_fill_from_asset",
+    })
+  } catch (error) {
+    restoreCoreToolSnapshot(editor, beforeSnapshot, beforeSelection)
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_APPLY_FAILED",
+      error instanceof Error ? error.message : "The image could not be applied."
+    )
+  }
+}
+
+const CANONICAL_SVG_ROOT_ATTRIBUTES = new Set([
+  "height",
+  "viewBox",
+  "width",
+  "xmlns",
+])
+const CANONICAL_SVG_PATH_ATTRIBUTES = new Set([
+  "d",
+  "fill",
+  "fill-rule",
+  "stroke",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-width",
+])
+
+function escapeSvgAttribute(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+}
+
+function isSafeCanonicalPaint(value: string) {
+  return (
+    value === "none" ||
+    value === "currentColor" ||
+    /^#[0-9a-f]{3,8}$/i.test(value) ||
+    /^(?:rgb|rgba|hsl|hsla)\([0-9+\-.,%\s]+\)$/i.test(value) ||
+    /^[a-z]{1,32}$/i.test(value)
+  )
+}
+
+function parseStoredVectorSvg(svg: string, targetWidth?: number) {
+  if (!svg) {
+    throw new Error("The vector asset is empty.")
+  }
+  if (new TextEncoder().encode(svg).byteLength > MAX_VECTOR_ASSET_BYTES) {
+    throw new Error("The vector asset exceeds the 1 MiB limit.")
+  }
+
+  const document = new DOMParser().parseFromString(svg, "image/svg+xml")
+  if (document.querySelector("parsererror")) {
+    throw new Error("The vector asset is not valid XML.")
+  }
+  const root = document.documentElement
+  if (root.tagName.toLowerCase() !== "svg") {
+    throw new Error("The vector asset does not contain an SVG root.")
+  }
+  for (const attribute of root.getAttributeNames()) {
+    if (!CANONICAL_SVG_ROOT_ATTRIBUTES.has(attribute)) {
+      throw new Error("The vector asset contains an unexpected root attribute.")
+    }
+  }
+
+  const width = Number(root.getAttribute("width"))
+  const height = Number(root.getAttribute("height"))
+  const viewBox = root
+    .getAttribute("viewBox")
+    ?.trim()
+    .split(/[\s,]+/)
+    .map(Number)
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    width > 4096 ||
+    height > 4096 ||
+    !viewBox ||
+    viewBox.length !== 4 ||
+    viewBox.some((value) => !Number.isFinite(value)) ||
+    viewBox[0] !== 0 ||
+    viewBox[1] !== 0 ||
+    viewBox[2] !== width ||
+    viewBox[3] !== height
+  ) {
+    throw new Error("The vector asset dimensions are invalid.")
+  }
+
+  const paths = [...root.children]
+  if (
+    paths.length < 1 ||
+    paths.length > MAX_VECTOR_PATHS ||
+    paths.some((element) => element.tagName.toLowerCase() !== "path")
+  ) {
+    throw new Error("The vector asset must contain only bounded path nodes.")
+  }
+  for (const child of root.childNodes) {
+    if (
+      child.nodeType !== Node.ELEMENT_NODE &&
+      (child.nodeType !== Node.TEXT_NODE || child.textContent?.trim())
+    ) {
+      throw new Error("The vector asset contains unexpected content.")
+    }
+  }
+
+  const scale = targetWidth === undefined ? 1 : targetWidth / width
+  const resolvedWidth = width * scale
+  const resolvedHeight = height * scale
+  const serializedPaths = paths.map((element) => {
+    for (const attribute of element.getAttributeNames()) {
+      if (!CANONICAL_SVG_PATH_ATTRIBUTES.has(attribute)) {
+        throw new Error(
+          "The vector asset contains an unexpected path attribute."
+        )
+      }
+    }
+    const rawPath = element.getAttribute("d")
+    const fill = element.getAttribute("fill")
+    const stroke = element.getAttribute("stroke")
+    const fillRule = element.getAttribute("fill-rule")
+    const strokeLinecap = element.getAttribute("stroke-linecap")
+    const strokeLinejoin = element.getAttribute("stroke-linejoin")
+    const strokeWidth = Number(element.getAttribute("stroke-width"))
+    if (
+      !rawPath ||
+      !fill ||
+      !stroke ||
+      !isSafeCanonicalPaint(fill) ||
+      !isSafeCanonicalPaint(stroke) ||
+      (fillRule !== "evenodd" && fillRule !== "nonzero") ||
+      !new Set(["butt", "round", "square"]).has(strokeLinecap ?? "") ||
+      !new Set(["bevel", "miter", "round"]).has(strokeLinejoin ?? "") ||
+      !Number.isFinite(strokeWidth) ||
+      strokeWidth < 0 ||
+      strokeWidth > 4096
+    ) {
+      throw new Error("The vector asset path styling is invalid.")
+    }
+
+    const normalizedPath = svgpath(rawPath).scale(scale).abs().round(4)
+    normalizedPath.iterate((segment) => {
+      if (
+        segment
+          .slice(1)
+          .some(
+            (value) =>
+              typeof value !== "number" ||
+              !Number.isFinite(value) ||
+              Math.abs(value) > 1_000_000
+          )
+      ) {
+        throw new Error("The vector asset path has an unsafe coordinate.")
+      }
+    }, true)
+    const d = normalizedPath.toString()
+    if (!d || /(?:nan|infinity)/i.test(d)) {
+      throw new Error("The vector asset path is invalid.")
+    }
+
+    return `<path d="${escapeSvgAttribute(d)}" fill="${escapeSvgAttribute(fill)}" fill-rule="${fillRule}" stroke="${escapeSvgAttribute(stroke)}" stroke-width="${strokeWidth * scale}" stroke-linecap="${strokeLinecap}" stroke-linejoin="${strokeLinejoin}"/>`
+  })
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${resolvedWidth}" height="${resolvedHeight}" viewBox="0 0 ${resolvedWidth} ${resolvedHeight}">${serializedPaths.join("")}</svg>`
+}
+
+export async function handleAgentImportSvgFromAsset(
+  editor: Editor,
+  request: AgentBridgeRequest
+): Promise<AgentBridgeResponse> {
+  const parsed = ImportSvgFromAssetInputSchema.safeParse(request.params)
+  if (!parsed.success) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_REQUEST",
+      "import_svg_from_asset requires a valid Designer asset ID and bounded placement."
+    )
+  }
+
+  let response: Response
+  try {
+    response = await fetch(getDesignerAssetContentPath(parsed.data.asset_id), {
+      credentials: "same-origin",
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
+    })
+  } catch (error) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      error instanceof Error
+        ? error.message
+        : "The vector asset could not be loaded."
+    )
+  }
+
+  if (!response.ok) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      `The vector asset returned status ${response.status}.`
+    )
+  }
+  const contentType = response.headers.get("content-type")?.split(";", 1)[0]
+  const declaredSize = Number(response.headers.get("content-length"))
+  if (
+    contentType !== "image/svg+xml" ||
+    (Number.isFinite(declaredSize) && declaredSize > MAX_VECTOR_ASSET_BYTES)
+  ) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The vector asset response is invalid."
+    )
+  }
+
+  let svg: string
+  try {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.byteLength > MAX_VECTOR_ASSET_BYTES) {
+      throw new Error("The vector asset exceeds the 1 MiB limit.")
+    }
+    svg = parseStoredVectorSvg(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      parsed.data.target_width
+    )
+  } catch (error) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      error instanceof Error ? error.message : "The vector asset is invalid."
+    )
+  }
+
+  return handleAgentCoreTool(editor, {
+    id: request.id,
+    method: "agent.core_tool",
+    params: {
+      args: {
+        ...(parsed.data.name ? { name: parsed.data.name } : {}),
+        ...(parsed.data.parent_id ? { parent_id: parsed.data.parent_id } : {}),
+        svg,
+        ...(parsed.data.x !== undefined ? { x: parsed.data.x } : {}),
+        ...(parsed.data.y !== undefined ? { y: parsed.data.y } : {}),
+      },
+      toolName: "import_svg",
+    },
+  })
+}
+
 function hasNoArgs(request: AgentBridgeRequest) {
   if (request.params === undefined) {
     return true
@@ -2760,6 +3220,14 @@ export function handleAgentMutationRequest(
 ): AgentBridgeResponse | Promise<AgentBridgeResponse> | null {
   if (request.method === "agent.core_tool") {
     return handleAgentCoreTool(editor, request)
+  }
+
+  if (request.method === "agent.set_image_fill_from_asset") {
+    return handleAgentSetImageFillFromAsset(editor, request)
+  }
+
+  if (request.method === "agent.import_svg_from_asset") {
+    return handleAgentImportSvgFromAsset(editor, request)
   }
 
   if (request.method === "agent.render_design") {

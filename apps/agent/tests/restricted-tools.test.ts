@@ -1,10 +1,10 @@
+import { existsSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { isDisabledToolSentinel } from "eve/tools"
 
 import bash from "../agent/tools/bash"
 import glob from "../agent/tools/glob"
 import grep from "../agent/tools/grep"
-import loadSkill from "../agent/tools/load_skill"
 import readFile from "../agent/tools/read_file"
 import todo from "../agent/tools/todo"
 import webFetch from "../agent/tools/web_fetch"
@@ -17,7 +17,6 @@ describe("Designer agent capabilities", () => {
       bash,
       glob,
       grep,
-      loadSkill,
       readFile,
       todo,
       webFetch,
@@ -26,5 +25,11 @@ describe("Designer agent capabilities", () => {
     ]
 
     expect(restrictedTools.every(isDisabledToolSentinel)).toBe(true)
+  })
+
+  it("leaves Eve's framework-owned load_skill capability available", () => {
+    expect(
+      existsSync(new URL("../agent/tools/load_skill.ts", import.meta.url))
+    ).toBe(false)
   })
 })

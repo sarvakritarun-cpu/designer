@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  createAssetId,
+  DesignerTurnContextSchema,
+  DesignerStoredAssetRefSchema,
+  encodeDesignerAssetFilename,
+  GraphicDesignSkillIdSchema,
+  ImportSvgFromAssetInputSchema,
+  parseDesignerAssetFilename,
+} from "./index"
+
+describe("Designer asset contracts", () => {
+  it("round-trips an asset ID through the Eve-safe filename envelope", () => {
+    const assetId = createAssetId("550e8400-e29b-41d4-a716-446655440000")
+    const filename = encodeDesignerAssetFilename(assetId, "Summer Logo.png")
+
+    expect(parseDesignerAssetFilename(filename)).toEqual({
+      assetId,
+      name: "Summer Logo.png",
+    })
+  })
+
+  it("rejects unrelated filenames", () => {
+    expect(parseDesignerAssetFilename("summer-logo.png")).toBeNull()
+  })
+
+  it("accepts a private Recraft vector asset without changing raster assets", () => {
+    const assetId = createAssetId("550e8400-e29b-41d4-a716-446655440000")
+    const parsed = DesignerStoredAssetRefSchema.parse({
+      assetId,
+      byteLength: 512,
+      contentType: "image/svg+xml",
+      createdAt: "2026-07-17T10:00:00.000Z",
+      expiresAt: "2026-08-16T10:00:00.000Z",
+      height: 512,
+      kind: "vector",
+      name: "Bird mark",
+      pathCount: 4,
+      source: {
+        model: "recraftv4_1_pro_vector",
+        promptHash: "a".repeat(64),
+        seed: 42,
+        type: "recraft",
+      },
+      width: 512,
+    })
+
+    expect(parsed).toMatchObject({ assetId, kind: "vector", pathCount: 4 })
+  })
+
+  it("bounds vector import size and placement", () => {
+    const assetId = createAssetId("550e8400-e29b-41d4-a716-446655440000")
+    expect(
+      ImportSvgFromAssetInputSchema.parse({
+        asset_id: assetId,
+        target_width: 480,
+        x: 24,
+        y: 32,
+      })
+    ).toMatchObject({ asset_id: assetId, target_width: 480 })
+    expect(() =>
+      ImportSvgFromAssetInputSchema.parse({
+        asset_id: assetId,
+        target_width: 4_000,
+      })
+    ).toThrow()
+  })
+
+  it("accepts only curated graphic-design skills in turn context", () => {
+    expect(
+      DesignerTurnContextSchema.parse({
+        graphicDesignSkill: "logo-design",
+      })
+    ).toEqual({ graphicDesignSkill: "logo-design" })
+    expect(GraphicDesignSkillIdSchema.safeParse("website-design").success).toBe(
+      false
+    )
+  })
+})
