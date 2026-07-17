@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { useState } from "react"
 import {
   cleanup,
   fireEvent,
@@ -9,31 +10,135 @@ import {
 } from "@testing-library/react"
 import {
   AssistantRuntimeProvider,
+  ComposerPrimitive,
   MessagePrimitive,
+  Suggestions,
   ThreadPrimitive,
+  useAui,
   useLocalRuntime,
 } from "@assistant-ui/react"
+import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 import type {
   ChatModelAdapter,
   ReasoningMessagePartProps,
   ThreadMessageLike,
   ToolCallMessagePartProps,
 } from "@assistant-ui/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
 import {
   ActivityGroup,
   AssistantTextPart,
+  DesignerSkillSuggestion,
+  DesignerThread,
   ReasoningPart,
   ToolProgress,
 } from "./DesignerThread"
+import { DesignerSkillProvider } from "./DesignerSkillContext"
+import { DESIGNER_SKILL_SUGGESTIONS } from "./designer-skills"
 import { formatToolInputSummary } from "./tool-input-summary"
 
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    }
+  )
+})
+
 afterEach(cleanup)
+afterAll(() => vi.unstubAllGlobals())
 
 const noOpAdapter: ChatModelAdapter = {
   async *run() {},
 }
+
+function DesignerThreadTestProvider() {
+  const runtime = useLocalRuntime(noOpAdapter)
+  const aui = useAui({
+    suggestions: Suggestions(DESIGNER_SKILL_SUGGESTIONS),
+  })
+  const [selectedSkillId, setSelectedSkillId] =
+    useState<GraphicDesignSkillId | null>(null)
+
+  return (
+    <AssistantRuntimeProvider aui={aui} runtime={runtime}>
+      <DesignerSkillProvider
+        selectedSkillId={selectedSkillId}
+        setSelectedSkillId={setSelectedSkillId}
+      >
+        <DesignerThread approvalErrorVersion={0} error={null} />
+      </DesignerSkillProvider>
+    </AssistantRuntimeProvider>
+  )
+}
+
+function DesignerSkillSuggestionTestProvider() {
+  const runtime = useLocalRuntime(noOpAdapter)
+  const aui = useAui({
+    suggestions: Suggestions(DESIGNER_SKILL_SUGGESTIONS),
+  })
+  const [selectedSkillId, setSelectedSkillId] =
+    useState<GraphicDesignSkillId | null>(null)
+
+  return (
+    <AssistantRuntimeProvider aui={aui} runtime={runtime}>
+      <DesignerSkillProvider
+        selectedSkillId={selectedSkillId}
+        setSelectedSkillId={setSelectedSkillId}
+      >
+        <ThreadPrimitive.Root>
+          <ThreadPrimitive.Suggestions
+            components={{ Suggestion: DesignerSkillSuggestion }}
+          />
+          <ComposerPrimitive.Root>
+            <ComposerPrimitive.Input aria-label="Test design prompt" />
+          </ComposerPrimitive.Root>
+          <output data-testid="selected-skill">{selectedSkillId}</output>
+        </ThreadPrimitive.Root>
+      </DesignerSkillProvider>
+    </AssistantRuntimeProvider>
+  )
+}
+
+describe("Designer skill discovery", () => {
+  it("selects a suggested skill and fills the composer", async () => {
+    render(<DesignerSkillSuggestionTestProvider />)
+
+    fireEvent.click(screen.getByText("Logo design"))
+
+    await waitFor(() =>
+      expect(
+        screen.getByDisplayValue("Create a distinctive logo for my brand")
+      ).toBeTruthy()
+    )
+    expect(screen.getByTestId("selected-skill").textContent).toBe("logo-design")
+  })
+
+  it("selects a skill from the Assistant UI slash-command popover", async () => {
+    render(<DesignerThreadTestProvider />)
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose a design skill" })
+    )
+    fireEvent.click(await screen.findByText("Marketing creative"))
+
+    expect(
+      screen.getByRole("button", { name: "Clear Marketing creative skill" })
+    ).toBeTruthy()
+  })
+})
 
 function reasoningProps(
   text: string,

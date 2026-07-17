@@ -18,9 +18,13 @@ import {
   groupPartByType,
   MessagePartPrimitive,
   MessagePrimitive,
+  SuggestionPrimitive,
   ThreadPrimitive,
+  useAui,
   useAuiState,
+  unstable_useSlashCommandAdapter,
 } from "@assistant-ui/react"
+import type { Unstable_TriggerItem } from "@assistant-ui/react"
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown"
 import {
   Marker,
@@ -35,17 +39,31 @@ import {
   CircleAlert,
   Copy,
   LoaderCircle,
+  LayoutTemplate,
+  Megaphone,
+  Palette,
   Paperclip,
+  PenTool,
   SendHorizontal,
   ShieldCheck,
   ShieldX,
   Sparkles,
   Square,
+  SlidersHorizontal,
+  WandSparkles,
   X,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
+import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 import remarkGfm from "remark-gfm"
 
 import { DESIGNER_MEDIA_ATTACHMENTS_ENABLED } from "./assistant-config"
+import { useDesignerSkill } from "./DesignerSkillContext"
+import {
+  DESIGNER_SKILLS,
+  getDesignerSkill,
+  getDesignerSkillForPrompt,
+} from "./designer-skills"
 import { formatToolInputSummary } from "./tool-input-summary"
 import {
   getEffectiveToolName,
@@ -62,6 +80,14 @@ const ASSISTANT_PART_GROUPING = groupPartByType({
   "tool-call": ["group-activity"],
   "standalone-tool-call": [],
 })
+
+const DESIGNER_SKILL_ICONS: Record<GraphicDesignSkillId, LucideIcon> = {
+  "brand-application": Palette,
+  "design-refinement": SlidersHorizontal,
+  "logo-design": PenTool,
+  "marketing-creative": Megaphone,
+  "social-post": LayoutTemplate,
+}
 
 function attachmentPreviewSource(attachment: Attachment) {
   for (const part of attachment.content ?? []) {
@@ -621,8 +647,166 @@ function EmptyThread() {
           Describe the result you want. Designer AI will build it directly on
           your editable canvas.
         </p>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <ThreadPrimitive.Suggestions
+            components={{ Suggestion: DesignerSkillSuggestion }}
+          />
+        </div>
       </div>
     </ThreadPrimitive.Empty>
+  )
+}
+
+export function DesignerSkillSuggestion() {
+  const prompt = useAuiState((state) => state.suggestion.prompt)
+  const skill = getDesignerSkillForPrompt(prompt)
+  const { setSelectedSkillId } = useDesignerSkill()
+
+  if (!skill) return null
+  const Icon = DESIGNER_SKILL_ICONS[skill.id]
+
+  return (
+    <SuggestionPrimitive.Trigger
+      className="group/skill min-h-24 rounded-editor-section border border-editor-border bg-editor-surface/55 p-3 text-left transition-colors hover:bg-editor-control-hover focus-visible:ring-2 focus-visible:ring-editor-focus focus-visible:outline-none"
+      onClick={() => setSelectedSkillId(skill.id)}
+    >
+      <span className="mb-2 grid size-7 place-items-center rounded-full bg-agent-create/10 text-agent-create">
+        <Icon className="size-3.5" />
+      </span>
+      <SuggestionPrimitive.Title className="block text-ui-control font-medium text-editor-text" />
+      <SuggestionPrimitive.Description className="mt-1 line-clamp-2 block text-ui-meta leading-relaxed text-editor-text-muted" />
+    </SuggestionPrimitive.Trigger>
+  )
+}
+
+function DesignerSkillPopover() {
+  const { setSelectedSkillId } = useDesignerSkill()
+  const slash = unstable_useSlashCommandAdapter({
+    commands: [
+      {
+        description: "Let Designer choose the best playbook for this request",
+        execute: () => setSelectedSkillId(null),
+        icon: "auto",
+        id: "auto",
+        label: "Auto-select skill",
+      },
+      ...DESIGNER_SKILLS.map((skill) => ({
+        description: skill.description,
+        execute: () => setSelectedSkillId(skill.id),
+        icon: skill.id,
+        id: skill.id,
+        label: skill.title,
+      })),
+    ],
+    removeOnExecute: true,
+  })
+
+  return (
+    <ComposerPrimitive.Unstable_TriggerPopover
+      adapter={slash.adapter}
+      aria-label="Design skills"
+      char="/"
+      className="absolute right-0 bottom-[calc(100%+0.5rem)] left-0 z-20 max-h-80 overflow-y-auto rounded-editor-section border border-editor-border bg-editor-panel p-1.5 shadow-editor-popover"
+    >
+      <ComposerPrimitive.Unstable_TriggerPopover.Action {...slash.action} />
+      <ComposerPrimitive.Unstable_TriggerPopoverItems>
+        {(items) =>
+          items.map((item, index) => (
+            <DesignerSkillPopoverItem index={index} item={item} key={item.id} />
+          ))
+        }
+      </ComposerPrimitive.Unstable_TriggerPopoverItems>
+    </ComposerPrimitive.Unstable_TriggerPopover>
+  )
+}
+
+function DesignerSkillPopoverItem({
+  index,
+  item,
+}: {
+  index: number
+  item: Unstable_TriggerItem
+}) {
+  const skill =
+    item.id === "auto"
+      ? null
+      : getDesignerSkill(item.id as GraphicDesignSkillId)
+  const Icon = skill ? DESIGNER_SKILL_ICONS[skill.id] : WandSparkles
+
+  return (
+    <ComposerPrimitive.Unstable_TriggerPopoverItem
+      className="flex w-full items-center gap-2.5 rounded-editor-control px-2.5 py-2 text-left transition-colors hover:bg-editor-control-hover data-[highlighted]:bg-editor-control-active"
+      index={index}
+      item={item}
+    >
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-agent-system/10 text-agent-system">
+        <Icon className="size-3.5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-ui-control font-medium text-editor-text">
+          {item.label}
+        </span>
+        {item.description ? (
+          <span className="block truncate text-ui-meta text-editor-text-muted">
+            {item.description}
+          </span>
+        ) : null}
+      </span>
+    </ComposerPrimitive.Unstable_TriggerPopoverItem>
+  )
+}
+
+function SelectedDesignerSkill() {
+  const { selectedSkillId, setSelectedSkillId } = useDesignerSkill()
+  if (!selectedSkillId) return null
+
+  const skill = getDesignerSkill(selectedSkillId)
+  if (!skill) return null
+  const Icon = DESIGNER_SKILL_ICONS[skill.id]
+
+  return (
+    <div className="px-2 pt-2">
+      <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-editor-border bg-editor-panel px-2 text-ui-meta text-editor-text">
+        <Icon className="size-3 text-agent-create" />
+        {skill.title}
+        <button
+          aria-label={`Clear ${skill.title} skill`}
+          className="grid size-4 place-items-center rounded-full text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
+          onClick={() => setSelectedSkillId(null)}
+          title="Return to automatic skill selection"
+          type="button"
+        >
+          <X className="size-2.5" />
+        </button>
+      </span>
+    </div>
+  )
+}
+
+function OpenSkillPickerButton() {
+  const aui = useAui()
+
+  const openSkillPicker = () => {
+    aui.composer().setText("/")
+    window.requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLTextAreaElement>(
+          "textarea[aria-label='Describe a design']"
+        )
+        ?.focus({ preventScroll: true })
+    })
+  }
+
+  return (
+    <button
+      aria-label="Choose a design skill"
+      className="flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+      onClick={openSkillPicker}
+      title="Choose a design skill (type /)"
+      type="button"
+    >
+      <WandSparkles className="size-3.5" />
+    </button>
   )
 }
 
@@ -630,31 +814,38 @@ function Composer() {
   return (
     <div className="bg-editor-panel/98 p-3 backdrop-blur-xl">
       <ComposerPrimitive.Root className="relative rounded-editor-section border-[0.5px] border-editor-border/60 bg-editor-control transition-colors focus-within:bg-editor-control-hover">
-        <ComposerPrimitive.Attachments>
-          {({ attachment }) => (
-            <div className="inline-flex pt-2 pl-2 align-top">
-              <ImageAttachment attachment={attachment} removable />
-            </div>
-          )}
-        </ComposerPrimitive.Attachments>
-        <ComposerPrimitive.Input
-          aria-label="Describe a design"
-          className="text-ui-body max-h-32 min-h-12 w-full resize-none bg-transparent px-3.5 pt-3 pb-10 text-editor-text outline-none placeholder:text-editor-text-muted disabled:cursor-not-allowed disabled:opacity-60"
-          placeholder="Describe the design you want…"
-          rows={1}
-        />
-        {DESIGNER_MEDIA_ATTACHMENTS_ENABLED ? (
-          <ComposerPrimitive.AddAttachment asChild>
-            <button
-              aria-label="Attach images"
-              className="absolute bottom-2 left-2 flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
-              title="Attach images"
-              type="button"
-            >
-              <Paperclip className="size-3.5" />
-            </button>
-          </ComposerPrimitive.AddAttachment>
-        ) : null}
+        <ComposerPrimitive.Unstable_TriggerPopoverRoot>
+          <ComposerPrimitive.Attachments>
+            {({ attachment }) => (
+              <div className="inline-flex pt-2 pl-2 align-top">
+                <ImageAttachment attachment={attachment} removable />
+              </div>
+            )}
+          </ComposerPrimitive.Attachments>
+          <SelectedDesignerSkill />
+          <ComposerPrimitive.Input
+            aria-label="Describe a design"
+            className="text-ui-body max-h-32 min-h-12 w-full resize-none bg-transparent px-3.5 pt-3 pb-10 text-editor-text outline-none placeholder:text-editor-text-muted disabled:cursor-not-allowed disabled:opacity-60"
+            placeholder="Describe the design you want…"
+            rows={1}
+          />
+          <DesignerSkillPopover />
+        </ComposerPrimitive.Unstable_TriggerPopoverRoot>
+        <div className="absolute bottom-2 left-2 flex items-center gap-1">
+          <OpenSkillPickerButton />
+          {DESIGNER_MEDIA_ATTACHMENTS_ENABLED ? (
+            <ComposerPrimitive.AddAttachment asChild>
+              <button
+                aria-label="Attach images"
+                className="flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+                title="Attach images"
+                type="button"
+              >
+                <Paperclip className="size-3.5" />
+              </button>
+            </ComposerPrimitive.AddAttachment>
+          ) : null}
+        </div>
         <div className="absolute right-2 bottom-2 flex items-center gap-1">
           <ThreadPrimitive.If running>
             <ComposerPrimitive.Cancel

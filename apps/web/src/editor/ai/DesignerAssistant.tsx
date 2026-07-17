@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   AssistantRuntimeProvider,
+  Suggestions,
   Tools,
   useAui,
   useAuiState,
 } from "@assistant-ui/react"
+import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 
 import { useAgentBridgeStatus } from "@/agent/context"
 
@@ -14,6 +16,8 @@ import {
   EVE_AGENT_HOST,
 } from "./assistant-config"
 import { DesignerImageAttachmentAdapter } from "./designer-image-attachment"
+import { DesignerSkillProvider } from "./DesignerSkillContext"
+import { DESIGNER_SKILL_SUGGESTIONS } from "./designer-skills"
 import { designerToolToolkit } from "./designer-tool-toolkit"
 import { useAIGeneration } from "./AIGenerationContext"
 import { DesignerAssistantSurface } from "./DesignerAssistantSurface"
@@ -59,6 +63,8 @@ export function DesignerAssistant() {
   } = useAIGeneration()
   const [error, setError] = useState<Error | null>(null)
   const [approvalErrorVersion, setApprovalErrorVersion] = useState(0)
+  const [selectedSkillId, setSelectedSkillId] =
+    useState<GraphicDesignSkillId | null>(null)
   const handleError = useCallback(
     (nextError: Error) => {
       setError(nextError)
@@ -82,6 +88,11 @@ export function DesignerAssistant() {
 
   const runtime = useDesignerEveRuntime({
     attachmentAdapter,
+    getDesignerTurnContext: useCallback(
+      () =>
+        selectedSkillId ? { graphicDesignSkill: selectedSkillId } : undefined,
+      [selectedSkillId]
+    ),
     host: EVE_AGENT_HOST,
     isSendDisabled: !canSendToDesignerAgent(bridge?.status),
     maxReconnectAttempts: 2,
@@ -90,15 +101,23 @@ export function DesignerAssistant() {
     onError: handleError,
     onFinish: handleFinish,
   })
-  const aui = useAui({ tools: Tools({ toolkit: designerToolToolkit }) })
+  const aui = useAui({
+    suggestions: Suggestions(DESIGNER_SKILL_SUGGESTIONS),
+    tools: Tools({ toolkit: designerToolToolkit }),
+  })
 
   return (
     <AssistantRuntimeProvider aui={aui} runtime={runtime}>
-      <DesignerGenerationObserver />
-      <DesignerAssistantSurface
-        approvalErrorVersion={approvalErrorVersion}
-        error={error}
-      />
+      <DesignerSkillProvider
+        selectedSkillId={selectedSkillId}
+        setSelectedSkillId={setSelectedSkillId}
+      >
+        <DesignerGenerationObserver />
+        <DesignerAssistantSurface
+          approvalErrorVersion={approvalErrorVersion}
+          error={error}
+        />
+      </DesignerSkillProvider>
     </AssistantRuntimeProvider>
   )
 }

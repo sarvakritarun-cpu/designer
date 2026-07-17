@@ -79,8 +79,19 @@ export type DesignerStoredAssetRef = z.infer<
   typeof DesignerStoredAssetRefSchema
 >
 
+export const GraphicDesignSkillIdSchema = z.enum([
+  "logo-design",
+  "social-post",
+  "marketing-creative",
+  "brand-application",
+  "design-refinement",
+])
+
+export type GraphicDesignSkillId = z.infer<typeof GraphicDesignSkillIdSchema>
+
 export const DesignerTurnContextSchema = z.object({
-  designerAssets: z.array(DesignerAssetRefSchema).max(3),
+  designerAssets: z.array(DesignerAssetRefSchema).max(3).optional(),
+  graphicDesignSkill: GraphicDesignSkillIdSchema.optional(),
 })
 
 export type DesignerTurnContext = z.infer<typeof DesignerTurnContextSchema>

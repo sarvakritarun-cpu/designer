@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import {
   createAssetId,
+  DesignerTurnContextSchema,
   DesignerStoredAssetRefSchema,
   encodeDesignerAssetFilename,
+  GraphicDesignSkillIdSchema,
   ImportSvgFromAssetInputSchema,
   parseDesignerAssetFilename,
 } from "./index"
@@ -63,5 +65,16 @@ describe("Designer asset contracts", () => {
         target_width: 4_000,
       })
     ).toThrow()
+  })
+
+  it("accepts only curated graphic-design skills in turn context", () => {
+    expect(
+      DesignerTurnContextSchema.parse({
+        graphicDesignSkill: "logo-design",
+      })
+    ).toEqual({ graphicDesignSkill: "logo-design" })
+    expect(GraphicDesignSkillIdSchema.safeParse("website-design").success).toBe(
+      false
+    )
   })
 })
