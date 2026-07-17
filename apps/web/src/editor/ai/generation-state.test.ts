@@ -45,6 +45,10 @@ describe("AI generation presentation", () => {
     expect(
       getGenerationStageForTool("designer__set_image_fill_from_asset")
     ).toBe("imagery")
+    expect(getGenerationStageForTool("generate_vector_artwork")).toBe("imagery")
+    expect(getGenerationStageForTool("designer__import_svg_from_asset")).toBe(
+      "building"
+    )
     expect(getGenerationStageForTool("designer__set_text_properties")).toBe(
       "styling"
     )

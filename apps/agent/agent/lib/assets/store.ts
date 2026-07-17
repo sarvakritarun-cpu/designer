@@ -2,8 +2,11 @@ import { del, get, put } from "@vercel/blob"
 import {
   AssetIdSchema,
   DesignerAssetRefSchema,
+  DesignerVectorAssetRefSchema,
   type AssetId,
   type DesignerAssetRef,
+  type DesignerStoredAssetRef,
+  type DesignerVectorAssetRef,
 } from "@workspace/agent-contracts"
 import sharp from "sharp"
 import { z } from "zod"
@@ -15,17 +18,35 @@ import {
   getAssetManifestPath,
   getAssetQuarantinePrefix,
   getAssetThumbnailPath,
+  getAssetVectorPath,
   MAX_IMAGE_EDGE,
   MAX_IMAGE_PIXELS,
   MAX_NORMALIZED_IMAGE_BYTES,
   MAX_ORIGINAL_IMAGE_BYTES,
+  MAX_VECTOR_ASSET_BYTES,
 } from "./constants"
 
-const InternalAssetManifestSchema = DesignerAssetRefSchema.extend({
+const InternalRasterAssetManifestSchema = DesignerAssetRefSchema.extend({
   imagePath: z.string().min(1),
   thumbnailPath: z.string().min(1),
 })
 
+const InternalVectorAssetManifestSchema = DesignerVectorAssetRefSchema.extend({
+  thumbnailPath: z.string().min(1),
+  vectorPath: z.string().min(1),
+})
+
+const InternalAssetManifestSchema = z.union([
+  InternalRasterAssetManifestSchema,
+  InternalVectorAssetManifestSchema,
+])
+
+type InternalRasterAssetManifest = z.infer<
+  typeof InternalRasterAssetManifestSchema
+>
+type InternalVectorAssetManifest = z.infer<
+  typeof InternalVectorAssetManifestSchema
+>
 type InternalAssetManifest = z.infer<typeof InternalAssetManifestSchema>
 
 const ALLOWED_FORMATS = new Set(["jpeg", "png", "webp"])
@@ -158,8 +179,24 @@ async function normalizeImage(input: Uint8Array) {
   }
 }
 
-function toPublicAsset(manifest: InternalAssetManifest): DesignerAssetRef {
+function isVectorManifest(
+  manifest: InternalAssetManifest
+): manifest is InternalVectorAssetManifest {
+  return "kind" in manifest && manifest.kind === "vector"
+}
+
+function toPublicRasterAsset(
+  manifest: InternalRasterAssetManifest
+): DesignerAssetRef {
   return DesignerAssetRefSchema.parse(manifest)
+}
+
+function toPublicAsset(
+  manifest: InternalAssetManifest
+): DesignerStoredAssetRef {
+  return isVectorManifest(manifest)
+    ? DesignerVectorAssetRefSchema.parse(manifest)
+    : toPublicRasterAsset(manifest)
 }
 
 export async function readAssetManifest(
@@ -189,7 +226,10 @@ export async function persistNormalizedAsset(input: {
 }) {
   const existing = await readAssetManifest(input.assetId)
   if (existing) {
-    return toPublicAsset(existing)
+    if (isVectorManifest(existing)) {
+      throw new Error("The asset ID is already assigned to a vector asset.")
+    }
+    return toPublicRasterAsset(existing)
   }
 
   const normalized = await normalizeImage(input.bytes)
@@ -213,7 +253,7 @@ export async function persistNormalizedAsset(input: {
   const expiresAt = new Date(
     createdAt.getTime() + ASSET_RETENTION_DAYS * 24 * 60 * 60 * 1000
   )
-  const manifest = InternalAssetManifestSchema.parse({
+  const manifest = InternalRasterAssetManifestSchema.parse({
     assetId: input.assetId,
     byteLength: normalized.data.byteLength,
     contentType: "image/webp",
@@ -233,7 +273,82 @@ export async function persistNormalizedAsset(input: {
     contentType: "application/json",
   })
 
-  return toPublicAsset(manifest)
+  return toPublicRasterAsset(manifest)
+}
+
+export async function persistVectorAsset(input: {
+  assetId: AssetId
+  height: number
+  name: string
+  pathCount: number
+  source: DesignerVectorAssetRef["source"]
+  svg: string
+  width: number
+}) {
+  const existing = await readAssetManifest(input.assetId)
+  if (existing) {
+    if (!isVectorManifest(existing)) {
+      throw new Error("The asset ID is already assigned to a raster asset.")
+    }
+    return DesignerVectorAssetRefSchema.parse(existing)
+  }
+
+  const svgBytes = Buffer.from(input.svg, "utf8")
+  if (svgBytes.byteLength > MAX_VECTOR_ASSET_BYTES) {
+    throw new Error("The normalized vector exceeds the 1 MiB asset limit.")
+  }
+
+  const thumbnail = await sharp(svgBytes, {
+    density: 144,
+    failOn: "error",
+    limitInputPixels: MAX_IMAGE_PIXELS,
+  })
+    .resize({ fit: "inside", height: 640, width: 640 })
+    .webp({ effort: 4, quality: 84, smartSubsample: true })
+    .toBuffer()
+
+  const vectorPath = getAssetVectorPath(input.assetId)
+  const thumbnailPath = getAssetThumbnailPath(input.assetId)
+  await Promise.all([
+    put(vectorPath, svgBytes, {
+      access: "private",
+      allowOverwrite: true,
+      contentType: "image/svg+xml",
+    }),
+    put(thumbnailPath, thumbnail, {
+      access: "private",
+      allowOverwrite: true,
+      contentType: "image/webp",
+    }),
+  ])
+
+  const createdAt = new Date()
+  const expiresAt = new Date(
+    createdAt.getTime() + ASSET_RETENTION_DAYS * 24 * 60 * 60 * 1000
+  )
+  const manifest = InternalVectorAssetManifestSchema.parse({
+    assetId: input.assetId,
+    byteLength: svgBytes.byteLength,
+    contentType: "image/svg+xml",
+    createdAt: createdAt.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+    height: input.height,
+    kind: "vector",
+    name: sanitizeAssetName(input.name),
+    pathCount: input.pathCount,
+    source: input.source,
+    thumbnailPath,
+    vectorPath,
+    width: input.width,
+  })
+
+  await put(getAssetManifestPath(input.assetId), JSON.stringify(manifest), {
+    access: "private",
+    allowOverwrite: true,
+    contentType: "application/json",
+  })
+
+  return DesignerVectorAssetRefSchema.parse(manifest)
 }
 
 export async function finalizeUploadedAsset(input: {
@@ -243,7 +358,10 @@ export async function finalizeUploadedAsset(input: {
 }) {
   const existing = await readAssetManifest(input.assetId)
   if (existing) {
-    return toPublicAsset(existing)
+    if (isVectorManifest(existing)) {
+      throw new Error("The asset ID is already assigned to a vector asset.")
+    }
+    return toPublicRasterAsset(existing)
   }
 
   const expectedPrefix = getAssetQuarantinePrefix(input.assetId)
@@ -294,13 +412,21 @@ export async function getAssetContent(
   }
 
   const pathname =
-    variant === "thumbnail" ? manifest.thumbnailPath : manifest.imagePath
+    variant === "thumbnail"
+      ? manifest.thumbnailPath
+      : isVectorManifest(manifest)
+        ? manifest.vectorPath
+        : manifest.imagePath
   const blob = await get(pathname, { access: "private", useCache: true })
   if (!blob || blob.statusCode !== 200 || !blob.stream) {
     return null
   }
 
-  return { blob, manifest }
+  return {
+    blob,
+    contentType: variant === "thumbnail" ? "image/webp" : manifest.contentType,
+    manifest: toPublicAsset(manifest),
+  }
 }
 
 export async function deleteAsset(assetIdInput: AssetId | string) {
@@ -310,7 +436,7 @@ export async function deleteAsset(assetIdInput: AssetId | string) {
   await del(
     manifest
       ? [
-          manifest.imagePath,
+          isVectorManifest(manifest) ? manifest.vectorPath : manifest.imagePath,
           manifest.thumbnailPath,
           getAssetManifestPath(assetId),
         ]

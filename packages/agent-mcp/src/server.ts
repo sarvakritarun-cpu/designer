@@ -4,7 +4,10 @@ import { dirname } from "node:path"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
-import { SetImageFillFromAssetInputSchema } from "@workspace/agent-contracts"
+import {
+  ImportSvgFromAssetInputSchema,
+  SetImageFillFromAssetInputSchema,
+} from "@workspace/agent-contracts"
 
 import {
   AGENT_MCP_PROTOCOL_VERSION,
@@ -53,6 +56,7 @@ export const PHASE_8_TOOL_NAMES = [
   "set_effects",
   "set_image_fill",
   "set_image_fill_from_asset",
+  "import_svg_from_asset",
   "import_svg",
   "insert_icon",
   "fetch_icons",
@@ -908,6 +912,34 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       const result = await forwardReadTool(
         sessions,
         "agent.set_image_fill_from_asset",
+        parsed
+      )
+      if (result.structuredContent.success !== true) {
+        return result
+      }
+
+      return toToolResult({
+        ...result.structuredContent,
+        assetId: parsed.asset_id,
+      })
+    }
+  )
+  server.registerTool(
+    "import_svg_from_asset",
+    {
+      description:
+        "Import a validated private Designer vector asset as editable path nodes. Use the asset ID returned by generate_vector_artwork; never pass raw SVG or an arbitrary URL.",
+      inputSchema: ImportSvgFromAssetInputSchema.shape,
+      outputSchema: {
+        ...coreToolOutputSchema,
+        assetId: z.string().optional(),
+      },
+    },
+    async (args) => {
+      const parsed = ImportSvgFromAssetInputSchema.parse(args)
+      const result = await forwardReadTool(
+        sessions,
+        "agent.import_svg_from_asset",
         parsed
       )
       if (result.structuredContent.success !== true) {

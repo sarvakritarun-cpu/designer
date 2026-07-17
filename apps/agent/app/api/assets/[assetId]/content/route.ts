@@ -29,7 +29,10 @@ export async function GET(
     headers: {
       "cache-control": "private, max-age=300, stale-while-revalidate=3600",
       "content-length": String(result.blob.blob.size),
-      "content-type": "image/webp",
+      "content-security-policy":
+        "default-src 'none'; img-src 'none'; style-src 'none'; sandbox",
+      "content-type": result.contentType,
+      "cross-origin-resource-policy": "same-origin",
       etag: result.blob.blob.etag,
       "x-content-type-options": "nosniff",
     },

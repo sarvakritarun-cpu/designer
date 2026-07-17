@@ -31,6 +31,8 @@ const EXPECTED_DESIGNER_TOOLS = [
   "set_blend",
   "set_effects",
   "set_image_fill",
+  "generate_vector_artwork",
+  "import_svg_from_asset",
   "import_svg",
   "insert_icon",
   "fetch_icons",
