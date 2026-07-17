@@ -81,11 +81,29 @@ export function getReplayedAttachments(data: EveMessageData, index: number) {
 
 type DesignerEveRuntimeOptions = UseEveAgentRuntimeOptions & {
   attachmentAdapter?: DesignerImageAttachmentAdapter
+  onDesignerRunCancel?: () => void
+  onDesignerRunStart?: (input: {
+    attachmentCount: number
+    prompt: string
+  }) => void
+}
+
+function getAppendMessageText(message: AppendMessage) {
+  return message.content
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("\n")
 }
 
 export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
-  const { attachmentAdapter, adapters } = options
-  const agent = useEveAgent(options)
+  const {
+    attachmentAdapter,
+    adapters,
+    onDesignerRunCancel,
+    onDesignerRunStart,
+    ...eveOptions
+  } = options
+  const agent = useEveAgent(eveOptions)
   const runtimeAdapters = useRuntimeAdapters()
   const [toolStatuses, setToolStatuses] = useState<
     Record<string, ToolExecutionStatus>
@@ -177,6 +195,10 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
       const designerAssets = attachmentAdapter?.getAssetRefs(
         message.attachments
       )
+      onDesignerRunStart?.({
+        attachmentCount: message.attachments?.length ?? 0,
+        prompt: getAppendMessageText(message),
+      })
       await agent.send({
         message: getEveMessageContent(message),
         ...(designerAssets?.length
@@ -195,6 +217,10 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
             }
             stagedInputsRef.current.delete(parentId!)
             setStagedMessages(null)
+            onDesignerRunStart?.({
+              attachmentCount: staged.message.attachments?.length ?? 0,
+              prompt: getAppendMessageText(staged.message),
+            })
             await agent.send({
               message: getEveMessageContent(staged.message),
             })
@@ -202,6 +228,7 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
         }
       : {}),
     onCancel: () => {
+      onDesignerRunCancel?.()
       agent.stop()
       return Promise.resolve()
     },

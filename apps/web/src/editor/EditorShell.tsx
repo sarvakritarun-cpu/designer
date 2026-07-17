@@ -3,6 +3,7 @@ import type { Editor } from "@workspace/open-pencil-react"
 import { useTheme } from "@/components/theme-provider"
 
 import { AIAssistantDock } from "./ai/AIAssistantDock"
+import { AIGenerationProvider } from "./ai/AIGenerationContext"
 import { EditorCanvas } from "./canvas/EditorCanvas"
 import { EditorInspector } from "./inspector/EditorInspector"
 import { EditorToolbar } from "./toolbar/EditorToolbar"
@@ -40,19 +41,21 @@ export function EditorShell({
   onDocumentTitleCommit: (title: string) => void
 }) {
   return (
-    <div className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
-      <EditorThemeSync editor={editor} />
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-30 px-3">
-        <div className="pointer-events-auto mx-auto flex w-fit">
-          <EditorToolbar editor={editor} />
+    <AIGenerationProvider editor={editor}>
+      <div className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
+        <EditorThemeSync editor={editor} />
+        <div className="pointer-events-none absolute inset-x-0 top-4 z-30 px-3">
+          <div className="pointer-events-auto mx-auto flex w-fit">
+            <EditorToolbar editor={editor} />
+          </div>
         </div>
+        <EditorCanvas />
+        <EditorInspector
+          documentTitle={documentTitle}
+          onDocumentTitleCommit={onDocumentTitleCommit}
+        />
+        <AIAssistantDock />
       </div>
-      <EditorCanvas />
-      <EditorInspector
-        documentTitle={documentTitle}
-        onDocumentTitleCommit={onDocumentTitleCommit}
-      />
-      <AIAssistantDock />
-    </div>
+    </AIGenerationProvider>
   )
 }

@@ -49,6 +49,7 @@ import {
   type AgentBridgeRequest,
   type AgentBridgeResponse,
 } from "./protocol"
+import { focusAgentSelection } from "./viewport"
 
 type AgentBridgeParams = Record<string, unknown>
 
@@ -1963,14 +1964,6 @@ function ensureBatchUpdateParams(
   }
 
   return { ok: true, operations }
-}
-
-function focusAgentSelection(editor: Editor) {
-  try {
-    editor.zoomToSelection()
-  } catch {
-    // Viewport focus is best-effort and must never invalidate committed work.
-  }
 }
 
 export function handleAgentCreateNode(
