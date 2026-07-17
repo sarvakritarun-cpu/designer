@@ -804,12 +804,12 @@ function DesignerSkillPopoverItem({
 
   return (
     <ComposerPrimitive.Unstable_TriggerPopoverItem
-      className="group/skill-option relative flex w-full items-center gap-2.5 overflow-hidden rounded-editor-control px-2.5 py-2 text-left transition-[background-color,color,box-shadow] before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-agent-create before:opacity-0 hover:bg-editor-control-hover aria-selected:bg-editor-control-active aria-selected:shadow-[inset_0_0_0_1px_var(--color-editor-border)] aria-selected:before:opacity-100 data-[highlighted]:bg-editor-control-active data-[highlighted]:shadow-[inset_0_0_0_1px_var(--color-editor-border)] data-[highlighted]:before:opacity-100"
+      className="group/skill-option flex w-full items-center gap-2.5 rounded-editor-control px-2.5 py-2 text-left transition-colors hover:bg-editor-control-hover aria-selected:bg-editor-control-active data-[highlighted]:bg-editor-control-active"
       index={index}
       item={item}
       ref={itemRef}
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-agent-system/10 text-agent-system transition-colors group-aria-selected/skill-option:bg-agent-create/15 group-aria-selected/skill-option:text-agent-create group-data-[highlighted]/skill-option:bg-agent-create/15 group-data-[highlighted]/skill-option:text-agent-create">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-editor-control text-editor-text-muted transition-colors group-aria-selected/skill-option:bg-editor-panel group-aria-selected/skill-option:text-editor-text group-data-[highlighted]/skill-option:bg-editor-panel group-data-[highlighted]/skill-option:text-editor-text">
         <Icon className="size-3.5" />
       </span>
       <span className="min-w-0 flex-1">
@@ -822,7 +822,7 @@ function DesignerSkillPopoverItem({
           </span>
         ) : null}
       </span>
-      <Check className="size-3.5 shrink-0 text-agent-create opacity-0 transition-opacity group-aria-selected/skill-option:opacity-100 group-data-[highlighted]/skill-option:opacity-100" />
+      <Check className="size-3.5 shrink-0 text-editor-text-muted opacity-0 transition-opacity group-aria-selected/skill-option:opacity-100 group-data-[highlighted]/skill-option:opacity-100" />
     </ComposerPrimitive.Unstable_TriggerPopoverItem>
   )
 }
