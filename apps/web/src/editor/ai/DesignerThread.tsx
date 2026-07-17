@@ -22,9 +22,13 @@ import {
   ThreadPrimitive,
   useAui,
   useAuiState,
+  unstable_defaultDirectiveFormatter,
   unstable_useSlashCommandAdapter,
 } from "@assistant-ui/react"
-import type { Unstable_TriggerItem } from "@assistant-ui/react"
+import type {
+  TextMessagePartComponent,
+  Unstable_TriggerItem,
+} from "@assistant-ui/react"
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown"
 import {
   Marker,
@@ -58,6 +62,10 @@ import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 import remarkGfm from "remark-gfm"
 
 import { DESIGNER_MEDIA_ATTACHMENTS_ENABLED } from "./assistant-config"
+import {
+  getDesignerSkillIdFromDirectiveSegment,
+  DESIGNER_SKILL_DIRECTIVE_TYPE,
+} from "./designer-skill-directive"
 import { useDesignerSkill } from "./DesignerSkillContext"
 import {
   DESIGNER_SKILLS,
@@ -536,9 +544,50 @@ function UserMessage() {
         <MessagePrimitive.Attachments>
           {({ attachment }) => <ImageAttachment attachment={attachment} />}
         </MessagePrimitive.Attachments>
-        <MessagePrimitive.Parts />
+        <MessagePrimitive.Parts components={{ Text: DesignerDirectiveText }} />
       </div>
     </MessagePrimitive.Root>
+  )
+}
+
+export const DesignerDirectiveText: TextMessagePartComponent = ({ text }) => {
+  const segments = unstable_defaultDirectiveFormatter.parse(text)
+
+  return (
+    <span className="whitespace-pre-wrap">
+      {segments.map((segment, index) => {
+        if (segment.kind === "text") return segment.text
+
+        const skillId = getDesignerSkillIdFromDirectiveSegment(segment)
+        const skill = skillId ? getDesignerSkill(skillId) : null
+        if (!skill) {
+          return (
+            <span key={`${segment.type}-${segment.id}-${index}`}>
+              {unstable_defaultDirectiveFormatter.serialize({
+                id: segment.id,
+                label: segment.label,
+                type: segment.type,
+              })}
+            </span>
+          )
+        }
+
+        const Icon = DESIGNER_SKILL_ICONS[skill.id]
+        return (
+          <span
+            aria-label={`Design skill: ${skill.title}`}
+            className="mr-1 inline-flex h-6 items-center gap-1.5 rounded-full border border-agent-create/20 bg-agent-create/10 px-2 align-middle text-ui-meta font-medium whitespace-nowrap text-editor-text"
+            data-directive-id={skill.id}
+            data-directive-type={DESIGNER_SKILL_DIRECTIVE_TYPE}
+            data-slot="designer-skill-chip"
+            key={`${segment.type}-${segment.id}-${index}`}
+          >
+            <Icon className="size-3 text-agent-create" />
+            {skill.title}
+          </span>
+        )
+      })}
+    </span>
   )
 }
 
@@ -727,22 +776,43 @@ function DesignerSkillPopoverItem({
   index: number
   item: Unstable_TriggerItem
 }) {
+  const itemRef = useRef<HTMLButtonElement>(null)
   const skill =
     item.id === "auto"
       ? null
       : getDesignerSkill(item.id as GraphicDesignSkillId)
   const Icon = skill ? DESIGNER_SKILL_ICONS[skill.id] : WandSparkles
 
+  useEffect(() => {
+    const itemElement = itemRef.current
+    if (!itemElement || typeof MutationObserver === "undefined") return
+
+    const keepHighlightedItemVisible = () => {
+      if (itemElement.hasAttribute("data-highlighted")) {
+        itemElement.scrollIntoView?.({ block: "nearest" })
+      }
+    }
+    const observer = new MutationObserver(keepHighlightedItemVisible)
+    observer.observe(itemElement, {
+      attributeFilter: ["data-highlighted"],
+      attributes: true,
+    })
+    keepHighlightedItemVisible()
+
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <ComposerPrimitive.Unstable_TriggerPopoverItem
-      className="flex w-full items-center gap-2.5 rounded-editor-control px-2.5 py-2 text-left transition-colors hover:bg-editor-control-hover data-[highlighted]:bg-editor-control-active"
+      className="group/skill-option relative flex w-full items-center gap-2.5 overflow-hidden rounded-editor-control px-2.5 py-2 text-left transition-[background-color,color,box-shadow] before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-agent-create before:opacity-0 hover:bg-editor-control-hover aria-selected:bg-editor-control-active aria-selected:shadow-[inset_0_0_0_1px_var(--color-editor-border)] aria-selected:before:opacity-100 data-[highlighted]:bg-editor-control-active data-[highlighted]:shadow-[inset_0_0_0_1px_var(--color-editor-border)] data-[highlighted]:before:opacity-100"
       index={index}
       item={item}
+      ref={itemRef}
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-agent-system/10 text-agent-system">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-agent-system/10 text-agent-system transition-colors group-aria-selected/skill-option:bg-agent-create/15 group-aria-selected/skill-option:text-agent-create group-data-[highlighted]/skill-option:bg-agent-create/15 group-data-[highlighted]/skill-option:text-agent-create">
         <Icon className="size-3.5" />
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block text-ui-control font-medium text-editor-text">
           {item.label}
         </span>
@@ -752,6 +822,7 @@ function DesignerSkillPopoverItem({
           </span>
         ) : null}
       </span>
+      <Check className="size-3.5 shrink-0 text-agent-create opacity-0 transition-opacity group-aria-selected/skill-option:opacity-100 group-data-[highlighted]/skill-option:opacity-100" />
     </ComposerPrimitive.Unstable_TriggerPopoverItem>
   )
 }

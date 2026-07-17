@@ -18,6 +18,7 @@ import {
   type UseEveAgentRuntimeOptions,
 } from "@assistant-ui/eve"
 import {
+  type GraphicDesignSkillId,
   type DesignerTurnContext,
   getDesignerAssetContentPath,
   parseDesignerAssetFilename,
@@ -26,6 +27,12 @@ import { useEveAgent, type EveMessageData } from "eve/react"
 import type { InputResponse } from "eve/client"
 
 import type { DesignerImageAttachmentAdapter } from "./designer-image-attachment"
+import {
+  addDesignerSkillDirective,
+  getAppendMessageText,
+  getDesignerSkillIdFromText,
+  stripDesignerSkillDirectives,
+} from "./designer-skill-directive"
 import { createDesignerTurnContext } from "./designer-skills"
 
 const USER_STAGED_STATUS = {
@@ -89,13 +96,8 @@ type DesignerEveRuntimeOptions = UseEveAgentRuntimeOptions & {
     attachmentCount: number
     prompt: string
   }) => void
-}
-
-function getAppendMessageText(message: AppendMessage) {
-  return message.content
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join("\n")
+  onDesignerSkillConsumed?: (skillId: GraphicDesignSkillId) => void
+  onDesignerSkillRestore?: (skillId: GraphicDesignSkillId) => void
 }
 
 export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
@@ -105,9 +107,27 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
     getDesignerTurnContext,
     onDesignerRunCancel,
     onDesignerRunStart,
+    onDesignerSkillConsumed,
+    onDesignerSkillRestore,
     ...eveOptions
   } = options
-  const agent = useEveAgent(eveOptions)
+  const pendingSkillIdRef = useRef<GraphicDesignSkillId | null>(null)
+  const restorePendingSkill = () => {
+    const skillId = pendingSkillIdRef.current
+    pendingSkillIdRef.current = null
+    if (skillId) onDesignerSkillRestore?.(skillId)
+  }
+  const agent = useEveAgent({
+    ...eveOptions,
+    onError: (error) => {
+      restorePendingSkill()
+      eveOptions.onError?.(error)
+    },
+    onFinish: (snapshot) => {
+      pendingSkillIdRef.current = null
+      eveOptions.onFinish?.(snapshot)
+    },
+  })
   const runtimeAdapters = useRuntimeAdapters()
   const [toolStatuses, setToolStatuses] = useState<
     Record<string, ToolExecutionStatus>
@@ -125,13 +145,49 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
   const getDesignerTurnContextRef = useRef(getDesignerTurnContext)
   getDesignerTurnContextRef.current = getDesignerTurnContext
 
-  const buildDesignerTurnContext = (
-    attachments?: AppendMessage["attachments"]
-  ) =>
-    createDesignerTurnContext({
-      designerAssets: attachmentAdapter?.getAssetRefs(attachments),
+  const buildDesignerTurnContext = (message: AppendMessage) => {
+    const directiveSkillId = getDesignerSkillIdFromText(
+      getAppendMessageText(message)
+    )
+    return createDesignerTurnContext({
+      designerAssets: attachmentAdapter?.getAssetRefs(message.attachments),
       ...getDesignerTurnContextRef.current?.(),
+      ...(directiveSkillId ? { graphicDesignSkill: directiveSkillId } : {}),
     })
+  }
+
+  const sendDesignerMessage = async (message: AppendMessage) => {
+    const clientContext = buildDesignerTurnContext(message)
+    const enrichedMessage = addDesignerSkillDirective(
+      message,
+      clientContext?.graphicDesignSkill
+    )
+    const skillId = clientContext?.graphicDesignSkill
+
+    onDesignerRunStart?.({
+      attachmentCount: enrichedMessage.attachments?.length ?? 0,
+      prompt: stripDesignerSkillDirectives(
+        getAppendMessageText(enrichedMessage)
+      ),
+    })
+
+    const sendPromise = agent.send({
+      message: getEveMessageContent(enrichedMessage),
+      ...(clientContext ? { clientContext } : {}),
+    })
+
+    if (skillId) {
+      pendingSkillIdRef.current = skillId
+      onDesignerSkillConsumed?.(skillId)
+    }
+
+    try {
+      await sendPromise
+    } catch (error) {
+      restorePendingSkill()
+      throw error
+    }
+  }
 
   const hasExecutingTools = Object.values(toolStatuses).some(
     (status) => status?.type === "executing"
@@ -202,19 +258,14 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
     },
     onNew: async (message) => {
       if (!(message.startRun ?? message.role === "user")) {
-        stageUserMessage(message)
+        const clientContext = buildDesignerTurnContext(message)
+        stageUserMessage(
+          addDesignerSkillDirective(message, clientContext?.graphicDesignSkill)
+        )
         return
       }
 
-      const clientContext = buildDesignerTurnContext(message.attachments)
-      onDesignerRunStart?.({
-        attachmentCount: message.attachments?.length ?? 0,
-        prompt: getAppendMessageText(message),
-      })
-      await agent.send({
-        message: getEveMessageContent(message),
-        ...(clientContext ? { clientContext } : {}),
-      })
+      await sendDesignerMessage(message)
     },
     ...(stagedMessages
       ? {
@@ -227,17 +278,7 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
             }
             stagedInputsRef.current.delete(parentId!)
             setStagedMessages(null)
-            onDesignerRunStart?.({
-              attachmentCount: staged.message.attachments?.length ?? 0,
-              prompt: getAppendMessageText(staged.message),
-            })
-            const clientContext = buildDesignerTurnContext(
-              staged.message.attachments
-            )
-            await agent.send({
-              message: getEveMessageContent(staged.message),
-              ...(clientContext ? { clientContext } : {}),
-            })
+            await sendDesignerMessage(staged.message)
           },
         }
       : {}),

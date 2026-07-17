@@ -8,7 +8,10 @@ import { defineDynamic, defineTool } from "eve/tools"
 import { z } from "zod"
 
 import { persistVectorAsset } from "../lib/assets/store"
-import { areDesignerVectorToolsEnabled } from "../lib/config"
+import {
+  areDesignerVectorToolsEnabled,
+  validateDesignerVectorToolConfiguration,
+} from "../lib/config"
 import { generateRecraftVector } from "../lib/recraft"
 import {
   claimVectorGeneration,
@@ -32,10 +35,11 @@ export default defineDynamic({
   events: {
     "session.started": () => {
       if (!areDesignerVectorToolsEnabled()) return null
+      validateDesignerVectorToolConfiguration()
 
       return defineTool({
         description:
-          "Generate one custom logo, icon, mascot, or focal illustration as a private editable vector asset. Use only when bespoke artwork is important to the user's brief; use native shapes or Iconify for simple decoration. After generation, place the returned asset with import_svg_from_asset.",
+          "Generate one custom logo symbol, icon, mascot, or focal illustration as a private editable vector asset. This tool is REQUIRED exactly once when the selected logo-design skill is creating a new logo with a symbol, emblem, mascot, monogram, seal, or illustration. Skip it only for an explicitly typography-only wordmark or when preserving an existing logo symbol. Keep exact words as native canvas text. After generation, place the returned asset with import_svg_from_asset.",
         inputSchema: InputSchema,
         outputSchema: z.object({ asset: DesignerVectorAssetRefSchema }),
         async execute(input, ctx) {

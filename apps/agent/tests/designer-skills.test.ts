@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { GraphicDesignSkillIdSchema } from "@workspace/agent-contracts"
 import { describe, expect, it } from "vitest"
 
@@ -21,5 +21,18 @@ describe("Designer agent skills", () => {
         true
       )
     }
+  })
+
+  it("makes custom vector generation mandatory for new symbolic logos", () => {
+    const logoSkill = readFileSync(
+      new URL("logo-design/SKILL.md", SKILLS_DIRECTORY),
+      "utf8"
+    )
+
+    expect(logoSkill).toContain(
+      "you MUST call `generate_vector_artwork` exactly once"
+    )
+    expect(logoSkill).toContain("typography-only wordmark")
+    expect(logoSkill).toContain("`import_svg_from_asset`")
   })
 })

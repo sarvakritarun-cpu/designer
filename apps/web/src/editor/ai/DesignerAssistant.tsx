@@ -77,6 +77,12 @@ export function DesignerAssistant() {
     setError(null)
     completeGeneration()
   }, [completeGeneration])
+  const handleSkillConsumed = useCallback((skillId: GraphicDesignSkillId) => {
+    setSelectedSkillId((current) => (current === skillId ? null : current))
+  }, [])
+  const handleSkillRestore = useCallback((skillId: GraphicDesignSkillId) => {
+    setSelectedSkillId((current) => current ?? skillId)
+  }, [])
 
   const attachmentAdapter = useMemo(
     () =>
@@ -98,6 +104,8 @@ export function DesignerAssistant() {
     maxReconnectAttempts: 2,
     onDesignerRunCancel: cancelGeneration,
     onDesignerRunStart: startGeneration,
+    onDesignerSkillConsumed: handleSkillConsumed,
+    onDesignerSkillRestore: handleSkillRestore,
     onError: handleError,
     onFinish: handleFinish,
   })

@@ -37,6 +37,7 @@ import {
 import {
   ActivityGroup,
   AssistantTextPart,
+  DesignerDirectiveText,
   DesignerSkillSuggestion,
   DesignerThread,
   ReasoningPart,
@@ -137,6 +138,69 @@ describe("Designer skill discovery", () => {
     expect(
       screen.getByRole("button", { name: "Clear Marketing creative skill" })
     ).toBeTruthy()
+  })
+
+  it("shows and moves a visible active option with keyboard navigation", async () => {
+    render(<DesignerThreadTestProvider />)
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose a design skill" })
+    )
+    const input = screen.getByRole("textbox", { name: "Describe a design" })
+    const options = await screen.findAllByRole("option")
+
+    expect(options[0]?.getAttribute("data-highlighted")).toBe("")
+    expect(options[0]?.getAttribute("aria-selected")).toBe("true")
+
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+
+    await waitFor(() => {
+      expect(options[1]?.getAttribute("data-highlighted")).toBe("")
+      expect(options[1]?.getAttribute("aria-selected")).toBe("true")
+      expect(input.getAttribute("aria-activedescendant")).toBe(options[1]?.id)
+    })
+
+    fireEvent.keyDown(input, { key: "Enter" })
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Clear Logo design skill" })
+      ).toBeTruthy()
+    )
+    expect(screen.queryByRole("listbox", { name: "Design skills" })).toBeNull()
+  })
+
+  it("uses the keyboard active treatment for mouse navigation too", async () => {
+    render(<DesignerThreadTestProvider />)
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose a design skill" })
+    )
+    const marketingOption = await screen.findByRole("option", {
+      name: /Marketing creative/,
+    })
+    fireEvent.mouseMove(marketingOption)
+
+    await waitFor(() => {
+      expect(marketingOption.getAttribute("data-highlighted")).toBe("")
+      expect(marketingOption.getAttribute("aria-selected")).toBe("true")
+    })
+  })
+
+  it("renders a persisted skill directive as a user-message chip", () => {
+    render(
+      <DesignerDirectiveText
+        status={{ type: "complete" }}
+        text={":command[Logo design]{name=logo-design}\nCreate a school logo"}
+        type="text"
+      />
+    )
+
+    expect(screen.getByLabelText("Design skill: Logo design").textContent).toBe(
+      "Logo design"
+    )
+    expect(screen.getByText("Create a school logo")).toBeTruthy()
+    expect(screen.queryByText(/:command\[/)).toBeNull()
   })
 })
 

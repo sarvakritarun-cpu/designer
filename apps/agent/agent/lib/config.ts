@@ -53,6 +53,20 @@ export function areDesignerVectorToolsEnabled(
   return env.DESIGNER_VECTOR_TOOLS_ENABLED?.trim().toLowerCase() === "true"
 }
 
+export function validateDesignerVectorToolConfiguration(
+  env: Record<string, string | undefined> = process.env
+) {
+  if (!areDesignerVectorToolsEnabled(env)) return
+
+  if (!env.RECRAFT_API_KEY?.trim()) {
+    throw new Error(
+      "DESIGNER_VECTOR_TOOLS_ENABLED is true, but RECRAFT_API_KEY is not configured."
+    )
+  }
+
+  getRecraftVectorModel(env)
+}
+
 export function getRecraftVectorModel(
   env: Record<string, string | undefined> = process.env
 ) {

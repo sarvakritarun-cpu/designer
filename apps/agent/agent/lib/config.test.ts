@@ -9,6 +9,7 @@ import {
   getDesignerMcpUrl,
   getMaxVectorGenerationsPerTurn,
   getRecraftVectorModel,
+  validateDesignerVectorToolConfiguration,
 } from "./config"
 
 describe("getDesignerMcpUrl", () => {
@@ -42,6 +43,31 @@ describe("Recraft vector configuration", () => {
     expect(() =>
       getRecraftVectorModel({ RECRAFT_VECTOR_MODEL: "another-model" })
     ).toThrow(/recraftv4_1_pro_vector/)
+  })
+
+  it("fails fast when vector tools are enabled without Recraft credentials", () => {
+    expect(() =>
+      validateDesignerVectorToolConfiguration({
+        DESIGNER_VECTOR_TOOLS_ENABLED: "true",
+      })
+    ).toThrow(/RECRAFT_API_KEY is not configured/)
+    expect(() =>
+      validateDesignerVectorToolConfiguration({
+        DESIGNER_VECTOR_TOOLS_ENABLED: "true",
+        RECRAFT_API_KEY: "   ",
+      })
+    ).toThrow(/RECRAFT_API_KEY is not configured/)
+  })
+
+  it("accepts disabled tools or a complete Recraft configuration", () => {
+    expect(() => validateDesignerVectorToolConfiguration({})).not.toThrow()
+    expect(() =>
+      validateDesignerVectorToolConfiguration({
+        DESIGNER_VECTOR_TOOLS_ENABLED: "true",
+        RECRAFT_API_KEY: "test-key",
+        RECRAFT_VECTOR_MODEL: "recraftv4_1_pro_vector",
+      })
+    ).not.toThrow()
   })
 })
 
