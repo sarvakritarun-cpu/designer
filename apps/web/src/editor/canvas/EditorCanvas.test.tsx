@@ -9,7 +9,7 @@ import { AIGenerationOverlay } from "./EditorCanvas"
 afterEach(cleanup)
 
 describe("AIGenerationOverlay", () => {
-  it("shows an immediate ghost and a real generation stage", () => {
+  it("shows a neutral immediate ghost without a visible stage badge", () => {
     render(
       <AIGenerationOverlay
         onDismiss={vi.fn()}
@@ -24,8 +24,17 @@ describe("AIGenerationOverlay", () => {
     )
 
     expect(screen.getByTestId("ai-generation-ghost")).toBeTruthy()
-    expect(screen.getByRole("status").textContent).toContain(
+    expect(screen.getByTestId("ai-generation-status").textContent).toContain(
       "Finding the right references"
+    )
+    expect(screen.getByTestId("ai-generation-status").className).toContain(
+      "sr-only"
+    )
+    expect(screen.getByTestId("ai-generation-frame").className).toContain(
+      "bg-editor-panel"
+    )
+    expect(screen.getByTestId("ai-generation-ghost").innerHTML).not.toContain(
+      "agent-create"
     )
   })
 
@@ -63,7 +72,9 @@ describe("AIGenerationOverlay", () => {
       />
     )
 
-    expect(screen.getByText("Couldn’t finish the design")).toBeTruthy()
+    expect(
+      screen.getByTestId("ai-generation-action-notice").textContent
+    ).toContain("Couldn’t finish the design")
     fireEvent.click(
       screen.getByRole("button", { name: "Dismiss generation error" })
     )
