@@ -2968,10 +2968,10 @@ function isSafeCanonicalPaint(value: string) {
 }
 
 function parseStoredVectorSvg(svg: string, targetWidth?: number) {
-  if (
-    !svg ||
-    new TextEncoder().encode(svg).byteLength > MAX_VECTOR_ASSET_BYTES
-  ) {
+  if (!svg) {
+    throw new Error("The vector asset is empty.")
+  }
+  if (new TextEncoder().encode(svg).byteLength > MAX_VECTOR_ASSET_BYTES) {
     throw new Error("The vector asset exceeds the 1 MiB limit.")
   }
 

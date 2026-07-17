@@ -1,6 +1,7 @@
 import { AssetIdSchema } from "@workspace/agent-contracts"
 
 import { rejectDisallowedAssetRequest } from "@/agent/lib/assets/origin"
+import { createAssetContentResponse } from "@/agent/lib/assets/response"
 import { getAssetContent } from "@/agent/lib/assets/store"
 
 export const runtime = "nodejs"
@@ -25,16 +26,10 @@ export async function GET(
     return Response.json({ error: "Asset not found." }, { status: 404 })
   }
 
-  return new Response(result.blob.stream, {
-    headers: {
-      "cache-control": "private, max-age=300, stale-while-revalidate=3600",
-      "content-length": String(result.blob.blob.size),
-      "content-security-policy":
-        "default-src 'none'; img-src 'none'; style-src 'none'; sandbox",
-      "content-type": result.contentType,
-      "cross-origin-resource-policy": "same-origin",
-      etag: result.blob.blob.etag,
-      "x-content-type-options": "nosniff",
-    },
+  return createAssetContentResponse({
+    contentType: result.contentType,
+    declaredSize: result.blob.blob.size,
+    etag: result.blob.blob.etag,
+    stream: result.blob.stream,
   })
 }
