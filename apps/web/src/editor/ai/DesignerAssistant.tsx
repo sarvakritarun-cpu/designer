@@ -1,11 +1,17 @@
-import { useCallback, useState } from "react"
-import { AssistantRuntimeProvider } from "@assistant-ui/react"
-import { useEveAgentRuntime } from "@assistant-ui/eve"
+import { useCallback, useMemo, useState } from "react"
+import { AssistantRuntimeProvider, Tools, useAui } from "@assistant-ui/react"
 
 import { useAgentBridgeStatus } from "@/agent/context"
 
-import { canSendToDesignerAgent, EVE_AGENT_HOST } from "./assistant-config"
+import {
+  canSendToDesignerAgent,
+  DESIGNER_MEDIA_ATTACHMENTS_ENABLED,
+  EVE_AGENT_HOST,
+} from "./assistant-config"
+import { DesignerImageAttachmentAdapter } from "./designer-image-attachment"
+import { designerToolToolkit } from "./designer-tool-toolkit"
 import { DesignerAssistantSurface } from "./DesignerAssistantSurface"
+import { useDesignerEveRuntime } from "./use-designer-eve-runtime"
 
 export function DesignerAssistant() {
   const bridge = useAgentBridgeStatus()
@@ -19,16 +25,26 @@ export function DesignerAssistant() {
     setError(null)
   }, [])
 
-  const runtime = useEveAgentRuntime({
+  const attachmentAdapter = useMemo(
+    () =>
+      DESIGNER_MEDIA_ATTACHMENTS_ENABLED
+        ? new DesignerImageAttachmentAdapter()
+        : undefined,
+    []
+  )
+
+  const runtime = useDesignerEveRuntime({
+    attachmentAdapter,
     host: EVE_AGENT_HOST,
     isSendDisabled: !canSendToDesignerAgent(bridge?.status),
     maxReconnectAttempts: 2,
     onError: handleError,
     onFinish: handleFinish,
   })
+  const aui = useAui({ tools: Tools({ toolkit: designerToolToolkit }) })
 
   return (
-    <AssistantRuntimeProvider runtime={runtime}>
+    <AssistantRuntimeProvider aui={aui} runtime={runtime}>
       <DesignerAssistantSurface
         approvalErrorVersion={approvalErrorVersion}
         error={error}

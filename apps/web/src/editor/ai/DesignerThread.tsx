@@ -1,16 +1,19 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react"
 import type {
+  Attachment,
   ReasoningMessagePartProps,
   ToolCallMessagePartProps,
 } from "@assistant-ui/react"
 import {
   ActionBarPrimitive,
+  AttachmentPrimitive,
   ComposerPrimitive,
   groupPartByType,
   MessagePartPrimitive,
@@ -32,14 +35,17 @@ import {
   CircleAlert,
   Copy,
   LoaderCircle,
+  Paperclip,
   SendHorizontal,
   ShieldCheck,
   ShieldX,
   Sparkles,
   Square,
+  X,
 } from "lucide-react"
 import remarkGfm from "remark-gfm"
 
+import { DESIGNER_MEDIA_ATTACHMENTS_ENABLED } from "./assistant-config"
 import { formatToolInputSummary } from "./tool-input-summary"
 import {
   getEffectiveToolName,
@@ -56,6 +62,84 @@ const ASSISTANT_PART_GROUPING = groupPartByType({
   "tool-call": ["group-activity"],
   "standalone-tool-call": [],
 })
+
+function attachmentPreviewSource(attachment: Attachment) {
+  for (const part of attachment.content ?? []) {
+    if (part.type === "image") return part.image
+    if (part.type === "file" && part.mimeType.startsWith("image/")) {
+      return part.data
+    }
+  }
+  return undefined
+}
+
+function ImageAttachment({
+  attachment,
+  removable = false,
+}: {
+  attachment: Attachment
+  removable?: boolean
+}) {
+  const source = attachmentPreviewSource(attachment)
+  const progress =
+    attachment.status.type === "running" ? attachment.status.progress : null
+  const failed = attachment.status.type === "incomplete"
+
+  return (
+    <AttachmentPrimitive.Root className="group/attachment relative w-20 shrink-0 overflow-hidden rounded-editor-control border border-editor-border bg-editor-control">
+      <div className="aspect-square overflow-hidden">
+        {source ? (
+          <img
+            alt={attachment.name}
+            className="size-full object-cover"
+            src={source}
+          />
+        ) : attachment.file ? (
+          <LocalFilePreview file={attachment.file} name={attachment.name} />
+        ) : (
+          <span className="grid size-full place-items-center text-editor-text-muted">
+            <Paperclip className="size-4" />
+          </span>
+        )}
+      </div>
+      <div className="truncate border-t border-editor-border px-1.5 py-1 text-ui-meta text-editor-text-muted">
+        {failed ? "Upload failed" : attachment.name}
+      </div>
+      {progress !== null ? (
+        <span
+          aria-label={`Uploading ${Math.round(progress * 100)}%`}
+          className="absolute right-0 bottom-0 left-0 h-0.5 bg-editor-border"
+          role="progressbar"
+        >
+          <span
+            className="bg-agent-assets block h-full transition-[width]"
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+        </span>
+      ) : null}
+      {removable ? (
+        <AttachmentPrimitive.Remove asChild>
+          <button
+            aria-label={`Remove ${attachment.name}`}
+            className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-black/65 text-white opacity-0 transition-opacity group-hover/attachment:opacity-100 focus-visible:opacity-100"
+            title="Remove image"
+            type="button"
+          >
+            <X className="size-3" />
+          </button>
+        </AttachmentPrimitive.Remove>
+      ) : null}
+    </AttachmentPrimitive.Root>
+  )
+}
+
+function LocalFilePreview({ file, name }: { file: File; name: string }) {
+  const [source] = useState(() => URL.createObjectURL(file))
+
+  useEffect(() => () => URL.revokeObjectURL(source), [source])
+
+  return <img alt={name} className="size-full object-cover" src={source} />
+}
 
 export function ActivityGroup({
   children,
@@ -422,7 +506,10 @@ export function ToolProgress({
 function UserMessage() {
   return (
     <MessagePrimitive.Root className="flex justify-end px-4 py-2">
-      <div className="text-ui-body max-w-[88%] rounded-editor-section rounded-br-editor-control border border-editor-border bg-editor-control-active px-3.5 py-2.5 text-editor-text">
+      <div className="text-ui-body flex max-w-[88%] flex-col gap-2 rounded-editor-section rounded-br-editor-control border border-editor-border bg-editor-control-active px-3.5 py-2.5 text-editor-text">
+        <MessagePrimitive.Attachments>
+          {({ attachment }) => <ImageAttachment attachment={attachment} />}
+        </MessagePrimitive.Attachments>
         <MessagePrimitive.Parts />
       </div>
     </MessagePrimitive.Root>
@@ -543,12 +630,31 @@ function Composer() {
   return (
     <div className="bg-editor-panel/98 p-3 backdrop-blur-xl">
       <ComposerPrimitive.Root className="relative rounded-editor-section border-[0.5px] border-editor-border/60 bg-editor-control transition-colors focus-within:bg-editor-control-hover">
+        <ComposerPrimitive.Attachments>
+          {({ attachment }) => (
+            <div className="inline-flex pt-2 pl-2 align-top">
+              <ImageAttachment attachment={attachment} removable />
+            </div>
+          )}
+        </ComposerPrimitive.Attachments>
         <ComposerPrimitive.Input
           aria-label="Describe a design"
           className="text-ui-body max-h-32 min-h-12 w-full resize-none bg-transparent px-3.5 pt-3 pb-10 text-editor-text outline-none placeholder:text-editor-text-muted disabled:cursor-not-allowed disabled:opacity-60"
           placeholder="Describe the design you want…"
           rows={1}
         />
+        {DESIGNER_MEDIA_ATTACHMENTS_ENABLED ? (
+          <ComposerPrimitive.AddAttachment asChild>
+            <button
+              aria-label="Attach images"
+              className="absolute bottom-2 left-2 flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+              title="Attach images"
+              type="button"
+            >
+              <Paperclip className="size-3.5" />
+            </button>
+          </ComposerPrimitive.AddAttachment>
+        ) : null}
         <div className="absolute right-2 bottom-2 flex items-center gap-1">
           <ThreadPrimitive.If running>
             <ComposerPrimitive.Cancel

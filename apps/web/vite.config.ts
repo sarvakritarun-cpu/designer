@@ -15,6 +15,10 @@ const agentProxy = {
     changeOrigin: true,
     rewrite: (requestPath: string) => requestPath.replace(/^\/api\/agent/, ""),
   },
+  "/api/assets": {
+    target: agentOrigin,
+    changeOrigin: true,
+  },
 }
 
 // https://vite.dev/config/

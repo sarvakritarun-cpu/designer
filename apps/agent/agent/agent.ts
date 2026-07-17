@@ -20,5 +20,12 @@ export default defineAgent({
   limits: DESIGN_AGENT_LIMITS,
   model: azureFoundry.responses(getAgentModelDeployment()),
   modelContextWindowTokens: 262_144,
+  modelOptions: {
+    providerOptions: {
+      "azure-foundry": {
+        store: false,
+      },
+    },
+  },
   reasoning: "provider-default",
 })

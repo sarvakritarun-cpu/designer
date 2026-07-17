@@ -4,6 +4,7 @@ import { dirname } from "node:path"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
+import { SetImageFillFromAssetInputSchema } from "@workspace/agent-contracts"
 
 import {
   AGENT_MCP_PROTOCOL_VERSION,
@@ -51,6 +52,7 @@ export const PHASE_8_TOOL_NAMES = [
   "set_blend",
   "set_effects",
   "set_image_fill",
+  "set_image_fill_from_asset",
   "import_svg",
   "insert_icon",
   "fetch_icons",
@@ -885,6 +887,37 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       id: z.string().min(1),
       image_data: z.string().min(1),
       scale_mode: z.enum(["FILL", "FIT", "CROP", "TILE"]).optional(),
+    }
+  )
+  server.registerTool(
+    "set_image_fill_from_asset",
+    {
+      description:
+        "Set a node image fill from a validated Designer asset ID. Use this for user uploads and images imported through import_pexels_image; never pass image bytes or arbitrary URLs.",
+      inputSchema: SetImageFillFromAssetInputSchema.shape,
+      outputSchema: {
+        ...coreToolOutputSchema,
+        assetId: z.string().optional(),
+        imageHash: z.string().optional(),
+        noOp: z.boolean().optional(),
+        scaleMode: z.enum(["FILL", "FIT", "CROP", "TILE"]).optional(),
+      },
+    },
+    async (args) => {
+      const parsed = SetImageFillFromAssetInputSchema.parse(args)
+      const result = await forwardReadTool(
+        sessions,
+        "agent.set_image_fill_from_asset",
+        parsed
+      )
+      if (result.structuredContent.success !== true) {
+        return result
+      }
+
+      return toToolResult({
+        ...result.structuredContent,
+        assetId: parsed.asset_id,
+      })
     }
   )
   registerCoreTool("import_svg", "Import raw SVG markup as editable vectors.", {
