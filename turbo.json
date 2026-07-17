@@ -9,11 +9,11 @@
         "AZURE_OPENAI_API_KEY",
         "DESIGNER_MCP_URL",
         "EVE_ALLOW_ANONYMOUS",
+        "NEXT_PUBLIC_AGENT_MCP_BRIDGE_ENABLED",
+        "NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL",
+        "NEXT_PUBLIC_AI_ASSISTANT_DOCK_ENABLED",
         "OPENAI_API_KEY",
-        "OPENAI_BASE_URL",
-        "VITE_AGENT_MCP_BRIDGE_ENABLED",
-        "VITE_AGENT_MCP_BRIDGE_URL",
-        "VITE_AI_ASSISTANT_DOCK_ENABLED"
+        "OPENAI_BASE_URL"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", ".output/**"]

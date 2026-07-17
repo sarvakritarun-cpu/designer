@@ -1,3 +1,30 @@
+diff --git a/dist/canvaskit.js b/dist/canvaskit.js
+--- a/dist/canvaskit.js
++++ b/dist/canvaskit.js
+@@ -9,8 +9,8 @@ async function getCanvasKit(options) {
+-			const ckPath = import.meta.resolve("canvaskit-wasm");
++			const { resolve } = import.meta;
++			const ckPath = resolve("canvaskit-wasm");
+ 			return decodeURIComponent(new URL(file, ckPath).pathname);
+ 		}
+-		const base = "env" in import.meta ? import.meta.env.BASE_URL : "/";
+-		return `${base === "/" ? "" : base.replace(/\/$/, "")}/${file}`;
++		return `/${file}`;
+ 	};
+ 	instance = await CanvasKitInit({ locateFile: options?.locateFile ?? defaultLocate });
+ 	return instance;
+diff --git a/dist/io/formats/raster/headless.js b/dist/io/formats/raster/headless.js
+--- a/dist/io/formats/raster/headless.js
++++ b/dist/io/formats/raster/headless.js
+@@ -7,6 +7,7 @@ async function initCanvasKit() {
+ 	if (cachedCk) return cachedCk;
+ 	const CanvasKitInit = (await import("canvaskit-wasm/full")).default;
+-	const ckPath = import.meta.resolve("canvaskit-wasm/full");
++	const { resolve } = import.meta;
++	const ckPath = resolve("canvaskit-wasm/full");
+ 	const binDir = new URL(".", ckPath).pathname;
+ 	cachedCk = await CanvasKitInit({ locateFile: (file) => binDir + file });
+ 	return cachedCk;
 diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
 --- a/dist/canvas/scene.js
 +++ b/dist/canvas/scene.js
@@ -106,6 +133,45 @@ diff --git a/dist/scene-graph/preview.js b/dist/scene-graph/preview.js
  	const normalizedChanges = changes.vectorNetwork ? {
  		...changes,
  		vectorNetwork: normalizeVectorNetwork(changes.vectorNetwork)
+diff --git a/dist/constants.js b/dist/constants.js
+--- a/dist/constants.js
++++ b/dist/constants.js
+@@ -62,6 +62,6 @@ function getDefaultCanvasBgColor() {
+ 	if (IS_BROWSER) {
+ 		const params = new URLSearchParams(window.location.search);
+-		if ("env" in import.meta && import.meta.env.DEV && params.has("test")) return CANVAS_BG_COLOR;
++		if (params.has("test")) return CANVAS_BG_COLOR;
+ 	}
+ 	if (IS_BROWSER && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches) return CANVAS_BG_COLOR_DARK;
+ 	return CANVAS_BG_COLOR;
+diff --git a/dist/text/fonts.js b/dist/text/fonts.js
+--- a/dist/text/fonts.js
++++ b/dist/text/fonts.js
+@@ -172,16 +172,11 @@ var FontManager = class {
+ 	async fetchBundledFont(url) {
+ 		if (IS_BROWSER) return (await fetch(url)).arrayBuffer();
+-		const { readFile } = await import(
+-			/* @vite-ignore */
+-			"node:fs/promises"
+-);
+-		const { resolve, dirname } = await import(
+-			/* @vite-ignore */
+-			"node:path"
+-);
+-		const { fileURLToPath } = await import(
+-			/* @vite-ignore */
+-			"node:url"
+-);
+-		const buf = await readFile(resolve(dirname(fileURLToPath(import.meta.resolve("@open-pencil/core/package.json"))), `assets${url}`));
++		const importNodeModule = new Function("specifier", "return import(specifier)");
++		const { readFile } = await importNodeModule("node:fs/promises");
++		const { resolve, dirname } = await importNodeModule("node:path");
++		const { fileURLToPath } = await importNodeModule("node:url");
++		const { resolve: resolveModule } = import.meta;
++		const packageJsonUrl = resolveModule("@open-pencil/core/package.json");
++		const packageRoot = dirname(fileURLToPath(packageJsonUrl));
++		const buf = await readFile(resolve(packageRoot, `assets${url}`));
+ 		return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 diff --git a/dist/text/editor.d.ts b/dist/text/editor.d.ts
 --- a/dist/text/editor.d.ts
 +++ b/dist/text/editor.d.ts
@@ -214,3 +280,26 @@ diff --git a/dist/text/editor.js b/dist/text/editor.js
  				width: right - left,
  				height: bottom - top
  			};
+diff --git a/dist/io/formats/fig/export.js b/dist/io/formats/fig/export.js
+--- a/dist/io/formats/fig/export.js
++++ b/dist/io/formats/fig/export.js
+@@ -274,6 +274,6 @@ function canUseWorker() {
+ function compressViaWorker(schemaDeflated, kiwiData, thumbnailPng, metaJson, imageEntries, figKiwiVersion) {
+ 	return new Promise((resolve, reject) => {
+-		const worker = new Worker(new URL("./export-worker.ts", import.meta.url), { type: "module" });
++		const worker = new Worker(new URL("./export-worker.js", import.meta.url), { type: "module" });
+ 		worker.onmessage = (e) => {
+ 			resolve(e.data);
+ 			worker.terminate();
+diff --git a/dist/io/formats/fig/read.js b/dist/io/formats/fig/read.js
+--- a/dist/io/formats/fig/read.js
++++ b/dist/io/formats/fig/read.js
+@@ -12,7 +12,7 @@ function parseFigFileSync(buffer, options = {}) {
+ }
+ function parseViaWorker(buffer, options) {
+ 	return new Promise((resolve, reject) => {
+-		const worker = new Worker(new URL("../../../kiwi/fig/parse/worker.ts", import.meta.url), { type: "module" });
++		const worker = new Worker(new URL("../../../kiwi/fig/parse/worker.js", import.meta.url), { type: "module" });
+ 		worker.onmessage = (e) => {
+ 			worker.terminate();
+ 			if (e.data.error || !e.data.graph) {

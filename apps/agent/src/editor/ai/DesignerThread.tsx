@@ -588,7 +588,7 @@ export function DesignerThread({
             <span className="min-w-0 flex-1">{error.message}</span>
           </div>
         ) : null}
-        <ThreadPrimitive.Viewport className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2 [scrollbar-color:var(--editor-border)_transparent] [scrollbar-width:thin]">
+        <ThreadPrimitive.Viewport className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--editor-border)_transparent] overflow-y-auto overscroll-contain py-2">
           <EmptyThread />
           <ThreadPrimitive.Messages
             components={{

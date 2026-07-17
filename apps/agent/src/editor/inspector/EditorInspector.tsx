@@ -195,7 +195,7 @@ export function EditorInspector({
           </div>
 
           <div
-            className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-color:var(--editor-border)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-editor-border [&::-webkit-scrollbar-track]:bg-transparent"
+            className="min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--editor-border)_transparent] overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-editor-border [&::-webkit-scrollbar-track]:bg-transparent"
             data-testid="inspector-properties-scroll"
           >
             <Accordion

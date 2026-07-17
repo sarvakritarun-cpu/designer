@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react"
-import { exportFigFile } from "@open-pencil/core/io"
+import { exportFigFile } from "@open-pencil/core/io/formats/fig"
 
 import type { Editor } from "@workspace/open-pencil-react"
 

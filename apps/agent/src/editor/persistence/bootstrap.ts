@@ -1,4 +1,4 @@
-import { parseFigFile } from "@open-pencil/core/io"
+import { parseFigFile } from "@open-pencil/core/io/formats/fig"
 import type { SceneGraph } from "@open-pencil/core/scene-graph"
 
 import { createAppEditor } from "../create-editor"

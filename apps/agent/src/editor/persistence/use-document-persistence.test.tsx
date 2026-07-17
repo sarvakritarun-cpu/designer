@@ -10,8 +10,10 @@ const ioMocks = vi.hoisted(() => ({
   exportFigFile: vi.fn(() => Promise.resolve(Uint8Array.of(1, 2, 3))),
 }))
 
-vi.mock("@open-pencil/core/io", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@open-pencil/core/io")>()),
+vi.mock("@open-pencil/core/io/formats/fig", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@open-pencil/core/io/formats/fig")
+  >()),
   exportFigFile: ioMocks.exportFigFile,
 }))
 

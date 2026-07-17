@@ -8,12 +8,12 @@ export default defineConfig({
   },
   fullyParallel: false,
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: "http://127.0.0.1:3001",
     trace: "on-first-retry",
   },
   webServer: {
-    command: "bun --filter web dev --host 127.0.0.1 --port 4173",
-    url: "http://127.0.0.1:4173/?test",
+    command: "bun --filter agent dev",
+    url: "http://127.0.0.1:3001/?test",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

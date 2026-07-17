@@ -14,7 +14,7 @@ export function AgentBridgeProvider({
   editor: Editor
 }) {
   const state = useAgentBridge(editor, {
-    clientName: "apps/web",
+    clientName: "apps/agent",
     enabled: AGENT_MCP_BRIDGE_ENABLED,
     url: AGENT_MCP_BRIDGE_URL,
   })
