@@ -4,11 +4,24 @@
     {
       "source": "/api/agent/:path*",
       "destination": "https://designer-agent-orcin.vercel.app/:path*"
+    },
+    {
+      "source": "/api/assets/:path*",
+      "destination": "https://designer-agent-orcin.vercel.app/api/assets/:path*"
     }
   ],
   "headers": [
     {
       "source": "/api/agent/:path*",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "source": "/api/assets/:path*",
       "headers": [
         {
           "key": "x-vercel-enable-rewrite-caching",

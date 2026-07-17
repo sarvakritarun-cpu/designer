@@ -39,3 +39,9 @@ export function getAzureFoundryApiKey(
 ) {
   return env.AZURE_OPENAI_API_KEY?.trim() || env.OPENAI_API_KEY?.trim()
 }
+
+export function areDesignerMediaToolsEnabled(
+  env: Record<string, string | undefined> = process.env
+) {
+  return env.DESIGNER_MEDIA_TOOLS_ENABLED?.trim().toLowerCase() === "true"
+}

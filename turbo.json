@@ -7,13 +7,20 @@
       "env": [
         "AZURE_AI_DEPLOYMENT",
         "AZURE_OPENAI_API_KEY",
+        "BLOB_READ_WRITE_TOKEN",
+        "CRON_SECRET",
         "DESIGNER_MCP_URL",
+        "DESIGNER_ALLOWED_ORIGINS",
+        "DESIGNER_MEDIA_TOOLS_ENABLED",
         "EVE_ALLOW_ANONYMOUS",
         "OPENAI_API_KEY",
         "OPENAI_BASE_URL",
+        "PEXELS_API_KEY",
+        "TAVILY_API_KEY",
         "VITE_AGENT_MCP_BRIDGE_ENABLED",
         "VITE_AGENT_MCP_BRIDGE_URL",
-        "VITE_AI_ASSISTANT_DOCK_ENABLED"
+        "VITE_AI_ASSISTANT_DOCK_ENABLED",
+        "VITE_AI_MEDIA_ATTACHMENTS_ENABLED"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", ".output/**"]

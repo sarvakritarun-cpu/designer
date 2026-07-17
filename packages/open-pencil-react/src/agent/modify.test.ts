@@ -8,6 +8,7 @@ import {
   handleAgentDeleteNode,
   handleAgentRenderDesign,
   handleAgentSetNodeProps,
+  handleAgentSetImageFillFromAsset,
   handleAgentUndoAction,
 } from "./modify"
 import { describeAgentScene } from "./read"
@@ -34,6 +35,82 @@ function createFixtureEditor() {
 }
 
 describe("agent mutation handlers", () => {
+  it("rejects an invalid asset ID before fetching or mutating", async () => {
+    const editor = createEditor()
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+
+    const response = await handleAgentSetImageFillFromAsset(editor, {
+      id: "req_asset_fill",
+      method: "agent.set_image_fill_from_asset",
+      params: { asset_id: "asset-nope", id: "node-1" },
+    })
+
+    expect(response.ok).toBe(false)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+  })
+
+  it("loads a normalized same-origin asset and applies it as one undoable mutation", async () => {
+    const editor = createEditor()
+    const rectId = editor.createShape("RECTANGLE", 0, 0, 120, 120)
+    const webp = Buffer.from(
+      "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA",
+      "base64"
+    )
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(webp, {
+          headers: {
+            "content-length": String(webp.byteLength),
+            "content-type": "image/webp",
+          },
+        })
+    )
+
+    const response = await handleAgentSetImageFillFromAsset(editor, {
+      id: "req_asset_fill_success",
+      method: "agent.set_image_fill_from_asset",
+      params: {
+        asset_id: "ast_123e4567-e89b-42d3-a456-426614174000",
+        id: rectId,
+        scale_mode: "FILL",
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_asset_fill_success",
+      ok: true,
+      result: {
+        mutates: true,
+        success: true,
+        toolName: "set_image_fill_from_asset",
+      },
+    })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/assets/ast_123e4567-e89b-42d3-a456-426614174000/content",
+      expect.objectContaining({ credentials: "same-origin", redirect: "error" })
+    )
+    expect(editor.graph.getNode(rectId)?.fills).toEqual([
+      expect.objectContaining({ type: "IMAGE" }),
+    ])
+    const sceneVersionAfterFirstApply = editor.state.sceneVersion
+    const duplicate = await handleAgentSetImageFillFromAsset(editor, {
+      id: "req_asset_fill_duplicate",
+      method: "agent.set_image_fill_from_asset",
+      params: {
+        asset_id: "ast_123e4567-e89b-42d3-a456-426614174000",
+        id: rectId,
+        scale_mode: "FILL",
+      },
+    })
+    expect(duplicate).toMatchObject({
+      ok: true,
+      result: { mutates: false, noOp: true, success: true },
+    })
+    expect(editor.state.sceneVersion).toBe(sceneVersionAfterFirstApply)
+    fetchSpy.mockRestore()
+  })
+
   it("renders a nested design tree and exposes it through describe_scene", () => {
     const editor = createEditor()
     const zoomToSelection = vi.spyOn(editor, "zoomToSelection")

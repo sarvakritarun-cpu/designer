@@ -37,6 +37,10 @@ import {
   type RasterExportFormat,
 } from "@open-pencil/core/io"
 import { ALL_TOOLS, type ParamDef, type ToolDef } from "@open-pencil/core/tools"
+import {
+  getDesignerAssetContentPath,
+  SetImageFillFromAssetInputSchema,
+} from "@workspace/agent-contracts"
 import type { CanvasKit } from "canvaskit-wasm"
 
 import {
@@ -2715,6 +2719,187 @@ export async function handleAgentCoreTool(
   })
 }
 
+const MAX_ASSET_CONTENT_BYTES = 4 * 1024 * 1024
+
+function isWebp(bytes: Uint8Array) {
+  if (bytes.byteLength < 12) return false
+  return (
+    new TextDecoder("ascii").decode(bytes.subarray(0, 4)) === "RIFF" &&
+    new TextDecoder("ascii").decode(bytes.subarray(8, 12)) === "WEBP"
+  )
+}
+
+async function verifyImageDecodes(bytes: Uint8Array) {
+  if (typeof createImageBitmap !== "function") {
+    return
+  }
+
+  const imageBuffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(imageBuffer).set(bytes)
+  const bitmap = await createImageBitmap(
+    new Blob([imageBuffer], { type: "image/webp" })
+  )
+  try {
+    if (bitmap.width <= 0 || bitmap.height <= 0) {
+      throw new Error("The asset image has invalid dimensions.")
+    }
+  } finally {
+    bitmap.close()
+  }
+}
+
+export async function handleAgentSetImageFillFromAsset(
+  editor: Editor,
+  request: AgentBridgeRequest
+): Promise<AgentBridgeResponse> {
+  const parsed = SetImageFillFromAssetInputSchema.safeParse(request.params)
+  if (!parsed.success) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_REQUEST",
+      "set_image_fill_from_asset requires a valid node ID and Designer asset ID."
+    )
+  }
+  const { asset_id: assetId, id, scale_mode: scaleMode } = parsed.data
+  let response: Response
+  try {
+    response = await fetch(getDesignerAssetContentPath(assetId), {
+      credentials: "same-origin",
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
+    })
+  } catch (error) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      error instanceof Error
+        ? error.message
+        : "The image asset could not be loaded."
+    )
+  }
+
+  if (!response.ok) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      `The image asset returned status ${response.status}.`
+    )
+  }
+  const contentType = response.headers.get("content-type")?.split(";", 1)[0]
+  const declaredSize = Number(response.headers.get("content-length"))
+  if (
+    contentType !== "image/webp" ||
+    (Number.isFinite(declaredSize) && declaredSize > MAX_ASSET_CONTENT_BYTES)
+  ) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The image asset response is invalid."
+    )
+  }
+
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes.byteLength > MAX_ASSET_CONTENT_BYTES || !isWebp(bytes)) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The image asset is not a valid normalized WebP image."
+    )
+  }
+
+  try {
+    await verifyImageDecodes(bytes)
+  } catch {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The image asset could not be decoded."
+    )
+  }
+
+  const beforeCanUndo = editor.undo.canUndo
+  const beforeSceneVersion = editor.state.sceneVersion
+  const beforeSelection = new Set(editor.state.selectedIds)
+  const beforeSnapshot = editor.snapshotPage()
+  const figma = createFigmaApi(editor)
+  const node = figma.getNodeById(id)
+  if (!node) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "NODE_NOT_FOUND",
+      `Node "${id}" not found.`
+    )
+  }
+
+  try {
+    const image = figma.createImage(bytes)
+    const resolvedScaleMode = scaleMode ?? "FILL"
+    const existingFills = editor.graph.getNode(id)?.fills ?? []
+    if (
+      existingFills.length === 1 &&
+      existingFills[0]?.type === "IMAGE" &&
+      existingFills[0].imageHash === image.hash &&
+      existingFills[0].imageScaleMode === resolvedScaleMode
+    ) {
+      return createAgentBridgeSuccessResponse(request.id, {
+        canUndoAfter: beforeCanUndo,
+        canUndoBefore: beforeCanUndo,
+        imageHash: image.hash,
+        mutates: false,
+        noOp: true,
+        scaleMode: resolvedScaleMode,
+        sceneVersionAfter: beforeSceneVersion,
+        sceneVersionBefore: beforeSceneVersion,
+        success: true,
+        toolName: "set_image_fill_from_asset",
+      })
+    }
+
+    node.fills = [
+      {
+        color: BLACK,
+        imageHash: image.hash,
+        imageScaleMode: resolvedScaleMode,
+        opacity: 1,
+        type: "IMAGE",
+        visible: true,
+      },
+    ]
+
+    const afterSnapshot = editor.snapshotPage()
+    const afterSelection = new Set(editor.state.selectedIds)
+    editor.pushUndoEntry({
+      label: "Agent set image fill from asset",
+      forward: () => {
+        restoreCoreToolSnapshot(editor, afterSnapshot, afterSelection)
+      },
+      inverse: () => {
+        restoreCoreToolSnapshot(editor, beforeSnapshot, beforeSelection)
+      },
+    })
+    editor.requestRender()
+
+    return createAgentBridgeSuccessResponse(request.id, {
+      canUndoAfter: editor.undo.canUndo,
+      canUndoBefore: beforeCanUndo,
+      imageHash: image.hash,
+      mutates: true,
+      scaleMode: resolvedScaleMode,
+      sceneVersionAfter: editor.state.sceneVersion,
+      sceneVersionBefore: beforeSceneVersion,
+      success: true,
+      toolName: "set_image_fill_from_asset",
+    })
+  } catch (error) {
+    restoreCoreToolSnapshot(editor, beforeSnapshot, beforeSelection)
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_APPLY_FAILED",
+      error instanceof Error ? error.message : "The image could not be applied."
+    )
+  }
+}
+
 function hasNoArgs(request: AgentBridgeRequest) {
   if (request.params === undefined) {
     return true
@@ -2760,6 +2945,10 @@ export function handleAgentMutationRequest(
 ): AgentBridgeResponse | Promise<AgentBridgeResponse> | null {
   if (request.method === "agent.core_tool") {
     return handleAgentCoreTool(editor, request)
+  }
+
+  if (request.method === "agent.set_image_fill_from_asset") {
+    return handleAgentSetImageFillFromAsset(editor, request)
   }
 
   if (request.method === "agent.render_design") {

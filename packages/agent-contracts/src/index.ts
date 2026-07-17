@@ -1,0 +1,134 @@
+import { z } from "zod"
+
+export const ASSET_ID_PREFIX = "ast_"
+export const DESIGNER_ASSET_FILENAME_PREFIX = "designer-asset__"
+
+export const AssetIdSchema = z
+  .string()
+  .regex(
+    /^ast_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+  )
+  .brand<"AssetId">()
+
+export type AssetId = z.infer<typeof AssetIdSchema>
+
+export const DesignerAssetSourceSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("upload") }),
+  z.object({
+    type: z.literal("pexels"),
+    pageUrl: z.url().startsWith("https://"),
+    photographer: z.string().min(1).max(200),
+    photographerUrl: z.url().startsWith("https://"),
+    photoId: z.number().int().positive(),
+  }),
+])
+
+export const DesignerAssetRefSchema = z.object({
+  assetId: AssetIdSchema,
+  byteLength: z
+    .number()
+    .int()
+    .positive()
+    .max(4 * 1024 * 1024),
+  contentType: z.literal("image/webp"),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  height: z.number().int().positive().max(4096),
+  name: z.string().min(1).max(240),
+  source: DesignerAssetSourceSchema,
+  width: z.number().int().positive().max(4096),
+})
+
+export type DesignerAssetRef = z.infer<typeof DesignerAssetRefSchema>
+
+export const DesignerTurnContextSchema = z.object({
+  designerAssets: z.array(DesignerAssetRefSchema).max(3),
+})
+
+export type DesignerTurnContext = z.infer<typeof DesignerTurnContextSchema>
+
+export const FinalizeDesignerAssetRequestSchema = z.object({
+  assetId: AssetIdSchema,
+  name: z.string().min(1).max(240),
+  pathname: z.string().min(1).max(1024),
+})
+
+export type FinalizeDesignerAssetRequest = z.infer<
+  typeof FinalizeDesignerAssetRequestSchema
+>
+
+export const FinalizeDesignerAssetResponseSchema = z.object({
+  asset: DesignerAssetRefSchema,
+})
+
+export type FinalizeDesignerAssetResponse = z.infer<
+  typeof FinalizeDesignerAssetResponseSchema
+>
+
+export const SetImageFillFromAssetInputSchema = z.object({
+  asset_id: AssetIdSchema,
+  id: z.string().min(1),
+  scale_mode: z.enum(["FILL", "FIT", "CROP", "TILE"]).optional(),
+})
+
+export type SetImageFillFromAssetInput = z.infer<
+  typeof SetImageFillFromAssetInputSchema
+>
+
+function sanitizeFilenamePart(value: string) {
+  const sanitized = value
+    .normalize("NFKC")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-_.]+|[-_.]+$/g, "")
+    .slice(0, 120)
+
+  return sanitized || "image"
+}
+
+export function createAssetId(uuid = crypto.randomUUID()): AssetId {
+  return AssetIdSchema.parse(`${ASSET_ID_PREFIX}${uuid}`)
+}
+
+export function encodeDesignerAssetFilename(
+  assetId: AssetId,
+  originalName: string
+) {
+  return `${DESIGNER_ASSET_FILENAME_PREFIX}${assetId}__${sanitizeFilenamePart(originalName)}.webp`
+}
+
+export function parseDesignerAssetFilename(filename: string | undefined): {
+  assetId: AssetId
+  name: string
+} | null {
+  if (!filename?.startsWith(DESIGNER_ASSET_FILENAME_PREFIX)) {
+    return null
+  }
+
+  const encoded = filename.slice(DESIGNER_ASSET_FILENAME_PREFIX.length)
+  const separatorIndex = encoded.indexOf("__")
+  if (separatorIndex < 0) {
+    return null
+  }
+
+  const parsedId = AssetIdSchema.safeParse(encoded.slice(0, separatorIndex))
+  if (!parsedId.success) {
+    return null
+  }
+
+  const name = encoded
+    .slice(separatorIndex + 2)
+    .replace(/\.webp$/i, "")
+    .replace(/-/g, " ")
+    .trim()
+
+  return { assetId: parsedId.data, name: name || "Image" }
+}
+
+export function getDesignerAssetContentPath(
+  assetId: AssetId,
+  variant: "full" | "thumbnail" = "full"
+) {
+  const query = variant === "thumbnail" ? "?variant=thumbnail" : ""
+  return `/api/assets/${encodeURIComponent(assetId)}/content${query}`
+}
