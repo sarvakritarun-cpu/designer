@@ -6,6 +6,7 @@ import {
   handleAgentCoreTool,
   handleAgentCreateNode,
   handleAgentDeleteNode,
+  handleAgentImportSvgFromAsset,
   handleAgentRenderDesign,
   handleAgentSetNodeProps,
   handleAgentSetImageFillFromAsset,
@@ -108,6 +109,83 @@ describe("agent mutation handlers", () => {
       result: { mutates: false, noOp: true, success: true },
     })
     expect(editor.state.sceneVersion).toBe(sceneVersionAfterFirstApply)
+    fetchSpy.mockRestore()
+  })
+
+  it("loads a private canonical vector and imports editable paths in one mutation", async () => {
+    const editor = createEditor()
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><path d="M0 0L100 0L50 50Z" fill="#112233" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter"/></svg>'
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(svg, {
+          headers: {
+            "content-length": String(new TextEncoder().encode(svg).byteLength),
+            "content-type": "image/svg+xml",
+          },
+        })
+    )
+
+    const response = await handleAgentImportSvgFromAsset(editor, {
+      id: "req_vector_import",
+      method: "agent.import_svg_from_asset",
+      params: {
+        asset_id: "ast_123e4567-e89b-42d3-a456-426614174000",
+        name: "Generated bird",
+        target_width: 400,
+        x: 24,
+        y: 32,
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_vector_import",
+      ok: true,
+      result: {
+        mutates: true,
+        success: true,
+        toolName: "import_svg",
+      },
+    })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/assets/ast_123e4567-e89b-42d3-a456-426614174000/content",
+      expect.objectContaining({ credentials: "same-origin", redirect: "error" })
+    )
+    const frame = [...editor.graph.getAllNodes()].find(
+      (node) => node.name === "Generated bird"
+    )
+    expect(frame).toMatchObject({ height: 200, width: 400, x: 24, y: 32 })
+    const vectors = frame
+      ? editor.graph
+          .getChildren(frame.id)
+          .filter((node) => node.type === "VECTOR")
+      : []
+    expect(vectors).toHaveLength(1)
+    expect(editor.undo.canUndo).toBe(true)
+    fetchSpy.mockRestore()
+  })
+
+  it("rejects non-canonical vector assets without mutating the canvas", async () => {
+    const editor = createEditor()
+    const beforeSceneVersion = editor.state.sceneVersion
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><script>alert(1)</script></svg>'
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(svg, { headers: { "content-type": "image/svg+xml" } })
+      )
+
+    const response = await handleAgentImportSvgFromAsset(editor, {
+      id: "req_vector_reject",
+      method: "agent.import_svg_from_asset",
+      params: {
+        asset_id: "ast_123e4567-e89b-42d3-a456-426614174000",
+      },
+    })
+
+    expect(response).toMatchObject({ ok: false })
+    expect(editor.state.sceneVersion).toBe(beforeSceneVersion)
     fetchSpy.mockRestore()
   })
 

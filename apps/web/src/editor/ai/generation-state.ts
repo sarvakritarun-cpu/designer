@@ -64,6 +64,7 @@ export function getGenerationStageForTool(toolName: string): AIGenerationStage {
   if (
     normalized === "set_image_fill" ||
     normalized === "set_image_fill_from_asset" ||
+    normalized === "generate_vector_artwork" ||
     normalized === "get_image"
   ) {
     return "imagery"
@@ -73,6 +74,7 @@ export function getGenerationStageForTool(toolName: string): AIGenerationStage {
     normalized === "render_design" ||
     normalized === "render" ||
     normalized === "create_node" ||
+    normalized === "import_svg_from_asset" ||
     normalized === "import_svg" ||
     normalized === "insert_icon"
   ) {

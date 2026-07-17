@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  areDesignerVectorToolsEnabled,
   DESIGN_AGENT_LIMITS,
   getAgentModelDeployment,
   getAzureFoundryApiKey,
   getAzureFoundryBaseUrl,
   getDesignerMcpUrl,
+  getMaxVectorGenerationsPerTurn,
+  getRecraftVectorModel,
 } from "./config"
 
 describe("getDesignerMcpUrl", () => {
@@ -17,6 +20,28 @@ describe("getDesignerMcpUrl", () => {
     expect(
       getDesignerMcpUrl({ DESIGNER_MCP_URL: " http://mcp.test/mcp " })
     ).toBe("http://mcp.test/mcp")
+  })
+})
+
+describe("Recraft vector configuration", () => {
+  it("is opt-in and fixed to one generation per turn", () => {
+    expect(areDesignerVectorToolsEnabled({})).toBe(false)
+    expect(
+      areDesignerVectorToolsEnabled({ DESIGNER_VECTOR_TOOLS_ENABLED: "true" })
+    ).toBe(true)
+    expect(getMaxVectorGenerationsPerTurn({})).toBe(1)
+    expect(
+      getMaxVectorGenerationsPerTurn({
+        DESIGNER_MAX_VECTOR_GENERATIONS_PER_TURN: "5",
+      })
+    ).toBe(1)
+  })
+
+  it("uses the approved Recraft vector model", () => {
+    expect(getRecraftVectorModel({})).toBe("recraftv4_1_pro_vector")
+    expect(() =>
+      getRecraftVectorModel({ RECRAFT_VECTOR_MODEL: "another-model" })
+    ).toThrow(/recraftv4_1_pro_vector/)
   })
 })
 

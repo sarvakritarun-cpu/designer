@@ -39,9 +39,11 @@ import {
 import { ALL_TOOLS, type ParamDef, type ToolDef } from "@open-pencil/core/tools"
 import {
   getDesignerAssetContentPath,
+  ImportSvgFromAssetInputSchema,
   SetImageFillFromAssetInputSchema,
 } from "@workspace/agent-contracts"
 import type { CanvasKit } from "canvaskit-wasm"
+import svgpath from "svgpath"
 
 import {
   createAgentBridgeErrorResponse,
@@ -2713,6 +2715,8 @@ export async function handleAgentCoreTool(
 }
 
 const MAX_ASSET_CONTENT_BYTES = 4 * 1024 * 1024
+const MAX_VECTOR_ASSET_BYTES = 1024 * 1024
+const MAX_VECTOR_PATHS = 120
 
 function isWebp(bytes: Uint8Array) {
   if (bytes.byteLength < 12) return false
@@ -2893,6 +2897,248 @@ export async function handleAgentSetImageFillFromAsset(
   }
 }
 
+const CANONICAL_SVG_ROOT_ATTRIBUTES = new Set([
+  "height",
+  "viewBox",
+  "width",
+  "xmlns",
+])
+const CANONICAL_SVG_PATH_ATTRIBUTES = new Set([
+  "d",
+  "fill",
+  "fill-rule",
+  "stroke",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-width",
+])
+
+function escapeSvgAttribute(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+}
+
+function isSafeCanonicalPaint(value: string) {
+  return (
+    value === "none" ||
+    value === "currentColor" ||
+    /^#[0-9a-f]{3,8}$/i.test(value) ||
+    /^(?:rgb|rgba|hsl|hsla)\([0-9+\-.,%\s]+\)$/i.test(value) ||
+    /^[a-z]{1,32}$/i.test(value)
+  )
+}
+
+function parseStoredVectorSvg(svg: string, targetWidth?: number) {
+  if (
+    !svg ||
+    new TextEncoder().encode(svg).byteLength > MAX_VECTOR_ASSET_BYTES
+  ) {
+    throw new Error("The vector asset exceeds the 1 MiB limit.")
+  }
+
+  const document = new DOMParser().parseFromString(svg, "image/svg+xml")
+  if (document.querySelector("parsererror")) {
+    throw new Error("The vector asset is not valid XML.")
+  }
+  const root = document.documentElement
+  if (root.tagName.toLowerCase() !== "svg") {
+    throw new Error("The vector asset does not contain an SVG root.")
+  }
+  for (const attribute of root.getAttributeNames()) {
+    if (!CANONICAL_SVG_ROOT_ATTRIBUTES.has(attribute)) {
+      throw new Error("The vector asset contains an unexpected root attribute.")
+    }
+  }
+
+  const width = Number(root.getAttribute("width"))
+  const height = Number(root.getAttribute("height"))
+  const viewBox = root
+    .getAttribute("viewBox")
+    ?.trim()
+    .split(/[\s,]+/)
+    .map(Number)
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    width > 4096 ||
+    height > 4096 ||
+    !viewBox ||
+    viewBox.length !== 4 ||
+    viewBox.some((value) => !Number.isFinite(value)) ||
+    viewBox[0] !== 0 ||
+    viewBox[1] !== 0 ||
+    viewBox[2] !== width ||
+    viewBox[3] !== height
+  ) {
+    throw new Error("The vector asset dimensions are invalid.")
+  }
+
+  const paths = [...root.children]
+  if (
+    paths.length < 1 ||
+    paths.length > MAX_VECTOR_PATHS ||
+    paths.some((element) => element.tagName.toLowerCase() !== "path")
+  ) {
+    throw new Error("The vector asset must contain only bounded path nodes.")
+  }
+  for (const child of root.childNodes) {
+    if (
+      child.nodeType !== Node.ELEMENT_NODE &&
+      (child.nodeType !== Node.TEXT_NODE || child.textContent?.trim())
+    ) {
+      throw new Error("The vector asset contains unexpected content.")
+    }
+  }
+
+  const scale = targetWidth === undefined ? 1 : targetWidth / width
+  const resolvedWidth = width * scale
+  const resolvedHeight = height * scale
+  const serializedPaths = paths.map((element) => {
+    for (const attribute of element.getAttributeNames()) {
+      if (!CANONICAL_SVG_PATH_ATTRIBUTES.has(attribute)) {
+        throw new Error(
+          "The vector asset contains an unexpected path attribute."
+        )
+      }
+    }
+    const rawPath = element.getAttribute("d")
+    const fill = element.getAttribute("fill")
+    const stroke = element.getAttribute("stroke")
+    const fillRule = element.getAttribute("fill-rule")
+    const strokeLinecap = element.getAttribute("stroke-linecap")
+    const strokeLinejoin = element.getAttribute("stroke-linejoin")
+    const strokeWidth = Number(element.getAttribute("stroke-width"))
+    if (
+      !rawPath ||
+      !fill ||
+      !stroke ||
+      !isSafeCanonicalPaint(fill) ||
+      !isSafeCanonicalPaint(stroke) ||
+      (fillRule !== "evenodd" && fillRule !== "nonzero") ||
+      !new Set(["butt", "round", "square"]).has(strokeLinecap ?? "") ||
+      !new Set(["bevel", "miter", "round"]).has(strokeLinejoin ?? "") ||
+      !Number.isFinite(strokeWidth) ||
+      strokeWidth < 0 ||
+      strokeWidth > 4096
+    ) {
+      throw new Error("The vector asset path styling is invalid.")
+    }
+
+    const normalizedPath = svgpath(rawPath).scale(scale).abs().round(4)
+    normalizedPath.iterate((segment) => {
+      if (
+        segment
+          .slice(1)
+          .some(
+            (value) =>
+              typeof value !== "number" ||
+              !Number.isFinite(value) ||
+              Math.abs(value) > 1_000_000
+          )
+      ) {
+        throw new Error("The vector asset path has an unsafe coordinate.")
+      }
+    }, true)
+    const d = normalizedPath.toString()
+    if (!d || /(?:nan|infinity)/i.test(d)) {
+      throw new Error("The vector asset path is invalid.")
+    }
+
+    return `<path d="${escapeSvgAttribute(d)}" fill="${escapeSvgAttribute(fill)}" fill-rule="${fillRule}" stroke="${escapeSvgAttribute(stroke)}" stroke-width="${strokeWidth * scale}" stroke-linecap="${strokeLinecap}" stroke-linejoin="${strokeLinejoin}"/>`
+  })
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${resolvedWidth}" height="${resolvedHeight}" viewBox="0 0 ${resolvedWidth} ${resolvedHeight}">${serializedPaths.join("")}</svg>`
+}
+
+export async function handleAgentImportSvgFromAsset(
+  editor: Editor,
+  request: AgentBridgeRequest
+): Promise<AgentBridgeResponse> {
+  const parsed = ImportSvgFromAssetInputSchema.safeParse(request.params)
+  if (!parsed.success) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_REQUEST",
+      "import_svg_from_asset requires a valid Designer asset ID and bounded placement."
+    )
+  }
+
+  let response: Response
+  try {
+    response = await fetch(getDesignerAssetContentPath(parsed.data.asset_id), {
+      credentials: "same-origin",
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
+    })
+  } catch (error) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      error instanceof Error
+        ? error.message
+        : "The vector asset could not be loaded."
+    )
+  }
+
+  if (!response.ok) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "ASSET_FETCH_FAILED",
+      `The vector asset returned status ${response.status}.`
+    )
+  }
+  const contentType = response.headers.get("content-type")?.split(";", 1)[0]
+  const declaredSize = Number(response.headers.get("content-length"))
+  if (
+    contentType !== "image/svg+xml" ||
+    (Number.isFinite(declaredSize) && declaredSize > MAX_VECTOR_ASSET_BYTES)
+  ) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      "The vector asset response is invalid."
+    )
+  }
+
+  let svg: string
+  try {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.byteLength > MAX_VECTOR_ASSET_BYTES) {
+      throw new Error("The vector asset exceeds the 1 MiB limit.")
+    }
+    svg = parseStoredVectorSvg(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      parsed.data.target_width
+    )
+  } catch (error) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_ASSET",
+      error instanceof Error ? error.message : "The vector asset is invalid."
+    )
+  }
+
+  return handleAgentCoreTool(editor, {
+    id: request.id,
+    method: "agent.core_tool",
+    params: {
+      args: {
+        ...(parsed.data.name ? { name: parsed.data.name } : {}),
+        ...(parsed.data.parent_id ? { parent_id: parsed.data.parent_id } : {}),
+        svg,
+        ...(parsed.data.x !== undefined ? { x: parsed.data.x } : {}),
+        ...(parsed.data.y !== undefined ? { y: parsed.data.y } : {}),
+      },
+      toolName: "import_svg",
+    },
+  })
+}
+
 function hasNoArgs(request: AgentBridgeRequest) {
   if (request.params === undefined) {
     return true
@@ -2942,6 +3188,10 @@ export function handleAgentMutationRequest(
 
   if (request.method === "agent.set_image_fill_from_asset") {
     return handleAgentSetImageFillFromAsset(editor, request)
+  }
+
+  if (request.method === "agent.import_svg_from_asset") {
+    return handleAgentImportSvgFromAsset(editor, request)
   }
 
   if (request.method === "agent.render_design") {

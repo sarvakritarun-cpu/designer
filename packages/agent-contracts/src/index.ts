@@ -41,6 +41,44 @@ export const DesignerAssetRefSchema = z.object({
 
 export type DesignerAssetRef = z.infer<typeof DesignerAssetRefSchema>
 
+export const DesignerVectorAssetSourceSchema = z.object({
+  model: z.literal("recraftv4_1_pro_vector"),
+  promptHash: z.string().regex(/^[0-9a-f]{64}$/),
+  seed: z.number().int().min(0).max(4_294_967_295),
+  type: z.literal("recraft"),
+})
+
+export const DesignerVectorAssetRefSchema = z.object({
+  assetId: AssetIdSchema,
+  byteLength: z
+    .number()
+    .int()
+    .positive()
+    .max(1024 * 1024),
+  contentType: z.literal("image/svg+xml"),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+  height: z.number().positive().max(4096),
+  kind: z.literal("vector"),
+  name: z.string().min(1).max(240),
+  pathCount: z.number().int().positive().max(120),
+  source: DesignerVectorAssetSourceSchema,
+  width: z.number().positive().max(4096),
+})
+
+export type DesignerVectorAssetRef = z.infer<
+  typeof DesignerVectorAssetRefSchema
+>
+
+export const DesignerStoredAssetRefSchema = z.union([
+  DesignerAssetRefSchema,
+  DesignerVectorAssetRefSchema,
+])
+
+export type DesignerStoredAssetRef = z.infer<
+  typeof DesignerStoredAssetRefSchema
+>
+
 export const DesignerTurnContextSchema = z.object({
   designerAssets: z.array(DesignerAssetRefSchema).max(3),
 })
@@ -73,6 +111,19 @@ export const SetImageFillFromAssetInputSchema = z.object({
 
 export type SetImageFillFromAssetInput = z.infer<
   typeof SetImageFillFromAssetInputSchema
+>
+
+export const ImportSvgFromAssetInputSchema = z.object({
+  asset_id: AssetIdSchema,
+  name: z.string().min(1).max(240).optional(),
+  parent_id: z.string().min(1).optional(),
+  target_width: z.number().min(32).max(1200).optional(),
+  x: z.number().finite().min(-4096).max(4096).optional(),
+  y: z.number().finite().min(-4096).max(4096).optional(),
+})
+
+export type ImportSvgFromAssetInput = z.infer<
+  typeof ImportSvgFromAssetInputSchema
 >
 
 function sanitizeFilenamePart(value: string) {

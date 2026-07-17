@@ -18,7 +18,8 @@
     "react-dom": "^19.2.6"
   },
   "dependencies": {
-    "@workspace/agent-contracts": "workspace:*"
+    "@workspace/agent-contracts": "workspace:*",
+    "svgpath": "^2.6.0"
   },
   "devDependencies": {
     "@eslint/js": "^10",
