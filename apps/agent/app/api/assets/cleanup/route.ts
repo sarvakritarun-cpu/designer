@@ -1,6 +1,6 @@
 import { del, list } from "@vercel/blob"
 
-import { ASSET_RETENTION_DAYS } from "@/agent/lib/assets/constants"
+import { ASSET_RETENTION_DAYS } from "@agent/lib/assets/constants"
 
 export const runtime = "nodejs"
 export const maxDuration = 60

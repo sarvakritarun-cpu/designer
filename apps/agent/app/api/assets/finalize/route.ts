@@ -1,7 +1,7 @@
 import { FinalizeDesignerAssetRequestSchema } from "@workspace/agent-contracts"
 
-import { rejectDisallowedAssetRequest } from "@/agent/lib/assets/origin"
-import { finalizeUploadedAsset } from "@/agent/lib/assets/store"
+import { rejectDisallowedAssetRequest } from "@agent/lib/assets/origin"
+import { finalizeUploadedAsset } from "@agent/lib/assets/store"
 
 export const runtime = "nodejs"
 export const maxDuration = 60

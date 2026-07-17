@@ -1,8 +1,5 @@
-export default function AgentServicePage() {
-  return (
-    <main>
-      <h1>Designer Eve Agent</h1>
-      <p>The agent service is running.</p>
-    </main>
-  )
+import { DesignerAppPage } from "@/DesignerAppPage"
+
+export default function Page() {
+  return <DesignerAppPage />
 }

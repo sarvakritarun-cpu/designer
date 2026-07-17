@@ -3,6 +3,24 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 describe("Vercel agent build configuration", () => {
+  it("compiles Tailwind utilities from the consolidated app", () => {
+    const packageJson = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8")
+    ) as { devDependencies?: Record<string, string> }
+    const postcssConfig = readFileSync(
+      new URL("../postcss.config.mjs", import.meta.url),
+      "utf8"
+    )
+    const globalStyles = readFileSync(
+      new URL("../../../packages/ui/src/styles/globals.css", import.meta.url),
+      "utf8"
+    )
+
+    expect(packageJson.devDependencies).toHaveProperty("@tailwindcss/postcss")
+    expect(postcssConfig).toContain('"@tailwindcss/postcss": {}')
+    expect(globalStyles).toContain('@source "../../../../apps/**/*.{ts,tsx}";')
+  })
+
   it("always regenerates Eve's Vercel service output", () => {
     const turboConfig = JSON.parse(
       readFileSync(new URL("../turbo.json", import.meta.url), "utf8")
@@ -26,6 +44,6 @@ describe("Vercel agent build configuration", () => {
 
     expect(packageJson.scripts?.build).toBe("node scripts/build.mjs")
     expect(buildScript).toContain("if (!process.env.VERCEL)")
-    expect(buildScript).toContain('run("next", ["build"])')
+    expect(buildScript).toContain('run("next", ["build", "--webpack"])')
   })
 })

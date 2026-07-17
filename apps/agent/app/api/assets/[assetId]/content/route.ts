@@ -1,8 +1,8 @@
 import { AssetIdSchema } from "@workspace/agent-contracts"
 
-import { rejectDisallowedAssetRequest } from "@/agent/lib/assets/origin"
-import { createAssetContentResponse } from "@/agent/lib/assets/response"
-import { getAssetContent } from "@/agent/lib/assets/store"
+import { rejectDisallowedAssetRequest } from "@agent/lib/assets/origin"
+import { createAssetContentResponse } from "@agent/lib/assets/response"
+import { getAssetContent } from "@agent/lib/assets/store"
 
 export const runtime = "nodejs"
 

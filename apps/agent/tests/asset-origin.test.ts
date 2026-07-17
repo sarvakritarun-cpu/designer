@@ -5,7 +5,7 @@ import { isAllowedAssetRequest } from "../agent/lib/assets/origin"
 describe("asset route origin checks", () => {
   const env: NodeJS.ProcessEnv = {
     DESIGNER_ALLOWED_ORIGINS:
-      "https://designer.example.com,https://designer-web-*.vercel.app",
+      "https://designer.example.com,https://designer-*.vercel.app",
     NODE_ENV: "test",
   }
 
@@ -39,11 +39,11 @@ describe("asset route origin checks", () => {
 
   it("supports only the configured Vercel preview hostname pattern", () => {
     const preview = new Request("https://agent.example.com/api/assets", {
-      headers: { origin: "https://designer-web-feature-123.vercel.app" },
+      headers: { origin: "https://designer-feature-123.vercel.app" },
     })
     const deceptive = new Request("https://agent.example.com/api/assets", {
       headers: {
-        origin: "https://designer-web-feature-123.vercel.app.evil.example",
+        origin: "https://designer-feature-123.vercel.app.evil.example",
       },
     })
 

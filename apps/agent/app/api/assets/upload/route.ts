@@ -6,8 +6,8 @@ import {
   ALLOWED_UPLOAD_CONTENT_TYPES,
   getAssetQuarantinePrefix,
   MAX_ORIGINAL_IMAGE_BYTES,
-} from "@/agent/lib/assets/constants"
-import { rejectDisallowedAssetRequest } from "@/agent/lib/assets/origin"
+} from "@agent/lib/assets/constants"
+import { rejectDisallowedAssetRequest } from "@agent/lib/assets/origin"
 
 export const runtime = "nodejs"
 

@@ -1,8 +1,8 @@
 # Designer
 
-Designer is a Vite + React canvas editor with a local Eve design agent. The AI
-chat runs in the editor, streams through a same-origin proxy to the separate
-Next.js agent service, and changes the editable canvas through Designer MCP.
+Designer is a single Next.js app that serves the React canvas editor, the Eve
+design agent, and the same-origin agent API. The AI chat streams through
+`/api/agent/eve/v1/*` and changes the editable canvas through Designer MCP.
 
 ## Requirements
 
@@ -22,38 +22,38 @@ Install dependencies:
 bun install
 ```
 
-Create the local environment files:
+Create the local environment file:
 
 ```bash
 cp apps/agent/.env.example apps/agent/.env.local
-cp apps/web/.env.example apps/web/.env.local
 ```
 
-Set `AZURE_OPENAI_API_KEY` or `OPENAI_API_KEY` in `apps/agent/.env.local`; the
-Azure-specific variable takes precedence. The example environment file already
-contains the Azure Foundry v1 base URL and deployment name. Then start the
-editor, Eve service, and Designer MCP server together:
+Set `AZURE_OPENAI_API_KEY` or `OPENAI_API_KEY` in
+`apps/agent/.env.local`; the Azure-specific variable takes precedence. The
+example environment file already contains the Azure Foundry v1 base URL,
+deployment name, local MCP URL, and browser bridge defaults.
+
+Start the Next app, Eve service, and Designer MCP server together:
 
 ```bash
 bun run dev
 ```
 
-Open `http://localhost:5173`. Wait until the assistant header says **Agent
+Open `http://127.0.0.1:3001`. Wait until the assistant header says **Agent
 connected**, then submit a design prompt. The services use these defaults:
 
-| Service       | Address                     |
-| ------------- | --------------------------- |
-| Vite editor   | `http://localhost:5173`     |
-| Next.js + Eve | `http://127.0.0.1:3001`     |
-| Designer MCP  | `http://127.0.0.1:7631/mcp` |
+| Service        | Address                     |
+| -------------- | --------------------------- |
+| Next.js app    | `http://127.0.0.1:3001`     |
+| Designer MCP   | `http://127.0.0.1:7631/mcp` |
+| Browser bridge | `http://127.0.0.1:7631`     |
 
-The browser calls `/api/agent/eve/v1/*`. Vite proxies that prefix to the
-Next.js service without buffering the streamed response. Set
-`DESIGNER_AGENT_ORIGIN` when the agent service is not running on port 3001.
+The browser calls `/api/agent/eve/v1/*`. Next.js rewrites `/api/agent/*` to the
+Eve runtime path without needing a separate frontend proxy.
 
 ## MVP behavior
 
-- Creates one editable 1080 × 1080 Instagram design per request.
+- Creates one editable 1080 x 1080 Instagram design per request.
 - Uses text, shapes, gradients, effects, and Iconify vector icons.
 - Places a new frame 120 px to the right of existing top-level frames.
 - Validates design fundamentals before canvas mutation.
@@ -71,7 +71,8 @@ design changes.
 
 ```bash
 bun --filter agent lint
-bun --filter web lint
+bun --filter agent typecheck
+bun --filter agent test
 bun run typecheck
 bun run test
 bun run build
@@ -79,17 +80,8 @@ bun run build
 
 ## Vercel deployment
 
-The repository is connected to two Vercel projects:
-
-| Project          | Root directory | Responsibility                          |
-| ---------------- | -------------- | --------------------------------------- |
-| `designer-web`   | `apps/web`     | Vite editor and same-origin agent proxy |
-| `designer-agent` | `apps/agent`   | Next.js and Eve runtime                 |
-
-`apps/web/vercel.json` forwards `/api/agent/*` to the production agent service
-without caching streamed responses. The browser continues to use
-`/api/agent/eve/v1/*`; it does not need the agent origin in client-side
-configuration.
+The surviving deployable app is the `apps/agent` Next.js workspace. It serves
+the editor UI, Next routes, and Eve runtime from one origin.
 
 The agent workspace disables Turbo caching for its build task. `withEve()`
 generates Vercel Build Output services and routes as build side effects, so the
@@ -100,7 +92,7 @@ On Vercel, the agent build runs Next.js only and lets `withEve()` build Eve as
 a Vercel service. Outside Vercel, the same build command runs `eve build`
 before `next build` so `next start` can proxy to the local production runtime.
 
-Configure these server-side variables on `designer-agent` before using chat:
+Configure these variables on the `apps/agent` deployment before using chat:
 
 ```text
 AZURE_OPENAI_API_KEY=<optional Azure Foundry API key>
@@ -109,26 +101,21 @@ OPENAI_BASE_URL=https://sarvakritarun-9498-resource.services.ai.azure.com/openai
 AZURE_AI_DEPLOYMENT=gpt-5.5
 DESIGNER_MCP_URL=https://mcp.designer.sarvakrit.com/mcp
 EVE_ALLOW_ANONYMOUS=true
+NEXT_PUBLIC_AI_ASSISTANT_DOCK_ENABLED=true
+NEXT_PUBLIC_AGENT_MCP_BRIDGE_ENABLED=true
+NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL=https://mcp.designer.sarvakrit.com
 ```
 
 `DESIGNER_MCP_URL=http://127.0.0.1:7631/mcp` is only valid for local
 development. A Vercel deployment cannot reach the MCP server on a developer
 machine through that address.
 
-Configure these build-time variables on `designer-web`:
-
-```text
-VITE_AI_ASSISTANT_DOCK_ENABLED=true
-VITE_AGENT_MCP_BRIDGE_ENABLED=true
-VITE_AGENT_MCP_BRIDGE_URL=https://mcp.designer.sarvakrit.com
-```
-
 The browser bridge value is the service origin because the client appends
 `/agent-bridge/*`. Eve uses the separate `/mcp` endpoint. Set
 `EVE_ALLOW_ANONYMOUS=false` to disable public browser sessions without a code
 change.
 
-Deploy the agent from the repository root:
+Deploy from the repository root:
 
 ```bash
 vercel deploy --prod

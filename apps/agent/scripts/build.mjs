@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process"
+import "./sync-assets.mjs"
 
 function run(command, args) {
   const result = spawnSync(command, args, {
@@ -21,4 +22,4 @@ if (!process.env.VERCEL) {
   run("eve", ["build", "--skip-sandbox-prewarm"])
 }
 
-run("next", ["build"])
+run("next", ["build", "--webpack"])

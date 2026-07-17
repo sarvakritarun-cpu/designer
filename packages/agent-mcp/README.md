@@ -44,7 +44,7 @@ The HTTP bridge exposes:
 
 - `packages/agent-mcp` owns MCP startup, tool registration, bridge session coordinator, and request/response protocol validation.
 - `packages/open-pencil-react/src/agent` owns the browser-side bridge client and read tool handlers.
-- `apps/web/src/agent` owns runtime wiring and status wiring in the app.
+- `apps/agent/src/agent` owns runtime wiring and status wiring in the app.
 
 ## Local development
 
@@ -54,10 +54,10 @@ Start the MCP server:
 bun run start:stdio
 ```
 
-Start the web app:
+Start the Next app:
 
 ```sh
-bun -F web dev
+bun -F agent dev
 ```
 
 Defaults:
@@ -65,7 +65,7 @@ Defaults:
 - Bridge URL: `http://127.0.0.1:7631`
 - Optional remote bridge URL env: `AGENT_MCP_BRIDGE_URL` (example: `https://...`)
 - Bridge host/port env: `AGENT_MCP_BRIDGE_HOST`, `AGENT_MCP_BRIDGE_PORT`
-- Web URL env: `VITE_AGENT_MCP_BRIDGE_URL`
+- Browser URL env: `NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL`
 - Heartbeat env: `AGENT_MCP_HEARTBEAT_INTERVAL_MS`
 - Request timeout env: `AGENT_MCP_REQUEST_TIMEOUT_MS`
 
@@ -73,7 +73,7 @@ Defaults:
 
 The bridge layer is transport-compatible with external hosts, so you can move it from local loopback to a hosted PartyKit handler without changing client protocol.
 A hosted deployment should keep the same `/agent-bridge/*` route shape and return the same request/response envelopes. Point
-`VITE_AGENT_MCP_BRIDGE_URL` to the deployed HTTPS base for web clients and
+`NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` to the deployed HTTPS base for browser clients and
 `AGENT_MCP_BRIDGE_URL` for MCP so it sends bridge traffic to the same remote endpoint.
 
 Current phase intentionally has no auth layer and expects secure/private network boundaries.
