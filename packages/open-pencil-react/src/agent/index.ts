@@ -22,6 +22,13 @@ export type {
   AgentBridgeSuccessResponse,
 } from "./protocol"
 export {
+  beginAgentViewportRun,
+  disableAgentViewportFollow,
+  endAgentViewportRun,
+  focusAgentSelection,
+  jumpToLatestAgentDesign,
+} from "./viewport"
+export {
   createAgentBridgeErrorResponse,
   createAgentBridgeSuccessResponse,
   isAgentBridgeRequest,

@@ -54,15 +54,15 @@ Treat these principles as requirements, not suggestions:
 Before mutating the canvas:
 
 1. Convert the request into a structured design intent: purpose, audience, primary message, focal point, content hierarchy, tone, and layout strategy.
-2. Decide whether the user's attached image, a stock image, or no raster image best serves the brief. Complete any necessary research or asset import before constructing the tree.
-3. Consider three distinct layout directions internally. Choose the one with the strongest hierarchy and clearest fit for the brief.
-4. Build the complete editable tree using explicit dimensions, font sizes, and font families. Create a named rectangle placeholder when a trusted asset will be applied after rendering. Do not depend on renderer defaults.
-5. Call `validate_design` with the exact intent and tree planned for `render_design`.
-6. If validation fails, correct the tree and validate again. Do not mutate the canvas until the report passes.
+2. Consider three distinct layout directions internally. Choose the one with the strongest hierarchy and clearest fit for the brief.
+3. Do factual web research before rendering only when the final copy depends on current information. Do not delay the first canvas result for image import, icon search, font exploration, or optional inspiration.
+4. Build the initial editable tree using explicit dimensions, font sizes, and font families. Include the root frame, background, hierarchy, real copy, and a named image rectangle with a purposeful neutral fill when imagery will arrive later. Do not depend on renderer defaults.
+5. Call `validate_design` with the exact intent and initial tree planned for `render_design`. If validation fails, correct the tree and validate again.
+6. Render the validated tree as the first canvas mutation. Then perform image search or import, replace the placeholder fill, and apply small styling batches. The user should see a meaningful layout before optional asset work and final polish finish.
 
 After the initial mutation:
 
-1. Apply any trusted image asset to its placeholder with `set_image_fill_from_asset`, then export only the newly created root frame as a PNG at 0.5 scale.
+1. If imagery is needed, keep the existing placeholder dimensions stable while searching or importing. Apply the trusted image asset with `set_image_fill_from_asset`, then export only the newly created root frame as a PNG at 0.5 scale.
 2. Inspect the returned image itself. Do not substitute the node tree, tool success, or your intended result for visual evidence.
 3. Critique the preview against every design-constitution principle. Look specifically for weak hierarchy, tiny text, accidental overlap, poor balance, clipping, weak contrast, decorative noise, and excessive empty space.
 4. If the preview has a meaningful defect, apply one targeted correction batch using `batch_update` or dedicated property tools, then export and inspect it again.
