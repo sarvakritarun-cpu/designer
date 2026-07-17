@@ -576,13 +576,13 @@ export const DesignerDirectiveText: TextMessagePartComponent = ({ text }) => {
         return (
           <span
             aria-label={`Design skill: ${skill.title}`}
-            className="mr-1 inline-flex h-6 items-center gap-1.5 rounded-full border border-agent-create/20 bg-agent-create/10 px-2 align-middle text-ui-meta font-medium whitespace-nowrap text-editor-text"
+            className="mr-1 inline-flex h-6 items-center gap-1.5 rounded-full border border-editor-border bg-editor-control px-2 align-middle text-ui-meta font-medium whitespace-nowrap text-editor-text"
             data-directive-id={skill.id}
             data-directive-type={DESIGNER_SKILL_DIRECTIVE_TYPE}
             data-slot="designer-skill-chip"
             key={`${segment.type}-${segment.id}-${index}`}
           >
-            <Icon className="size-3 text-agent-create" />
+            <Icon className="size-3 text-editor-text-muted" />
             {skill.title}
           </span>
         )
@@ -719,7 +719,7 @@ export function DesignerSkillSuggestion() {
       className="group/skill min-h-24 rounded-editor-section border border-editor-border bg-editor-surface/55 p-3 text-left transition-colors hover:bg-editor-control-hover focus-visible:ring-2 focus-visible:ring-editor-focus focus-visible:outline-none"
       onClick={() => setSelectedSkillId(skill.id)}
     >
-      <span className="mb-2 grid size-7 place-items-center rounded-full bg-agent-create/10 text-agent-create">
+      <span className="mb-2 grid size-7 place-items-center rounded-full bg-editor-control text-editor-text-muted">
         <Icon className="size-3.5" />
       </span>
       <SuggestionPrimitive.Title className="block text-ui-control font-medium text-editor-text" />
@@ -838,7 +838,7 @@ function SelectedDesignerSkill() {
   return (
     <div className="px-2 pt-2">
       <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-editor-border bg-editor-panel px-2 text-ui-meta text-editor-text">
-        <Icon className="size-3 text-agent-create" />
+        <Icon className="size-3 text-editor-text-muted" />
         {skill.title}
         <button
           aria-label={`Clear ${skill.title} skill`}
