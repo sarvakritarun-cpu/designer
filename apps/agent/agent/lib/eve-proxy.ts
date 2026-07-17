@@ -40,6 +40,8 @@ function createTargetUrl(request: Request, path: readonly string[]) {
   const target = new URL(request.url)
   const suffix = path.map((segment) => encodeURIComponent(segment)).join("/")
 
+  // Vercel selects framework services before Next rewrites, so proxy through
+  // Eve's canonical public service route after the request reaches Next.
   target.pathname = suffix ? `/eve/v1/${suffix}` : "/eve/v1"
   return target
 }
