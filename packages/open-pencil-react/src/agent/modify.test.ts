@@ -190,6 +190,31 @@ describe("agent mutation handlers", () => {
     fetchSpy.mockRestore()
   })
 
+  it("reports an empty vector response without mutating the canvas", async () => {
+    const editor = createEditor()
+    const beforeSceneVersion = editor.state.sceneVersion
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, {
+        headers: { "content-type": "image/svg+xml" },
+      })
+    )
+
+    const response = await handleAgentImportSvgFromAsset(editor, {
+      id: "req_vector_empty",
+      method: "agent.import_svg_from_asset",
+      params: {
+        asset_id: "ast_123e4567-e89b-42d3-a456-426614174000",
+      },
+    })
+
+    expect(response).toMatchObject({
+      error: { code: "INVALID_ASSET", message: "The vector asset is empty." },
+      ok: false,
+    })
+    expect(editor.state.sceneVersion).toBe(beforeSceneVersion)
+    fetchSpy.mockRestore()
+  })
+
   it("renders a nested design tree and exposes it through describe_scene", () => {
     const editor = createEditor()
     const zoomToSelection = vi.spyOn(editor, "zoomToSelection")
