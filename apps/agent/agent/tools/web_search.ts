@@ -49,7 +49,6 @@ const webSearch = defineTool({
         include_raw_content: false,
         max_results: maxResults,
         query,
-        safe_search: true,
         search_depth: "basic",
         topic: "general",
       }),

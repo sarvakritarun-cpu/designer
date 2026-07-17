@@ -57,6 +57,18 @@ describe("Designer media tools", () => {
         method: "POST",
       })
     )
+    const requestBody = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body)
+    ) as Record<string, unknown>
+    expect(requestBody).toMatchObject({
+      include_answer: false,
+      include_images: false,
+      include_raw_content: false,
+      max_results: 2,
+      search_depth: "basic",
+      topic: "general",
+    })
+    expect(requestBody).not.toHaveProperty("safe_search")
   })
 
   it("maps Pexels results to attributed HTTPS image choices", async () => {
