@@ -11,6 +11,7 @@ import {
   handleAgentSetNodeProps,
   handleAgentSetImageFillFromAsset,
   handleAgentUndoAction,
+  resolveAgentExportPageId,
 } from "./modify"
 import { describeAgentScene } from "./read"
 
@@ -691,6 +692,18 @@ describe("agent mutation handlers", () => {
       type: "SOLID",
       visible: true,
     })
+  })
+
+  it("resolves export nodes to their owning page after the editor changes pages", () => {
+    const editor = createEditor()
+    const generatedFrameId = editor.createShape("FRAME", 0, 0, 120, 120)
+    const generatedPageId = editor.state.currentPageId
+    const otherPage = editor.graph.addPage("Other page")
+    editor.state.currentPageId = otherPage.id
+
+    expect(
+      resolveAgentExportPageId(editor, [generatedFrameId], otherPage.id)
+    ).toBe(generatedPageId)
   })
 
   it("rejects invalid creative core tool calls before execution", async () => {
