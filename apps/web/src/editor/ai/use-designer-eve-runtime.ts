@@ -18,6 +18,7 @@ import {
   type UseEveAgentRuntimeOptions,
 } from "@assistant-ui/eve"
 import {
+  type DesignerTurnContext,
   getDesignerAssetContentPath,
   parseDesignerAssetFilename,
 } from "@workspace/agent-contracts"
@@ -25,6 +26,7 @@ import { useEveAgent, type EveMessageData } from "eve/react"
 import type { InputResponse } from "eve/client"
 
 import type { DesignerImageAttachmentAdapter } from "./designer-image-attachment"
+import { createDesignerTurnContext } from "./designer-skills"
 
 const USER_STAGED_STATUS = {
   type: "complete",
@@ -81,6 +83,7 @@ export function getReplayedAttachments(data: EveMessageData, index: number) {
 
 type DesignerEveRuntimeOptions = UseEveAgentRuntimeOptions & {
   attachmentAdapter?: DesignerImageAttachmentAdapter
+  getDesignerTurnContext?: () => DesignerTurnContext | undefined
   onDesignerRunCancel?: () => void
   onDesignerRunStart?: (input: {
     attachmentCount: number
@@ -99,6 +102,7 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
   const {
     attachmentAdapter,
     adapters,
+    getDesignerTurnContext,
     onDesignerRunCancel,
     onDesignerRunStart,
     ...eveOptions
@@ -118,6 +122,16 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
       { message: AppendMessage; runConfig: AppendMessage["runConfig"] }
     >()
   )
+  const getDesignerTurnContextRef = useRef(getDesignerTurnContext)
+  getDesignerTurnContextRef.current = getDesignerTurnContext
+
+  const buildDesignerTurnContext = (
+    attachments?: AppendMessage["attachments"]
+  ) =>
+    createDesignerTurnContext({
+      designerAssets: attachmentAdapter?.getAssetRefs(attachments),
+      ...getDesignerTurnContextRef.current?.(),
+    })
 
   const hasExecutingTools = Object.values(toolStatuses).some(
     (status) => status?.type === "executing"
@@ -192,18 +206,14 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
         return
       }
 
-      const designerAssets = attachmentAdapter?.getAssetRefs(
-        message.attachments
-      )
+      const clientContext = buildDesignerTurnContext(message.attachments)
       onDesignerRunStart?.({
         attachmentCount: message.attachments?.length ?? 0,
         prompt: getAppendMessageText(message),
       })
       await agent.send({
         message: getEveMessageContent(message),
-        ...(designerAssets?.length
-          ? { clientContext: { designerAssets } }
-          : {}),
+        ...(clientContext ? { clientContext } : {}),
       })
     },
     ...(stagedMessages
@@ -221,8 +231,12 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
               attachmentCount: staged.message.attachments?.length ?? 0,
               prompt: getAppendMessageText(staged.message),
             })
+            const clientContext = buildDesignerTurnContext(
+              staged.message.attachments
+            )
             await agent.send({
               message: getEveMessageContent(staged.message),
+              ...(clientContext ? { clientContext } : {}),
             })
           },
         }

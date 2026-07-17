@@ -85,6 +85,13 @@ describe("Designer tool activity presentation", () => {
     })
   })
 
+  it("presents Eve skill loading as stable runtime activity", () => {
+    expect(getToolActivityPresentation("load_skill")).toMatchObject({
+      category: "system",
+      completeLabel: "Applied the design playbook",
+    })
+  })
+
   it("resolves the nested operation for run_core_tool", () => {
     expect(
       getEffectiveToolName("designer__run_core_tool", {

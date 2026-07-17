@@ -269,6 +269,12 @@ const TOOL_PRESENTATIONS: Record<string, ToolActivityPresentation> = {
 }
 
 const RUNTIME_PRESENTATIONS: Record<string, ToolActivityPresentation> = {
+  load_skill: {
+    category: "system",
+    completeLabel: "Applied the design playbook",
+    icon: Library,
+    runningLabel: "Loading the design playbook",
+  },
   session_limit_continuation: {
     category: "system",
     completeLabel: "Continued the AI session",
