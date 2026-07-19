@@ -17,22 +17,32 @@ export function getAssetPrefix(assetId: string) {
   return `designer-assets/${assetId}`
 }
 
-export function getAssetManifestPath(assetId: string) {
-  return `${getAssetPrefix(assetId)}/manifest.json`
+export function getOwnedAssetPrefix(assetId: string, ownerId: string) {
+  return `designer-assets/users/${encodeURIComponent(ownerId)}/${assetId}`
 }
 
-export function getAssetImagePath(assetId: string) {
-  return `${getAssetPrefix(assetId)}/image.webp`
+function getStoragePrefix(assetId: string, ownerId?: string) {
+  return ownerId
+    ? getOwnedAssetPrefix(assetId, ownerId)
+    : getAssetPrefix(assetId)
 }
 
-export function getAssetVectorPath(assetId: string) {
-  return `${getAssetPrefix(assetId)}/vector.svg`
+export function getAssetManifestPath(assetId: string, ownerId?: string) {
+  return `${getStoragePrefix(assetId, ownerId)}/manifest.json`
 }
 
-export function getAssetThumbnailPath(assetId: string) {
-  return `${getAssetPrefix(assetId)}/thumbnail.webp`
+export function getAssetImagePath(assetId: string, ownerId?: string) {
+  return `${getStoragePrefix(assetId, ownerId)}/image.webp`
 }
 
-export function getAssetQuarantinePrefix(assetId: string) {
-  return `${getAssetPrefix(assetId)}/quarantine/`
+export function getAssetVectorPath(assetId: string, ownerId?: string) {
+  return `${getStoragePrefix(assetId, ownerId)}/vector.svg`
+}
+
+export function getAssetThumbnailPath(assetId: string, ownerId?: string) {
+  return `${getStoragePrefix(assetId, ownerId)}/thumbnail.webp`
+}
+
+export function getAssetQuarantinePrefix(assetId: string, ownerId?: string) {
+  return `${getStoragePrefix(assetId, ownerId)}/quarantine/`
 }

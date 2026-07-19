@@ -8,6 +8,7 @@ import {
   MAX_ORIGINAL_IMAGE_BYTES,
 } from "@agent/lib/assets/constants"
 import { rejectDisallowedAssetRequest } from "@agent/lib/assets/origin"
+import { isAuthResponse, requireAuthenticatedRequest } from "@/lib/auth-server"
 
 export const runtime = "nodejs"
 
@@ -16,6 +17,10 @@ const ClientPayloadSchema = z.object({
 })
 
 export async function POST(request: Request) {
+  const authResult = await requireAuthenticatedRequest(request)
+  if (isAuthResponse(authResult)) return authResult
+  const ownerId = authResult.user.id
+
   let body: HandleUploadBody
   try {
     body = (await request.json()) as HandleUploadBody
@@ -35,7 +40,7 @@ export async function POST(request: Request) {
         const payload = ClientPayloadSchema.parse(
           JSON.parse(clientPayload ?? "{}")
         )
-        const prefix = getAssetQuarantinePrefix(payload.assetId)
+        const prefix = getAssetQuarantinePrefix(payload.assetId, ownerId)
         if (!pathname.startsWith(prefix) || pathname.includes("..")) {
           throw new Error("Invalid upload pathname.")
         }
@@ -45,7 +50,7 @@ export async function POST(request: Request) {
           allowedContentTypes: [...ALLOWED_UPLOAD_CONTENT_TYPES],
           allowOverwrite: false,
           maximumSizeInBytes: MAX_ORIGINAL_IMAGE_BYTES,
-          tokenPayload: JSON.stringify(payload),
+          tokenPayload: JSON.stringify({ ...payload, ownerId }),
           validUntil: Date.now() + 10 * 60 * 1000,
         }
       },

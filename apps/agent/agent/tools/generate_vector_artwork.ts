@@ -8,6 +8,7 @@ import { defineDynamic, defineTool } from "eve/tools"
 import { z } from "zod"
 
 import { persistVectorAsset } from "../lib/assets/store"
+import { getDesignerSessionOwner } from "../lib/auth/session-owner"
 import {
   areDesignerVectorToolsEnabled,
   validateDesignerVectorToolConfiguration,
@@ -63,6 +64,7 @@ export default defineDynamic({
               assetId: createAssetId(),
               height: generated.height,
               name: input.name,
+              ownerId: getDesignerSessionOwner(ctx.session.id),
               pathCount: generated.pathCount,
               source: {
                 model: "recraftv4_1_pro_vector",

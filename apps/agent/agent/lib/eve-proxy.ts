@@ -25,6 +25,9 @@ const RESPONSE_HEADERS_TO_REMOVE = [
 ] as const
 
 type StreamingRequestInit = RequestInit & { duplex?: "half" }
+type EveProxyOptions = {
+  ownerId?: string
+}
 
 export type EveProxyFetch = (
   input: URL,
@@ -49,7 +52,8 @@ function createTargetUrl(request: Request, path: readonly string[]) {
 export async function proxyEveRequest(
   request: Request,
   path: readonly string[],
-  fetchImpl: EveProxyFetch = fetch
+  fetchImpl: EveProxyFetch = fetch,
+  options: EveProxyOptions = {}
 ) {
   const method = request.method.toUpperCase()
   const headers = removeHeaders(
@@ -77,6 +81,12 @@ export async function proxyEveRequest(
 
     if (!responseHeaders.has("cache-control")) {
       responseHeaders.set("cache-control", "no-store")
+    }
+    const sessionId = responseHeaders.get("x-eve-session-id")
+    if (sessionId && options.ownerId) {
+      const { registerDesignerSessionOwner } =
+        await import("./auth/session-owner")
+      registerDesignerSessionOwner({ ownerId: options.ownerId, sessionId })
     }
 
     return new Response(upstream.body, {

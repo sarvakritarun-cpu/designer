@@ -28,10 +28,12 @@ import {
 
 const InternalRasterAssetManifestSchema = DesignerAssetRefSchema.extend({
   imagePath: z.string().min(1),
+  ownerId: z.string().min(1).max(256).optional(),
   thumbnailPath: z.string().min(1),
 })
 
 const InternalVectorAssetManifestSchema = DesignerVectorAssetRefSchema.extend({
+  ownerId: z.string().min(1).max(256).optional(),
   thumbnailPath: z.string().min(1),
   vectorPath: z.string().min(1),
 })
@@ -200,10 +202,11 @@ function toPublicAsset(
 }
 
 export async function readAssetManifest(
-  assetIdInput: AssetId | string
+  assetIdInput: AssetId | string,
+  ownerId?: string
 ): Promise<InternalAssetManifest | null> {
   const assetId = AssetIdSchema.parse(assetIdInput)
-  const result = await get(getAssetManifestPath(assetId), {
+  const result = await get(getAssetManifestPath(assetId, ownerId), {
     access: "private",
     useCache: true,
   })
@@ -222,9 +225,10 @@ export async function persistNormalizedAsset(input: {
   assetId: AssetId
   bytes: Uint8Array
   name: string
+  ownerId?: string
   source: DesignerAssetRef["source"]
 }) {
-  const existing = await readAssetManifest(input.assetId)
+  const existing = await readAssetManifest(input.assetId, input.ownerId)
   if (existing) {
     if (isVectorManifest(existing)) {
       throw new Error("The asset ID is already assigned to a vector asset.")
@@ -233,8 +237,8 @@ export async function persistNormalizedAsset(input: {
   }
 
   const normalized = await normalizeImage(input.bytes)
-  const imagePath = getAssetImagePath(input.assetId)
-  const thumbnailPath = getAssetThumbnailPath(input.assetId)
+  const imagePath = getAssetImagePath(input.assetId, input.ownerId)
+  const thumbnailPath = getAssetThumbnailPath(input.assetId, input.ownerId)
 
   await Promise.all([
     put(imagePath, normalized.data, {
@@ -262,16 +266,21 @@ export async function persistNormalizedAsset(input: {
     height: normalized.height,
     imagePath,
     name: sanitizeAssetName(input.name),
+    ...(input.ownerId ? { ownerId: input.ownerId } : {}),
     source: input.source,
     thumbnailPath,
     width: normalized.width,
   })
 
-  await put(getAssetManifestPath(input.assetId), JSON.stringify(manifest), {
-    access: "private",
-    allowOverwrite: true,
-    contentType: "application/json",
-  })
+  await put(
+    getAssetManifestPath(input.assetId, input.ownerId),
+    JSON.stringify(manifest),
+    {
+      access: "private",
+      allowOverwrite: true,
+      contentType: "application/json",
+    }
+  )
 
   return toPublicRasterAsset(manifest)
 }
@@ -280,12 +289,13 @@ export async function persistVectorAsset(input: {
   assetId: AssetId
   height: number
   name: string
+  ownerId?: string
   pathCount: number
   source: DesignerVectorAssetRef["source"]
   svg: string
   width: number
 }) {
-  const existing = await readAssetManifest(input.assetId)
+  const existing = await readAssetManifest(input.assetId, input.ownerId)
   if (existing) {
     if (!isVectorManifest(existing)) {
       throw new Error("The asset ID is already assigned to a raster asset.")
@@ -307,8 +317,8 @@ export async function persistVectorAsset(input: {
     .webp({ effort: 4, quality: 84, smartSubsample: true })
     .toBuffer()
 
-  const vectorPath = getAssetVectorPath(input.assetId)
-  const thumbnailPath = getAssetThumbnailPath(input.assetId)
+  const vectorPath = getAssetVectorPath(input.assetId, input.ownerId)
+  const thumbnailPath = getAssetThumbnailPath(input.assetId, input.ownerId)
   await Promise.all([
     put(vectorPath, svgBytes, {
       access: "private",
@@ -335,6 +345,7 @@ export async function persistVectorAsset(input: {
     height: input.height,
     kind: "vector",
     name: sanitizeAssetName(input.name),
+    ...(input.ownerId ? { ownerId: input.ownerId } : {}),
     pathCount: input.pathCount,
     source: input.source,
     thumbnailPath,
@@ -342,11 +353,15 @@ export async function persistVectorAsset(input: {
     width: input.width,
   })
 
-  await put(getAssetManifestPath(input.assetId), JSON.stringify(manifest), {
-    access: "private",
-    allowOverwrite: true,
-    contentType: "application/json",
-  })
+  await put(
+    getAssetManifestPath(input.assetId, input.ownerId),
+    JSON.stringify(manifest),
+    {
+      access: "private",
+      allowOverwrite: true,
+      contentType: "application/json",
+    }
+  )
 
   return DesignerVectorAssetRefSchema.parse(manifest)
 }
@@ -354,9 +369,10 @@ export async function persistVectorAsset(input: {
 export async function finalizeUploadedAsset(input: {
   assetId: AssetId
   name: string
+  ownerId: string
   pathname: string
 }) {
-  const existing = await readAssetManifest(input.assetId)
+  const existing = await readAssetManifest(input.assetId, input.ownerId)
   if (existing) {
     if (isVectorManifest(existing)) {
       throw new Error("The asset ID is already assigned to a vector asset.")
@@ -364,7 +380,7 @@ export async function finalizeUploadedAsset(input: {
     return toPublicRasterAsset(existing)
   }
 
-  const expectedPrefix = getAssetQuarantinePrefix(input.assetId)
+  const expectedPrefix = getAssetQuarantinePrefix(input.assetId, input.ownerId)
   if (
     !input.pathname.startsWith(expectedPrefix) ||
     input.pathname.includes("..")
@@ -395,6 +411,7 @@ export async function finalizeUploadedAsset(input: {
     assetId: input.assetId,
     bytes,
     name: input.name,
+    ownerId: input.ownerId,
     source: { type: "upload" },
   })
 
@@ -404,10 +421,14 @@ export async function finalizeUploadedAsset(input: {
 
 export async function getAssetContent(
   assetIdInput: AssetId | string,
-  variant: "full" | "thumbnail"
+  variant: "full" | "thumbnail",
+  options: { ownerId?: string } = {}
 ) {
-  const manifest = await readAssetManifest(assetIdInput)
+  const manifest = await readAssetManifest(assetIdInput, options.ownerId)
   if (!manifest) {
+    return null
+  }
+  if (options.ownerId && manifest.ownerId !== options.ownerId) {
     return null
   }
 
@@ -429,17 +450,21 @@ export async function getAssetContent(
   }
 }
 
-export async function deleteAsset(assetIdInput: AssetId | string) {
+export async function deleteAsset(
+  assetIdInput: AssetId | string,
+  options: { ownerId?: string } = {}
+) {
   const assetId = AssetIdSchema.parse(assetIdInput)
-  const manifest = await readAssetManifest(assetId)
+  const manifest = await readAssetManifest(assetId, options.ownerId)
+  if (options.ownerId && manifest?.ownerId !== options.ownerId) return
 
   await del(
     manifest
       ? [
           isVectorManifest(manifest) ? manifest.vectorPath : manifest.imagePath,
           manifest.thumbnailPath,
-          getAssetManifestPath(assetId),
+          getAssetManifestPath(assetId, options.ownerId),
         ]
-      : getAssetManifestPath(assetId)
+      : getAssetManifestPath(assetId, options.ownerId)
   )
 }
