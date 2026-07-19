@@ -1,8 +1,8 @@
 const LOCAL_DESIGNER_MCP_URL = "http://127.0.0.1:7631/mcp"
 const PRODUCTION_DESIGNER_MCP_URL = "https://mcp.designer.sarvakrit.com/mcp"
 const DEFAULT_AZURE_FOUNDRY_BASE_URL =
-  "https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1"
-const DEFAULT_AGENT_MODEL_DEPLOYMENT = "gpt-5.5"
+  "https://ptech784-9666-resource.services.ai.azure.com/openai/v1"
+const DEFAULT_AGENT_MODEL_DEPLOYMENT = "Kimi-K2.6"
 const DEFAULT_RECRAFT_VECTOR_MODEL = "recraftv4_1_pro_vector"
 
 /**

@@ -61,11 +61,11 @@ describe("Azure Foundry model configuration", () => {
     })
   })
 
-  it("uses the Designer gpt-5.5 Responses deployment by default", () => {
+  it("uses the Designer Kimi Responses deployment by default", () => {
     expect(getAzureFoundryBaseUrl({})).toBe(
-      "https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1"
+      "https://ptech784-9666-resource.services.ai.azure.com/openai/v1"
     )
-    expect(getAgentModelDeployment({})).toBe("gpt-5.5")
+    expect(getAgentModelDeployment({})).toBe("Kimi-K2.6")
   })
 
   it("uses configured Azure Foundry values", () => {

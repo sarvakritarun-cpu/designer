@@ -8,10 +8,10 @@ design agent, and the same-origin agent API. The AI chat streams through
 
 - Node.js 24 or newer
 - Bun 1.3.14
-- An Azure Foundry `gpt-5.5` deployment and Azure OpenAI API key
+- An Azure Foundry `Kimi-K2.6` deployment and Azure OpenAI API key
 
 This MVP calls Azure Foundry's GA `/openai/v1/responses` endpoint directly. It
-uses the `gpt-5.5` Responses deployment and does not require an `api-version`
+uses the `Kimi-K2.6` Responses deployment and does not require an `api-version`
 query parameter or AI Gateway.
 
 ## Run the AI design flow
