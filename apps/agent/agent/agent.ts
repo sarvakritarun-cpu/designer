@@ -1,31 +1,18 @@
-import { createOpenAI } from "@ai-sdk/openai"
 import { defineAgent } from "eve"
 
 import {
+  DESIGNER_MODEL_CONTEXT_WINDOW_TOKENS,
+  DESIGNER_MODEL_ID,
+  DESIGNER_MODEL_PROVIDER_OPTIONS,
   DESIGN_AGENT_LIMITS,
-  getAgentModelDeployment,
-  getAzureFoundryApiKey,
-  getAzureFoundryBaseUrl,
 } from "./lib/config"
-import { getAzureFoundryAuth } from "./lib/azure-foundry"
-
-const configuredApiKey = getAzureFoundryApiKey()
-const azureFoundry = createOpenAI({
-  ...getAzureFoundryAuth(configuredApiKey),
-  baseURL: getAzureFoundryBaseUrl(),
-  name: "azure-foundry",
-})
 
 export default defineAgent({
   limits: DESIGN_AGENT_LIMITS,
-  model: azureFoundry.responses(getAgentModelDeployment()),
-  modelContextWindowTokens: 262_144,
+  model: DESIGNER_MODEL_ID,
+  modelContextWindowTokens: DESIGNER_MODEL_CONTEXT_WINDOW_TOKENS,
   modelOptions: {
-    providerOptions: {
-      "azure-foundry": {
-        store: false,
-      },
-    },
+    providerOptions: DESIGNER_MODEL_PROVIDER_OPTIONS,
   },
   reasoning: "provider-default",
 })

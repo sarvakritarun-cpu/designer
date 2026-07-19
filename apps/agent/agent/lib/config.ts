@@ -1,9 +1,29 @@
 const LOCAL_DESIGNER_MCP_URL = "http://127.0.0.1:7631/mcp"
 const PRODUCTION_DESIGNER_MCP_URL = "https://mcp.designer.sarvakrit.com/mcp"
-const DEFAULT_AZURE_FOUNDRY_BASE_URL =
-  "https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1"
-const DEFAULT_AGENT_MODEL_DEPLOYMENT = "gpt-5.5"
 const DEFAULT_RECRAFT_VECTOR_MODEL = "recraftv4_1_pro_vector"
+const DEFAULT_DESIGNER_MODEL_ID = "moonshotai/kimi-k3"
+
+export function getDesignerModelId(
+  env: Record<string, string | undefined> = process.env
+) {
+  const modelId = env.AI_GATEWAY_MODEL?.trim() || DEFAULT_DESIGNER_MODEL_ID
+  if (modelId !== DEFAULT_DESIGNER_MODEL_ID) {
+    throw new Error(
+      `Unsupported AI_GATEWAY_MODEL "${modelId}". Expected "${DEFAULT_DESIGNER_MODEL_ID}".`
+    )
+  }
+
+  return modelId
+}
+
+export const DESIGNER_MODEL_ID = getDesignerModelId()
+export const DESIGNER_MODEL_CONTEXT_WINDOW_TOKENS = 1_000_000
+export const DESIGNER_MODEL_PROVIDER_OPTIONS = {
+  gateway: {
+    only: ["moonshotai", "novita"],
+    tags: ["designer", "eve"],
+  },
+} satisfies Record<string, Record<string, unknown>>
 
 /**
  * The design MVP should complete a requested canvas operation without Eve
@@ -26,26 +46,6 @@ export function getDesignerMcpUrl(
   }
 
   return LOCAL_DESIGNER_MCP_URL
-}
-
-export function getAzureFoundryBaseUrl(
-  env: Record<string, string | undefined> = process.env
-) {
-  const configuredUrl = env.OPENAI_BASE_URL?.trim()
-  return configuredUrl || DEFAULT_AZURE_FOUNDRY_BASE_URL
-}
-
-export function getAgentModelDeployment(
-  env: Record<string, string | undefined> = process.env
-) {
-  const configuredDeployment = env.AZURE_AI_DEPLOYMENT?.trim()
-  return configuredDeployment || DEFAULT_AGENT_MODEL_DEPLOYMENT
-}
-
-export function getAzureFoundryApiKey(
-  env: Record<string, string | undefined> = process.env
-) {
-  return env.AZURE_OPENAI_API_KEY?.trim() || env.OPENAI_API_KEY?.trim()
 }
 
 export function areDesignerVectorToolsEnabled(
