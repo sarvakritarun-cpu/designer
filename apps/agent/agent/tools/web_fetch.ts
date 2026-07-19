@@ -1,9 +1,9 @@
 import { defineTool, disableTool } from "eve/tools"
 import { z } from "zod"
 
-import { areDesignerMediaToolsEnabled } from "../lib/config"
 import {
   createBoundedSignal,
+  isServerSecretConfigured,
   readJsonResponse,
   requiredServerSecret,
 } from "../lib/external-api"
@@ -69,4 +69,6 @@ const webFetch = defineTool({
   },
 })
 
-export default areDesignerMediaToolsEnabled() ? webFetch : disableTool()
+export default isServerSecretConfigured("TAVILY_API_KEY")
+  ? webFetch
+  : disableTool()

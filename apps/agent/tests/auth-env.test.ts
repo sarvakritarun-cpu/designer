@@ -12,7 +12,6 @@ describe("auth environment", () => {
     expect(getMissingProductionAuthEnv({})).toEqual([
       "DATABASE_URL",
       "BETTER_AUTH_SECRET",
-      "BETTER_AUTH_URL",
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
       "RESEND_API_KEY",

@@ -1,9 +1,9 @@
 import { defineTool, disableTool } from "eve/tools"
 import { z } from "zod"
 
-import { areDesignerMediaToolsEnabled } from "../lib/config"
 import {
   createBoundedSignal,
+  isServerSecretConfigured,
   readJsonResponse,
   requiredServerSecret,
 } from "../lib/external-api"
@@ -75,4 +75,6 @@ const webSearch = defineTool({
   },
 })
 
-export default areDesignerMediaToolsEnabled() ? webSearch : disableTool()
+export default isServerSecretConfigured("TAVILY_API_KEY")
+  ? webSearch
+  : disableTool()

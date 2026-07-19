@@ -41,16 +41,10 @@ export function getAzureFoundryApiKey(
   return env.AZURE_OPENAI_API_KEY?.trim() || env.OPENAI_API_KEY?.trim()
 }
 
-export function areDesignerMediaToolsEnabled(
-  env: Record<string, string | undefined> = process.env
-) {
-  return env.DESIGNER_MEDIA_TOOLS_ENABLED?.trim().toLowerCase() === "true"
-}
-
 export function areDesignerVectorToolsEnabled(
   env: Record<string, string | undefined> = process.env
 ) {
-  return env.DESIGNER_VECTOR_TOOLS_ENABLED?.trim().toLowerCase() === "true"
+  return Boolean(env.RECRAFT_API_KEY?.trim())
 }
 
 export function validateDesignerVectorToolConfiguration(
@@ -58,30 +52,13 @@ export function validateDesignerVectorToolConfiguration(
 ) {
   if (!areDesignerVectorToolsEnabled(env)) return
 
-  if (!env.RECRAFT_API_KEY?.trim()) {
-    throw new Error(
-      "DESIGNER_VECTOR_TOOLS_ENABLED is true, but RECRAFT_API_KEY is not configured."
-    )
-  }
-
-  getRecraftVectorModel(env)
-}
-
-export function getRecraftVectorModel(
-  env: Record<string, string | undefined> = process.env
-) {
-  const configuredModel = env.RECRAFT_VECTOR_MODEL?.trim()
-  if (configuredModel && configuredModel !== DEFAULT_RECRAFT_VECTOR_MODEL) {
-    throw new Error(
-      `RECRAFT_VECTOR_MODEL must be ${DEFAULT_RECRAFT_VECTOR_MODEL}.`
-    )
-  }
   return DEFAULT_RECRAFT_VECTOR_MODEL
 }
 
-export function getMaxVectorGenerationsPerTurn(
-  env: Record<string, string | undefined> = process.env
-) {
-  const configured = Number(env.DESIGNER_MAX_VECTOR_GENERATIONS_PER_TURN)
-  return Number.isInteger(configured) && configured === 1 ? configured : 1
+export function getRecraftVectorModel() {
+  return DEFAULT_RECRAFT_VECTOR_MODEL
+}
+
+export function getMaxVectorGenerationsPerTurn() {
+  return 1
 }

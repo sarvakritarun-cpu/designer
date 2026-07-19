@@ -1,13 +1,13 @@
 import { defineDynamic, defineTool } from "eve/tools"
 import { z } from "zod"
 
-import { areDesignerMediaToolsEnabled } from "../lib/config"
+import { isServerSecretConfigured } from "../lib/external-api"
 import { searchPexelsPhotos } from "../lib/pexels"
 
 export default defineDynamic({
   events: {
     "session.started": () => {
-      if (!areDesignerMediaToolsEnabled()) return null
+      if (!isServerSecretConfigured("PEXELS_API_KEY")) return null
 
       return defineTool({
         description:
