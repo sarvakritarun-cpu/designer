@@ -7,8 +7,6 @@ import {
 } from "react"
 import { CircleAlert, LoaderCircle } from "lucide-react"
 
-import { AI_ASSISTANT_DOCK_ENABLED } from "../constants"
-
 const DesignerAssistant = lazy(() =>
   import("./DesignerAssistant").then((module) => ({
     default: module.DesignerAssistant,
@@ -49,10 +47,6 @@ class AssistantErrorBoundary extends Component<
 }
 
 export function AIAssistantDock() {
-  if (!AI_ASSISTANT_DOCK_ENABLED) {
-    return null
-  }
-
   return (
     <AssistantErrorBoundary>
       <Suspense

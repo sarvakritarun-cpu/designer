@@ -2,14 +2,14 @@ import { DesignerAssetRefSchema } from "@workspace/agent-contracts"
 import { defineDynamic, defineTool } from "eve/tools"
 import { z } from "zod"
 
-import { areDesignerMediaToolsEnabled } from "../lib/config"
 import { getDesignerSessionOwner } from "../lib/auth/session-owner"
+import { isServerSecretConfigured } from "../lib/external-api"
 import { importPexelsPhoto } from "../lib/pexels"
 
 export default defineDynamic({
   events: {
     "session.started": () => {
-      if (!areDesignerMediaToolsEnabled()) return null
+      if (!isServerSecretConfigured("PEXELS_API_KEY")) return null
 
       return defineTool({
         description:

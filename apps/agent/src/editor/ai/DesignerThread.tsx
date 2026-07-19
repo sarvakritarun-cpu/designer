@@ -61,7 +61,6 @@ import type { LucideIcon } from "lucide-react"
 import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 import remarkGfm from "remark-gfm"
 
-import { DESIGNER_MEDIA_ATTACHMENTS_ENABLED } from "./assistant-config"
 import {
   getDesignerSkillIdFromDirectiveSegment,
   DESIGNER_SKILL_DIRECTIVE_TYPE,
@@ -904,18 +903,16 @@ function Composer() {
         </ComposerPrimitive.Unstable_TriggerPopoverRoot>
         <div className="absolute bottom-2 left-2 flex items-center gap-1">
           <OpenSkillPickerButton />
-          {DESIGNER_MEDIA_ATTACHMENTS_ENABLED ? (
-            <ComposerPrimitive.AddAttachment asChild>
-              <button
-                aria-label="Attach images"
-                className="flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
-                title="Attach images"
-                type="button"
-              >
-                <Paperclip className="size-3.5" />
-              </button>
-            </ComposerPrimitive.AddAttachment>
-          ) : null}
+          <ComposerPrimitive.AddAttachment asChild>
+            <button
+              aria-label="Attach images"
+              className="flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+              title="Attach images"
+              type="button"
+            >
+              <Paperclip className="size-3.5" />
+            </button>
+          </ComposerPrimitive.AddAttachment>
         </div>
         <div className="absolute right-2 bottom-2 flex items-center gap-1">
           <ThreadPrimitive.If running>

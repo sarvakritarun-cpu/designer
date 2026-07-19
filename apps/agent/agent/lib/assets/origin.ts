@@ -7,8 +7,13 @@ function configuredOrigins(env: NodeJS.ProcessEnv = process.env) {
   const configured = env.DESIGNER_ALLOWED_ORIGINS?.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean)
+  const authOrigin = env.BETTER_AUTH_URL?.trim()
 
-  return [...(configured ?? []), ...LOCAL_ORIGINS]
+  return [
+    ...(authOrigin ? [authOrigin] : []),
+    ...(configured ?? []),
+    ...LOCAL_ORIGINS,
+  ]
 }
 
 function matchesConfiguredOrigin(origin: string, pattern: string) {

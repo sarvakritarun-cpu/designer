@@ -25,47 +25,23 @@ describe("getDesignerMcpUrl", () => {
 })
 
 describe("Recraft vector configuration", () => {
-  it("is opt-in and fixed to one generation per turn", () => {
+  it("is enabled by Recraft credentials and fixed to one generation per turn", () => {
     expect(areDesignerVectorToolsEnabled({})).toBe(false)
-    expect(
-      areDesignerVectorToolsEnabled({ DESIGNER_VECTOR_TOOLS_ENABLED: "true" })
-    ).toBe(true)
-    expect(getMaxVectorGenerationsPerTurn({})).toBe(1)
-    expect(
-      getMaxVectorGenerationsPerTurn({
-        DESIGNER_MAX_VECTOR_GENERATIONS_PER_TURN: "5",
-      })
-    ).toBe(1)
+    expect(areDesignerVectorToolsEnabled({ RECRAFT_API_KEY: "test-key" })).toBe(
+      true
+    )
+    expect(getMaxVectorGenerationsPerTurn()).toBe(1)
   })
 
-  it("uses the approved Recraft vector model", () => {
-    expect(getRecraftVectorModel({})).toBe("recraftv4_1_pro_vector")
-    expect(() =>
-      getRecraftVectorModel({ RECRAFT_VECTOR_MODEL: "another-model" })
-    ).toThrow(/recraftv4_1_pro_vector/)
+  it("uses the approved Recraft vector model without an env knob", () => {
+    expect(getRecraftVectorModel()).toBe("recraftv4_1_pro_vector")
   })
 
-  it("fails fast when vector tools are enabled without Recraft credentials", () => {
-    expect(() =>
-      validateDesignerVectorToolConfiguration({
-        DESIGNER_VECTOR_TOOLS_ENABLED: "true",
-      })
-    ).toThrow(/RECRAFT_API_KEY is not configured/)
-    expect(() =>
-      validateDesignerVectorToolConfiguration({
-        DESIGNER_VECTOR_TOOLS_ENABLED: "true",
-        RECRAFT_API_KEY: "   ",
-      })
-    ).toThrow(/RECRAFT_API_KEY is not configured/)
-  })
-
-  it("accepts disabled tools or a complete Recraft configuration", () => {
+  it("accepts absent or configured Recraft credentials", () => {
     expect(() => validateDesignerVectorToolConfiguration({})).not.toThrow()
     expect(() =>
       validateDesignerVectorToolConfiguration({
-        DESIGNER_VECTOR_TOOLS_ENABLED: "true",
         RECRAFT_API_KEY: "test-key",
-        RECRAFT_VECTOR_MODEL: "recraftv4_1_pro_vector",
       })
     ).not.toThrow()
   })
