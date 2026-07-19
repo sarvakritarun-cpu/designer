@@ -36,6 +36,8 @@ export class DesignerImageAttachmentAdapter implements AttachmentAdapter {
   private readonly activeAssetIds = new Set<string>()
   private readonly assets = new Map<string, DesignerAssetRef>()
 
+  constructor(private readonly options: { ownerId: string }) {}
+
   async *add({ file }: { file: File }) {
     if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
       throw new Error("Choose a JPEG, PNG, or WebP image.")
@@ -64,7 +66,7 @@ export class DesignerImageAttachmentAdapter implements AttachmentAdapter {
     }
 
     try {
-      const pathname = `designer-assets/${assetId}/quarantine/source`
+      const pathname = `designer-assets/users/${encodeURIComponent(this.options.ownerId)}/${assetId}/quarantine/source`
       const uploaded = await upload(pathname, file, {
         access: "private",
         clientPayload: JSON.stringify({ assetId }),

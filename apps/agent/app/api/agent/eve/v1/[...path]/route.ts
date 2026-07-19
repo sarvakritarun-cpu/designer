@@ -1,4 +1,5 @@
 import { proxyEveRequest } from "@agent/lib/eve-proxy"
+import { isAuthResponse, requireAuthenticatedRequest } from "@/lib/auth-server"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -8,7 +9,12 @@ type RouteContext = {
 }
 
 async function handler(request: Request, context: RouteContext) {
-  return proxyEveRequest(request, (await context.params).path)
+  const authResult = await requireAuthenticatedRequest(request)
+  if (isAuthResponse(authResult)) return authResult
+
+  return proxyEveRequest(request, (await context.params).path, fetch, {
+    ownerId: authResult.user.id,
+  })
 }
 
 export {

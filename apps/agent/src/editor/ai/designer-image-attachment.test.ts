@@ -53,7 +53,7 @@ describe("Designer image attachments", () => {
     )
     vi.stubGlobal("fetch", fetchMock)
 
-    const adapter = new DesignerImageAttachmentAdapter()
+    const adapter = new DesignerImageAttachmentAdapter({ ownerId: "user_1" })
     const file = new File(["image"], "hero.png", { type: "image/png" })
     const pending = adapter.add({ file })
     const uploading = await pending.next()
@@ -88,7 +88,7 @@ describe("Designer image attachments", () => {
   })
 
   it("rejects unsupported and oversized files before upload", async () => {
-    const adapter = new DesignerImageAttachmentAdapter()
+    const adapter = new DesignerImageAttachmentAdapter({ ownerId: "user_1" })
     const unsupported = adapter.add({
       file: new File(["text"], "brief.txt", { type: "text/plain" }),
     })

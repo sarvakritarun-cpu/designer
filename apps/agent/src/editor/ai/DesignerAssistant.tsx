@@ -9,6 +9,7 @@ import {
 import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 
 import { useAgentBridgeStatus } from "@/agent/context"
+import { useAuthenticatedUser } from "@/auth/AuthenticatedUserContext"
 
 import {
   canSendToDesignerAgent,
@@ -54,6 +55,7 @@ function DesignerGenerationObserver() {
 }
 
 export function DesignerAssistant() {
+  const user = useAuthenticatedUser()
   const bridge = useAgentBridgeStatus()
   const {
     cancel: cancelGeneration,
@@ -87,9 +89,9 @@ export function DesignerAssistant() {
   const attachmentAdapter = useMemo(
     () =>
       DESIGNER_MEDIA_ATTACHMENTS_ENABLED
-        ? new DesignerImageAttachmentAdapter()
+        ? new DesignerImageAttachmentAdapter({ ownerId: user.id })
         : undefined,
-    []
+    [user.id]
   )
 
   const runtime = useDesignerEveRuntime({

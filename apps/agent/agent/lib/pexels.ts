@@ -96,6 +96,7 @@ export async function searchPexelsPhotos(input: {
 }
 
 export async function importPexelsPhoto(input: {
+  ownerId?: string
   photoId: number
   signal: AbortSignal
 }): Promise<DesignerAssetRef> {
@@ -127,6 +128,7 @@ export async function importPexelsPhoto(input: {
     assetId: createAssetId(),
     bytes,
     name: photo.alt || `Pexels photo ${photo.id}`,
+    ...(input.ownerId ? { ownerId: input.ownerId } : {}),
     source: {
       pageUrl: photo.url,
       photographer: photo.photographer,
