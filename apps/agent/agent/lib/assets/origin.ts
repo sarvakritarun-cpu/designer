@@ -3,12 +3,28 @@ const LOCAL_ORIGINS = new Set([
   "http://localhost:3001",
 ])
 
+function normalizeHttpsOrigin(value: string | undefined) {
+  const trimmed = value?.trim()
+  if (!trimmed) return undefined
+
+  return trimmed.startsWith("http://") || trimmed.startsWith("https://")
+    ? trimmed
+    : `https://${trimmed}`
+}
+
 function configuredOrigins(env: NodeJS.ProcessEnv = process.env) {
   const configured = env.DESIGNER_ALLOWED_ORIGINS?.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean)
+  const authOrigin = env.BETTER_AUTH_URL?.trim()
+  const vercelOrigin = normalizeHttpsOrigin(env.VERCEL_URL)
 
-  return [...(configured ?? []), ...LOCAL_ORIGINS]
+  return [
+    ...(authOrigin ? [authOrigin] : []),
+    ...(vercelOrigin ? [vercelOrigin] : []),
+    ...(configured ?? []),
+    ...LOCAL_ORIGINS,
+  ]
 }
 
 function matchesConfiguredOrigin(origin: string, pattern: string) {

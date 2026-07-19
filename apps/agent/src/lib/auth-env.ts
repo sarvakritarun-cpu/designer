@@ -9,7 +9,6 @@ const DEVELOPMENT_AUTH_SECRET =
 const REQUIRED_PRODUCTION_ENV = [
   "DATABASE_URL",
   "BETTER_AUTH_SECRET",
-  "BETTER_AUTH_URL",
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
   "RESEND_API_KEY",
@@ -22,12 +21,21 @@ function readTrimmed(name: string, env: AuthEnv) {
   return env[name]?.trim() || undefined
 }
 
+function normalizeHttpsOrigin(value: string | undefined) {
+  if (!value) return undefined
+
+  return value.startsWith("http://") || value.startsWith("https://")
+    ? value
+    : `https://${value}`
+}
+
 export function getAuthBaseUrl(env: AuthEnv = process.env) {
   const configured = readTrimmed("BETTER_AUTH_URL", env)
   if (configured) return configured
 
   const vercelUrl = readTrimmed("VERCEL_URL", env)
-  if (vercelUrl) return `https://${vercelUrl}`
+  const vercelOrigin = normalizeHttpsOrigin(vercelUrl)
+  if (vercelOrigin) return vercelOrigin
 
   return LOCAL_AUTH_ORIGINS[0]
 }

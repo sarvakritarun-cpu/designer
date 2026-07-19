@@ -6,6 +6,10 @@ export function requiredServerSecret(name: string) {
   return value
 }
 
+export function isServerSecretConfigured(name: string) {
+  return Boolean(process.env[name]?.trim())
+}
+
 export function createBoundedSignal(
   parentSignal: AbortSignal,
   timeoutMs = 12_000

@@ -12,7 +12,6 @@ describe("auth environment", () => {
     expect(getMissingProductionAuthEnv({})).toEqual([
       "DATABASE_URL",
       "BETTER_AUTH_SECRET",
-      "BETTER_AUTH_URL",
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
       "RESEND_API_KEY",
@@ -31,6 +30,15 @@ describe("auth environment", () => {
       "https://designer.example.com",
       "http://localhost:3001",
     ])
+  })
+
+  it("derives auth URLs from the Vercel deployment host", () => {
+    expect(getAuthBaseUrl({ VERCEL_URL: "designer-agent.vercel.app" })).toBe(
+      "https://designer-agent.vercel.app"
+    )
+    expect(
+      getAuthTrustedOrigins({ VERCEL_URL: "designer-agent.vercel.app" })
+    ).toContain("https://designer-agent.vercel.app")
   })
 
   it("only enables Google auth when both credentials are configured", () => {

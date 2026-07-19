@@ -11,11 +11,7 @@ import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
 import { useAgentBridgeStatus } from "@/agent/context"
 import { useAuthenticatedUser } from "@/auth/AuthenticatedUserContext"
 
-import {
-  canSendToDesignerAgent,
-  DESIGNER_MEDIA_ATTACHMENTS_ENABLED,
-  EVE_AGENT_HOST,
-} from "./assistant-config"
+import { canSendToDesignerAgent, EVE_AGENT_HOST } from "./assistant-config"
 import { DesignerImageAttachmentAdapter } from "./designer-image-attachment"
 import { DesignerSkillProvider } from "./DesignerSkillContext"
 import { DESIGNER_SKILL_SUGGESTIONS } from "./designer-skills"
@@ -87,10 +83,7 @@ export function DesignerAssistant() {
   }, [])
 
   const attachmentAdapter = useMemo(
-    () =>
-      DESIGNER_MEDIA_ATTACHMENTS_ENABLED
-        ? new DesignerImageAttachmentAdapter({ ownerId: user.id })
-        : undefined,
+    () => new DesignerImageAttachmentAdapter({ ownerId: user.id }),
     [user.id]
   )
 

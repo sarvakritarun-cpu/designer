@@ -11,7 +11,6 @@ afterEach(() => {
 
 describe("Designer media tools", () => {
   it("maps bounded Tavily search results without returning raw page content", async () => {
-    vi.stubEnv("DESIGNER_MEDIA_TOOLS_ENABLED", "true")
     vi.stubEnv("TAVILY_API_KEY", "tavily-test-key")
     const fetchMock = vi.fn<typeof fetch>(async () =>
       Response.json({

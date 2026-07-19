@@ -28,10 +28,10 @@ Create the local environment file:
 cp apps/agent/.env.example apps/agent/.env.local
 ```
 
-Set `AZURE_OPENAI_API_KEY` or `OPENAI_API_KEY` in
-`apps/agent/.env.local`; the Azure-specific variable takes precedence. The
-example environment file already contains the Azure Foundry v1 base URL,
-deployment name, local MCP URL, and browser bridge defaults.
+Set `OPENAI_API_KEY` in `apps/agent/.env.local`, then fill the auth, storage,
+and optional media API secrets your environment needs. The app supplies local
+defaults for the Azure Foundry v1 base URL, deployment name, local MCP URL, and
+browser bridge URL.
 
 Start the Next app, Eve service, and Designer MCP server together:
 
@@ -93,28 +93,36 @@ On Vercel, the agent build runs Next.js only and lets `withEve()` build Eve as
 a Vercel service. Outside Vercel, the same build command runs `eve build`
 before `next build` so `next start` can proxy to the local production runtime.
 
-Configure these variables on the `apps/agent` deployment before using chat:
+Configure these variables on the `apps/agent` deployment before using chat and
+authentication:
 
 ```text
-AZURE_OPENAI_API_KEY=<optional Azure Foundry API key>
-OPENAI_API_KEY=<optional legacy key variable>
-OPENAI_BASE_URL=https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1
-AZURE_AI_DEPLOYMENT=gpt-5.5
-DESIGNER_MCP_URL=https://mcp.designer.sarvakrit.com/mcp
-EVE_ALLOW_ANONYMOUS=true
-NEXT_PUBLIC_AI_ASSISTANT_DOCK_ENABLED=true
-NEXT_PUBLIC_AGENT_MCP_BRIDGE_ENABLED=true
-NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL=https://mcp.designer.sarvakrit.com
+OPENAI_API_KEY=<Azure Foundry or OpenAI-compatible API key>
+DATABASE_URL=<Postgres connection URL>
+BETTER_AUTH_SECRET=<high-entropy Better Auth secret>
+GOOGLE_CLIENT_ID=<Google OAuth client ID>
+GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
+RESEND_API_KEY=<Resend API key>
+AUTH_EMAIL_FROM=Sarvakrit Designer <auth@example.com>
+BLOB_READ_WRITE_TOKEN=<Vercel Blob token>
+CRON_SECRET=<asset cleanup bearer secret>
 ```
 
-`DESIGNER_MCP_URL=http://127.0.0.1:7631/mcp` is only valid for local
-development. A Vercel deployment cannot reach the MCP server on a developer
-machine through that address.
+Optional integrations are enabled by adding their API key:
 
-The browser bridge value is the service origin because the client appends
-`/agent-bridge/*`. Eve uses the separate `/mcp` endpoint. Set
-`EVE_ALLOW_ANONYMOUS=false` to disable public browser sessions without a code
-change.
+```text
+TAVILY_API_KEY=<web search/extract tools>
+PEXELS_API_KEY=<stock image search/import tools>
+RECRAFT_API_KEY=<vector artwork generation tool>
+```
+
+`BETTER_AUTH_URL`, `OPENAI_BASE_URL`, `AZURE_AI_DEPLOYMENT`,
+`DESIGNER_MCP_URL`, `DESIGNER_ALLOWED_ORIGINS`, and
+`NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` remain supported as advanced overrides. The
+default local MCP/bridge target is `127.0.0.1:7631`; Vercel production defaults
+to `https://mcp.designer.sarvakrit.com`. Feature-flag env vars are no longer
+used; assistant UI, bridge connection, and image attachments are normal app
+behavior.
 
 Deploy from the repository root:
 
@@ -122,13 +130,11 @@ Deploy from the repository root:
 vercel deploy --prod
 ```
 
-## MVP deployment boundary
+## Deployment boundary
 
-The current MVP intentionally enables anonymous Eve sessions when
-`EVE_ALLOW_ANONYMOUS=true` and is meant for a trusted internal environment.
-Do not expose the agent or MCP service without an appropriate network
-boundary. Authentication, tenant isolation, durable chat recovery, asset
-generation, and publishing are outside this MVP.
+Designer requires Better Auth for the app and protected API routes. Keep the
+agent, MCP service, and external media keys behind the authenticated deployment
+boundary.
 
 For a trusted production-like host, build and start both the Next.js gateway
 and its compiled Eve runtime with:
