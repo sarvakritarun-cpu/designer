@@ -29,9 +29,12 @@ cp apps/agent/.env.example apps/agent/.env.local
 ```
 
 Set `OPENAI_API_KEY` in `apps/agent/.env.local`, then fill the auth, storage,
-and optional media API secrets your environment needs. The app supplies local
-defaults for the Azure Foundry v1 base URL, deployment name, local MCP URL, and
-browser bridge URL.
+and optional media API secrets your environment needs. If your Azure Foundry
+resource uses Microsoft Entra authentication instead of static API keys, set
+`AZURE_FOUNDRY_AUTH_MODE=entra` and authenticate locally with `az login` or
+another `DefaultAzureCredential` source. The app supplies local defaults for
+the Azure Foundry v1 base URL, deployment name, local MCP URL, and browser
+bridge URL.
 
 Start the Next app, Eve service, and Designer MCP server together:
 
@@ -108,6 +111,12 @@ BLOB_READ_WRITE_TOKEN=<Vercel Blob token>
 CRON_SECRET=<asset cleanup bearer secret>
 ```
 
+For Azure Foundry resources that require Microsoft Entra authentication, set
+`AZURE_FOUNDRY_AUTH_MODE=entra` instead of relying on the API key header. Vercel
+deployments using Entra also need Azure credential variables such as
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, and `AZURE_CLIENT_SECRET`, or an equivalent
+managed identity/workload identity setup.
+
 Optional integrations are enabled by adding their API key:
 
 ```text
@@ -117,7 +126,7 @@ RECRAFT_API_KEY=<vector artwork generation tool>
 ```
 
 `BETTER_AUTH_URL`, `OPENAI_BASE_URL`, `AZURE_AI_DEPLOYMENT`,
-`DESIGNER_MCP_URL`, `DESIGNER_ALLOWED_ORIGINS`, and
+`AZURE_FOUNDRY_AUTH_MODE`, `DESIGNER_MCP_URL`, `DESIGNER_ALLOWED_ORIGINS`, and
 `NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` remain supported as advanced overrides. The
 default local MCP/bridge target is `127.0.0.1:7631`; Vercel production defaults
 to `https://mcp.designer.sarvakrit.com`. Feature-flag env vars are no longer
