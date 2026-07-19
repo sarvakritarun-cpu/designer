@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import {
   areDesignerVectorToolsEnabled,
+  DESIGNER_MODEL_CONTEXT_WINDOW_TOKENS,
+  DESIGNER_MODEL_ID,
+  DESIGNER_MODEL_PROVIDER_OPTIONS,
   DESIGN_AGENT_LIMITS,
-  getAgentModelDeployment,
-  getAzureFoundryApiKey,
-  getAzureFoundryBaseUrl,
   getDesignerMcpUrl,
+  getDesignerModelId,
   getMaxVectorGenerationsPerTurn,
   getRecraftVectorModel,
   validateDesignerVectorToolConfiguration,
@@ -53,7 +54,7 @@ describe("Recraft vector configuration", () => {
   })
 })
 
-describe("Azure Foundry model configuration", () => {
+describe("Vercel AI Gateway model configuration", () => {
   it("does not interrupt design generation with token continuation prompts", () => {
     expect(DESIGN_AGENT_LIMITS).toEqual({
       maxInputTokensPerSession: false,
@@ -61,36 +62,24 @@ describe("Azure Foundry model configuration", () => {
     })
   })
 
-  it("uses the Designer Kimi Responses deployment by default", () => {
-    expect(getAzureFoundryBaseUrl({})).toBe(
-      "https://ptech784-9666-resource.services.ai.azure.com/openai/v1"
-    )
-    expect(getAgentModelDeployment({})).toBe("Kimi-K2.6")
+  it("uses the configured Kimi K3 Gateway model and context window", () => {
+    expect(DESIGNER_MODEL_ID).toBe("moonshotai/kimi-k3")
+    expect(getDesignerModelId({})).toBe("moonshotai/kimi-k3")
+    expect(
+      getDesignerModelId({ AI_GATEWAY_MODEL: " moonshotai/kimi-k3 " })
+    ).toBe("moonshotai/kimi-k3")
+    expect(DESIGNER_MODEL_CONTEXT_WINDOW_TOKENS).toBe(1_000_000)
+    expect(DESIGNER_MODEL_PROVIDER_OPTIONS).toEqual({
+      gateway: {
+        only: ["moonshotai", "novita"],
+        tags: ["designer", "eve"],
+      },
+    })
   })
 
-  it("uses configured Azure Foundry values", () => {
-    expect(
-      getAzureFoundryBaseUrl({
-        OPENAI_BASE_URL: " https://foundry.test/openai/v1 ",
-      })
-    ).toBe("https://foundry.test/openai/v1")
-    expect(
-      getAgentModelDeployment({
-        AZURE_AI_DEPLOYMENT: " custom-kimi ",
-      })
-    ).toBe("custom-kimi")
-  })
-
-  it("prefers the Azure-specific API key and supports OPENAI_API_KEY", () => {
-    expect(
-      getAzureFoundryApiKey({
-        AZURE_OPENAI_API_KEY: " azure-key ",
-        OPENAI_API_KEY: "openai-key",
-      })
-    ).toBe("azure-key")
-    expect(getAzureFoundryApiKey({ OPENAI_API_KEY: " openai-key " })).toBe(
-      "openai-key"
-    )
-    expect(getAzureFoundryApiKey({})).toBeUndefined()
+  it("rejects a model that does not match the approved routing", () => {
+    expect(() =>
+      getDesignerModelId({ AI_GATEWAY_MODEL: "openai/gpt-5.4" })
+    ).toThrow(/Unsupported AI_GATEWAY_MODEL/)
   })
 })

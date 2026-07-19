@@ -407,18 +407,26 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     "STAR",
     "TEXT",
   ])
-  const renderDesignNodeInputSchema: z.ZodType<RenderDesignNodeInput> = z.lazy(
-    () =>
-      z.object({
-        children: z.array(renderDesignNodeInputSchema).optional(),
-        height: z.number().optional(),
-        props: z.record(z.string(), z.unknown()).optional(),
-        type: renderDesignNodeTypeSchema,
-        width: z.number().optional(),
-        x: z.number().optional(),
-        y: z.number().optional(),
-      })
-  )
+  const maxRenderDesignSchemaDepth = 8
+
+  // MCP serializes z.lazy recursion as draft-7 definitions, which some model
+  // providers reject. Materialize the editor's finite depth so this stays ref-free.
+  const createRenderDesignNodeInputSchema = (
+    depth: number
+  ): z.ZodType<RenderDesignNodeInput> =>
+    z.object({
+      children:
+        depth < maxRenderDesignSchemaDepth
+          ? z.array(createRenderDesignNodeInputSchema(depth + 1)).optional()
+          : z.array(z.unknown()).max(0).optional(),
+      height: z.number().optional(),
+      props: z.record(z.string(), z.unknown()).optional(),
+      type: renderDesignNodeTypeSchema,
+      width: z.number().optional(),
+      x: z.number().optional(),
+      y: z.number().optional(),
+    }) as z.ZodType<RenderDesignNodeInput>
+  const renderDesignNodeInputSchema = createRenderDesignNodeInputSchema(0)
   const designIntentSchema = z.object({
     audience: z.string().min(2).max(120),
     contentHierarchy: z.array(z.string().min(1).max(120)).min(1).max(4),

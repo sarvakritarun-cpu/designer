@@ -8,11 +8,13 @@ design agent, and the same-origin agent API. The AI chat streams through
 
 - Node.js 24 or newer
 - Bun 1.3.14
-- An Azure Foundry `Kimi-K2.6` deployment and Azure OpenAI API key
+- A Vercel AI Gateway account with access to `moonshotai/kimi-k3`
 
-This MVP calls Azure Foundry's GA `/openai/v1/responses` endpoint directly. It
-uses the `Kimi-K2.6` Responses deployment and does not require an `api-version`
-query parameter or AI Gateway.
+Designer sends Eve model requests through Vercel AI Gateway using the AI SDK's
+`moonshotai/kimi-k3` model identifier. Gateway centralizes model authentication,
+usage reporting, budgets, and provider routing without a provider-specific
+client or endpoint. Gateway routing is restricted to Moonshot AI and Novita so
+the application cannot silently fail over to an unapproved provider.
 
 ## Run the AI design flow
 
@@ -28,13 +30,20 @@ Create the local environment file:
 cp apps/agent/.env.example apps/agent/.env.local
 ```
 
-Set `OPENAI_API_KEY` in `apps/agent/.env.local`, then fill the auth, storage,
-and optional media API secrets your environment needs. If your Azure Foundry
-resource uses Microsoft Entra authentication instead of static API keys, set
-`AZURE_FOUNDRY_AUTH_MODE=entra` and authenticate locally with `az login` or
-another `DefaultAzureCredential` source. The app supplies local defaults for
-the Azure Foundry v1 base URL, deployment name, local MCP URL, and browser
-bridge URL.
+Set `AI_GATEWAY_API_KEY` in `apps/agent/.env.local` and keep
+`AI_GATEWAY_MODEL=moonshotai/kimi-k3`, then fill the auth, storage, and optional
+media API secrets your environment needs. Startup validates the model so local,
+preview, and production use the same reviewed routing and context limit. The app
+supplies local defaults for the MCP URL and browser bridge URL.
+
+Verify Gateway authentication and streaming before starting the full app:
+
+```bash
+bun --cwd apps/agent run ai:smoke
+```
+
+The smoke command streams a response from `moonshotai/kimi-k3`, then prints token
+usage and the finish reason.
 
 Start the Next app, Eve service, and Designer MCP server together:
 
@@ -100,7 +109,8 @@ Configure these variables on the `apps/agent` deployment before using chat and
 authentication:
 
 ```text
-OPENAI_API_KEY=<Azure Foundry or OpenAI-compatible API key>
+AI_GATEWAY_API_KEY=<Vercel AI Gateway API key>
+AI_GATEWAY_MODEL=moonshotai/kimi-k3
 DATABASE_URL=<Postgres connection URL>
 BETTER_AUTH_SECRET=<high-entropy Better Auth secret>
 GOOGLE_CLIENT_ID=<Google OAuth client ID>
@@ -111,11 +121,10 @@ BLOB_READ_WRITE_TOKEN=<Vercel Blob token>
 CRON_SECRET=<asset cleanup bearer secret>
 ```
 
-For Azure Foundry resources that require Microsoft Entra authentication, set
-`AZURE_FOUNDRY_AUTH_MODE=entra` instead of relying on the API key header. Vercel
-deployments using Entra also need Azure credential variables such as
-`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, and `AZURE_CLIENT_SECRET`, or an equivalent
-managed identity/workload identity setup.
+Use separate Gateway keys and budgets for preview and production. Vercel
+deployments can alternatively use Vercel OIDC when `AI_GATEWAY_API_KEY` is not
+set; local development and the smoke command require the API key. Do not expose
+the key through a `NEXT_PUBLIC_` variable.
 
 Optional integrations are enabled by adding their API key:
 
@@ -125,13 +134,12 @@ PEXELS_API_KEY=<stock image search/import tools>
 RECRAFT_API_KEY=<vector artwork generation tool>
 ```
 
-`BETTER_AUTH_URL`, `OPENAI_BASE_URL`, `AZURE_AI_DEPLOYMENT`,
-`AZURE_FOUNDRY_AUTH_MODE`, `DESIGNER_MCP_URL`, `DESIGNER_ALLOWED_ORIGINS`, and
+`BETTER_AUTH_URL`, `DESIGNER_MCP_URL`, `DESIGNER_ALLOWED_ORIGINS`, and
 `NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` remain supported as advanced overrides. The
 default local MCP/bridge target is `127.0.0.1:7631`; Vercel production defaults
-to `https://mcp.designer.sarvakrit.com`. Feature-flag env vars are no longer
-used; assistant UI, bridge connection, and image attachments are normal app
-behavior.
+to `https://mcp.designer.sarvakrit.com`. Feature-flag env vars are not used;
+`AI_GATEWAY_MODEL` is validated deployment configuration, while assistant UI,
+bridge connection, and image attachments are normal app behavior.
 
 Deploy from the repository root:
 

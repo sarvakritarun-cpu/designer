@@ -271,6 +271,19 @@ describe("agent MCP Phase 1 server", () => {
     )
   })
 
+  it("publishes model-provider-compatible recursive design schemas", async () => {
+    const server = await createConnectedServer()
+    servers.push(server)
+    const client = clients[0]
+    const listed = await client.listTools()
+
+    for (const name of PHASE_7_TOOL_NAMES) {
+      const tool = listed.tools.find((candidate) => candidate.name === name)
+      expect(tool).toBeDefined()
+      expect(JSON.stringify(tool?.inputSchema)).not.toContain("#/definitions/")
+    }
+  })
+
   it("calls ping over MCP", async () => {
     const server = await createConnectedServer()
     servers.push(server)
