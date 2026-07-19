@@ -8,7 +8,6 @@ import {
   type DesignerStoredAssetRef,
   type DesignerVectorAssetRef,
 } from "@workspace/agent-contracts"
-import sharp from "sharp"
 import { z } from "zod"
 
 import {
@@ -52,6 +51,17 @@ type InternalVectorAssetManifest = z.infer<
 type InternalAssetManifest = z.infer<typeof InternalAssetManifestSchema>
 
 const ALLOWED_FORMATS = new Set(["jpeg", "png", "webp"])
+type SharpFactory = typeof import("sharp")
+
+let sharpLoader: Promise<SharpFactory> | null = null
+
+async function getSharp() {
+  sharpLoader ??= import("sharp").then((mod) => {
+    const sharpModule = mod as unknown as { default?: SharpFactory }
+    return sharpModule.default ?? (mod as unknown as SharpFactory)
+  })
+  return sharpLoader
+}
 
 function sanitizeAssetName(value: string) {
   const normalized = value
@@ -124,6 +134,7 @@ export async function readImageResponseWithLimit(
 }
 
 async function normalizeImage(input: Uint8Array) {
+  const sharp = await getSharp()
   const base = sharp(input, {
     animated: false,
     failOn: "error",
@@ -308,6 +319,7 @@ export async function persistVectorAsset(input: {
     throw new Error("The normalized vector exceeds the 1 MiB asset limit.")
   }
 
+  const sharp = await getSharp()
   const thumbnail = await sharp(svgBytes, {
     density: 144,
     failOn: "error",
