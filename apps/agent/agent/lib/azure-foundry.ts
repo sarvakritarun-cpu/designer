@@ -1,9 +1,8 @@
-import { DefaultAzureCredential } from "@azure/identity"
-
 type AzureFoundryEnv = Record<string, string | undefined>
 type AzureTokenCredential = {
   getToken(scope: string): Promise<{ token: string } | null>
 }
+type AzureIdentityModule = typeof import("@azure/identity")
 
 const AZURE_FOUNDRY_TOKEN_SCOPE = "https://ai.azure.com/.default"
 const ENTRA_AUTH_MODES = new Set(["entra", "azure-ad", "bearer"])
@@ -13,12 +12,24 @@ function isEntraAuthMode(env: AzureFoundryEnv = process.env) {
   return Boolean(mode && ENTRA_AUTH_MODES.has(mode))
 }
 
+async function createDefaultAzureCredential(): Promise<AzureTokenCredential> {
+  const importAzureIdentity = new Function(
+    "specifier",
+    "return import(specifier)"
+  ) as (specifier: string) => Promise<AzureIdentityModule>
+  const { DefaultAzureCredential } =
+    await importAzureIdentity("@azure/identity")
+  return new DefaultAzureCredential()
+}
+
 function createAzureFoundryBearerFetch(
-  credential: AzureTokenCredential = new DefaultAzureCredential(),
+  credential: AzureTokenCredential | undefined,
   scope = AZURE_FOUNDRY_TOKEN_SCOPE
 ) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
-    const token = await credential.getToken(scope)
+    const resolvedCredential =
+      credential ?? (await createDefaultAzureCredential())
+    const token = await resolvedCredential.getToken(scope)
     if (!token?.token) {
       throw new Error(
         "Azure Foundry Entra authentication did not return a token."
