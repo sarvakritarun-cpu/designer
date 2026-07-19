@@ -17,6 +17,12 @@ describe("getDesignerMcpUrl", () => {
     expect(getDesignerMcpUrl({})).toBe("http://127.0.0.1:7631/mcp")
   })
 
+  it("uses the production MCP endpoint on Vercel", () => {
+    expect(getDesignerMcpUrl({ VERCEL: "1" })).toBe(
+      "https://mcp.designer.sarvakrit.com/mcp"
+    )
+  })
+
   it("uses a configured MCP endpoint", () => {
     expect(
       getDesignerMcpUrl({ DESIGNER_MCP_URL: " http://mcp.test/mcp " })

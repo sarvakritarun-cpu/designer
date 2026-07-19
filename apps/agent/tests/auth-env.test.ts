@@ -32,6 +32,15 @@ describe("auth environment", () => {
     ])
   })
 
+  it("derives auth URLs from the Vercel deployment host", () => {
+    expect(getAuthBaseUrl({ VERCEL_URL: "designer-agent.vercel.app" })).toBe(
+      "https://designer-agent.vercel.app"
+    )
+    expect(
+      getAuthTrustedOrigins({ VERCEL_URL: "designer-agent.vercel.app" })
+    ).toContain("https://designer-agent.vercel.app")
+  })
+
   it("only enables Google auth when both credentials are configured", () => {
     expect(isGoogleAuthConfigured({ GOOGLE_CLIENT_ID: "id" })).toBe(false)
     expect(

@@ -1,4 +1,5 @@
-const DEFAULT_DESIGNER_MCP_URL = "http://127.0.0.1:7631/mcp"
+const LOCAL_DESIGNER_MCP_URL = "http://127.0.0.1:7631/mcp"
+const PRODUCTION_DESIGNER_MCP_URL = "https://mcp.designer.sarvakrit.com/mcp"
 const DEFAULT_AZURE_FOUNDRY_BASE_URL =
   "https://sarvakritarun-9498-resource.services.ai.azure.com/openai/v1"
 const DEFAULT_AGENT_MODEL_DEPLOYMENT = "gpt-5.5"
@@ -18,7 +19,13 @@ export function getDesignerMcpUrl(
   env: Record<string, string | undefined> = process.env
 ) {
   const configuredUrl = env.DESIGNER_MCP_URL?.trim()
-  return configuredUrl || DEFAULT_DESIGNER_MCP_URL
+  if (configuredUrl) return configuredUrl
+
+  if (env.VERCEL || env.NODE_ENV === "production") {
+    return PRODUCTION_DESIGNER_MCP_URL
+  }
+
+  return LOCAL_DESIGNER_MCP_URL
 }
 
 export function getAzureFoundryBaseUrl(

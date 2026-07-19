@@ -50,4 +50,17 @@ describe("asset route origin checks", () => {
     expect(isAllowedAssetRequest(preview, env)).toBe(true)
     expect(isAllowedAssetRequest(deceptive, env)).toBe(false)
   })
+
+  it("allows the current Vercel deployment URL without an origin override", () => {
+    const request = new Request("https://agent.example.com/api/assets", {
+      headers: { origin: "https://designer-agent-abc.vercel.app" },
+    })
+
+    expect(
+      isAllowedAssetRequest(request, {
+        NODE_ENV: "test",
+        VERCEL_URL: "designer-agent-abc.vercel.app",
+      })
+    ).toBe(true)
+  })
 })
