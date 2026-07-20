@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react"
 import { exportFigFile } from "@open-pencil/core/io/formats/fig"
+import { sanitizeUnsupportedAgentFonts } from "@workspace/open-pencil-react"
 
 import type { Editor } from "@workspace/open-pencil-react"
 
@@ -78,6 +79,9 @@ export function useDocumentPersistence({
       const targetRevision = revisionRef.current
 
       try {
+        if (sanitizeUnsupportedAgentFonts(editor.graph) > 0) {
+          editor.requestRender()
+        }
         const data = await exportFigFile(editor.graph)
         if (!enabledRef.current) return
 

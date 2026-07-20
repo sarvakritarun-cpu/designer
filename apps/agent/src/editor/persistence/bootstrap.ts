@@ -1,5 +1,6 @@
 import { parseFigFile } from "@open-pencil/core/io/formats/fig"
 import type { SceneGraph } from "@open-pencil/core/scene-graph"
+import { sanitizeUnsupportedAgentFonts } from "@workspace/open-pencil-react"
 
 import { createAppEditor } from "../create-editor"
 import {
@@ -44,6 +45,8 @@ function readyFromDocument(
   store: DocumentStore,
   options: { initialDirty?: boolean; preservePrevious?: boolean } = {}
 ): ReadyDocumentSession {
+  const sanitizedFonts = sanitizeUnsupportedAgentFonts(graph) > 0
+
   return {
     editor: createAppEditor(graph, {
       activePageId: document.activePageId,
@@ -53,7 +56,7 @@ function readyFromDocument(
     }),
     title: document.title,
     store,
-    initialDirty: options.initialDirty ?? false,
+    initialDirty: Boolean(options.initialDirty || sanitizedFonts),
     preservePrevious: options.preservePrevious ?? false,
   }
 }

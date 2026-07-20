@@ -98,13 +98,14 @@ export const DesignerModelIdSchema = z.enum([
 export type DesignerModelId = z.infer<typeof DesignerModelIdSchema>
 
 export const DEFAULT_DESIGNER_MODEL_ID =
-  DesignerModelIdSchema.enum["xai/grok-4.1-fast-non-reasoning"]
+  DesignerModelIdSchema.enum["moonshotai/kimi-k3"]
 
 export const DESIGNER_MODEL_CATALOG = [
   {
     contextWindowTokens: 1_000_000,
     description: "Lowest-latency canvas work",
     id: DesignerModelIdSchema.enum["xai/grok-4.1-fast-non-reasoning"],
+    isSelectable: false,
     name: "Grok 4.1 Fast",
     role: "Fast",
   },
@@ -112,6 +113,7 @@ export const DESIGNER_MODEL_CATALOG = [
     contextWindowTokens: 1_048_576,
     description: "Balanced speed and design reasoning",
     id: DesignerModelIdSchema.enum["google/gemini-2.5-flash-lite"],
+    isSelectable: true,
     name: "Gemini 2.5 Flash Lite",
     role: "Balanced",
   },
@@ -119,6 +121,7 @@ export const DESIGNER_MODEL_CATALOG = [
     contextWindowTokens: 1_000_000,
     description: "Highest-quality design and recovery",
     id: DesignerModelIdSchema.enum["moonshotai/kimi-k3"],
+    isSelectable: true,
     name: "Kimi K3",
     role: "Quality",
   },
@@ -126,6 +129,7 @@ export const DESIGNER_MODEL_CATALOG = [
   contextWindowTokens: number
   description: string
   id: DesignerModelId
+  isSelectable: boolean
   name: string
   role: "Fast" | "Balanced" | "Quality"
 }[]

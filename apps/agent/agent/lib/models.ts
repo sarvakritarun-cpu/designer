@@ -64,7 +64,13 @@ export function getDesignerModelIdFromMessages(
 export function getDesignerDynamicModelSelection(modelId: unknown) {
   const parsedId = DesignerModelIdSchema.safeParse(modelId)
   const selected = parsedId.success ? MODEL_BY_ID.get(parsedId.data) : undefined
-  if (!selected || selected.id === DESIGNER_MODEL_ID) return null
+  if (
+    !selected ||
+    !selected.isSelectable ||
+    selected.id === DESIGNER_MODEL_ID
+  ) {
+    return null
+  }
 
   return {
     model: selected.id,

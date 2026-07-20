@@ -217,7 +217,8 @@ export function TypographySection() {
               />
               <InspectorNumberField
                 label={panelMessages.fontWeight}
-                min={100}
+                max={800}
+                min={400}
                 onChange={(value) => actions.previewProp("fontWeight", value)}
                 onCommit={(value) =>
                   actions.commitProp("fontWeight", value, "Update font weight")
