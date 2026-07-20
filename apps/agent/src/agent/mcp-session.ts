@@ -1,5 +1,6 @@
 const LOCAL_AGENT_MCP_BRIDGE_URL = "http://127.0.0.1:7631"
-const PRODUCTION_AGENT_MCP_BRIDGE_URL = "https://mcp.designer.sarvakrit.com"
+const PRODUCTION_AGENT_MCP_BRIDGE_URL =
+  "https://designer-agent-mcp.sarvakrit-arun.workers.dev"
 
 export function getAgentMcpBridgeUrl(
   value: string | undefined,

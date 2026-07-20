@@ -89,9 +89,71 @@ export const GraphicDesignSkillIdSchema = z.enum([
 
 export type GraphicDesignSkillId = z.infer<typeof GraphicDesignSkillIdSchema>
 
+export const DesignerModelIdSchema = z.enum([
+  "xai/grok-4.1-fast-non-reasoning",
+  "google/gemini-2.5-flash-lite",
+  "moonshotai/kimi-k3",
+])
+
+export type DesignerModelId = z.infer<typeof DesignerModelIdSchema>
+
+export const DEFAULT_DESIGNER_MODEL_ID =
+  DesignerModelIdSchema.enum["xai/grok-4.1-fast-non-reasoning"]
+
+export const DESIGNER_MODEL_CATALOG = [
+  {
+    contextWindowTokens: 1_000_000,
+    description: "Lowest-latency canvas work",
+    id: DesignerModelIdSchema.enum["xai/grok-4.1-fast-non-reasoning"],
+    name: "Grok 4.1 Fast",
+    role: "Fast",
+  },
+  {
+    contextWindowTokens: 1_048_576,
+    description: "Balanced speed and design reasoning",
+    id: DesignerModelIdSchema.enum["google/gemini-2.5-flash-lite"],
+    name: "Gemini 2.5 Flash Lite",
+    role: "Balanced",
+  },
+  {
+    contextWindowTokens: 1_000_000,
+    description: "Highest-quality design and recovery",
+    id: DesignerModelIdSchema.enum["moonshotai/kimi-k3"],
+    name: "Kimi K3",
+    role: "Quality",
+  },
+] as const satisfies readonly {
+  contextWindowTokens: number
+  description: string
+  id: DesignerModelId
+  name: string
+  role: "Fast" | "Balanced" | "Quality"
+}[]
+
+export const DesignerModelSelectionSchema = z.object({
+  modelId: DesignerModelIdSchema,
+})
+
+export type DesignerModelSelection = z.infer<
+  typeof DesignerModelSelectionSchema
+>
+
+export const DesignerCanvasSnapshotSchema = z.object({
+  scene: z.json(),
+  sceneVersion: z.number().int().nonnegative(),
+})
+
+export type DesignerCanvasSnapshot = z.infer<
+  typeof DesignerCanvasSnapshotSchema
+>
+
 export const DesignerTurnContextSchema = z.object({
+  kind: z.literal("designer-turn-context"),
+  version: z.literal(1),
+  canvasSnapshot: DesignerCanvasSnapshotSchema.optional(),
   designerAssets: z.array(DesignerAssetRefSchema).max(3).optional(),
   graphicDesignSkill: GraphicDesignSkillIdSchema.optional(),
+  modelSelection: DesignerModelSelectionSchema,
 })
 
 export type DesignerTurnContext = z.infer<typeof DesignerTurnContextSchema>

@@ -68,13 +68,21 @@ export function getDesignerSkillForPrompt(prompt: string) {
 }
 
 export function createDesignerTurnContext({
+  canvasSnapshot,
   designerAssets,
   graphicDesignSkill,
+  kind,
+  modelSelection,
+  version,
 }: DesignerTurnContext): DesignerTurnContext | undefined {
   const context: DesignerTurnContext = {
+    kind,
+    version,
+    ...(canvasSnapshot ? { canvasSnapshot } : {}),
     ...(designerAssets?.length ? { designerAssets } : {}),
     ...(graphicDesignSkill ? { graphicDesignSkill } : {}),
+    modelSelection,
   }
 
-  return Object.keys(context).length > 0 ? context : undefined
+  return context
 }

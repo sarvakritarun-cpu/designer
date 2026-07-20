@@ -109,6 +109,7 @@ type RenderDesignNode = {
 
 type RenderDesignParams = {
   parentId: string
+  placement: "append-right" | "explicit"
   root: RenderDesignNode
 }
 
@@ -1464,7 +1465,63 @@ function ensureRenderDesignParams(
     return { ok: false, error: root }
   }
 
-  return { ok: true, params: { parentId, root } }
+  const placement = request.params.placement ?? "explicit"
+  if (placement !== "append-right" && placement !== "explicit") {
+    return {
+      ok: false,
+      error: createAgentBridgeErrorResponse(
+        request.id,
+        "INVALID_REQUEST",
+        "render_design placement must be append-right or explicit."
+      ),
+    }
+  }
+
+  if (placement === "append-right") {
+    const frameRightEdges = parent.childIds.flatMap((childId) => {
+      const child = editor.graph.getNode(childId)
+      return child?.type === "FRAME" ? [child.x + child.width] : []
+    })
+    root.x = frameRightEdges.length > 0 ? Math.max(...frameRightEdges) + 120 : 0
+    root.y = 0
+  }
+
+  return { ok: true, params: { parentId, placement, root } }
+}
+
+function validateExpectedSceneVersion(
+  editor: Editor,
+  request: AgentBridgeRequest
+): AgentBridgeResponse | null {
+  if (
+    !isRecord(request.params) ||
+    !("expectedSceneVersion" in request.params)
+  ) {
+    return null
+  }
+
+  const expectedSceneVersion = request.params.expectedSceneVersion
+  if (
+    typeof expectedSceneVersion !== "number" ||
+    !Number.isInteger(expectedSceneVersion) ||
+    expectedSceneVersion < 0
+  ) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_REQUEST",
+      "expectedSceneVersion must be a non-negative integer."
+    )
+  }
+
+  if (expectedSceneVersion !== editor.state.sceneVersion) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "SCENE_VERSION_CONFLICT",
+      `Canvas changed before this mutation (expected version ${expectedSceneVersion}, current version ${editor.state.sceneVersion}). Read the live scene and retry with the current version.`
+    )
+  }
+
+  return null
 }
 
 function solidBlackFill() {
@@ -3218,6 +3275,11 @@ export function handleAgentMutationRequest(
   editor: Editor,
   request: AgentBridgeRequest
 ): AgentBridgeResponse | Promise<AgentBridgeResponse> | null {
+  if (request.method !== "agent.undo_agent_action") {
+    const sceneVersionError = validateExpectedSceneVersion(editor, request)
+    if (sceneVersionError) return sceneVersionError
+  }
+
   if (request.method === "agent.core_tool") {
     return handleAgentCoreTool(editor, request)
   }

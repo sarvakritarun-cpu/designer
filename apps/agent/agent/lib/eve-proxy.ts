@@ -1,3 +1,5 @@
+import { createDesignerEveToken } from "./auth/eve-auth"
+
 const REQUEST_HEADERS_TO_REMOVE = [
   "connection",
   "content-length",
@@ -27,6 +29,8 @@ const RESPONSE_HEADERS_TO_REMOVE = [
 type StreamingRequestInit = RequestInit & { duplex?: "half" }
 type EveProxyOptions = {
   ownerId?: string
+  userEmail?: string | null
+  userName?: string | null
 }
 
 export type EveProxyFetch = (
@@ -65,6 +69,15 @@ export async function proxyEveRequest(
     headers,
     method,
     redirect: "manual",
+  }
+
+  if (options.ownerId) {
+    const token = await createDesignerEveToken({
+      email: options.userEmail,
+      id: options.ownerId,
+      name: options.userName,
+    })
+    headers.set("authorization", `Bearer ${token}`)
   }
 
   if (method !== "GET" && method !== "HEAD") {

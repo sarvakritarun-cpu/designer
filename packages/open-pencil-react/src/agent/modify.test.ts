@@ -7,6 +7,7 @@ import {
   handleAgentCreateNode,
   handleAgentDeleteNode,
   handleAgentImportSvgFromAsset,
+  handleAgentMutationRequest,
   handleAgentRenderDesign,
   handleAgentSetNodeProps,
   handleAgentSetImageFillFromAsset,
@@ -466,6 +467,53 @@ describe("agent mutation handlers", () => {
     expect(screenTop).toBeGreaterThanOrEqual(0)
     expect(screenRight).toBeLessThanOrEqual(viewport.width)
     expect(screenBottom).toBeLessThanOrEqual(viewport.height)
+  })
+
+  it("places a new design to the right of the rightmost top-level frame", () => {
+    const editor = createEditor()
+    editor.createShape("FRAME", 40, 20, 300, 200)
+    editor.createShape("FRAME", 500, 40, 240, 200)
+
+    const response = handleAgentRenderDesign(editor, {
+      id: "req_render_append_right",
+      method: "agent.render_design",
+      params: {
+        placement: "append-right",
+        root: {
+          height: 1080,
+          type: "FRAME",
+          width: 1080,
+          x: -500,
+          y: -500,
+        },
+      },
+    })
+
+    expect(response.ok).toBe(true)
+    if (!response.ok) throw new Error("expected render_design to succeed")
+    const { rootNodeId } = response.result as { rootNodeId: string }
+    expect(editor.graph.getNode(rootNodeId)).toMatchObject({ x: 860, y: 0 })
+  })
+
+  it("rejects a stale expected scene version before any mutation", async () => {
+    const { editor, rectId } = createFixtureEditor()
+    const currentVersion = editor.state.sceneVersion
+    const response = await handleAgentMutationRequest(editor, {
+      id: "req_stale_scene",
+      method: "agent.set_node_props",
+      params: {
+        expectedSceneVersion: currentVersion - 1,
+        ids: [rectId],
+        props: { opacity: 0.25 },
+      },
+    })
+
+    expect(response).toMatchObject({
+      error: { code: "SCENE_VERSION_CONFLICT" },
+      ok: false,
+    })
+    expect(editor.graph.getNode(rectId)?.opacity).toBe(1)
+    expect(editor.state.sceneVersion).toBe(currentVersion)
   })
 
   it("rejects invalid render_design trees before mutating the scene", () => {

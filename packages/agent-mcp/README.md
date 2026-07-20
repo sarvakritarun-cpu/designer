@@ -69,14 +69,29 @@ Defaults:
 - Heartbeat env: `AGENT_MCP_HEARTBEAT_INTERVAL_MS`
 - Request timeout env: `AGENT_MCP_REQUEST_TIMEOUT_MS`
 
-## PartyKit-ready deployment
+## Cloudflare deployment
 
-The bridge layer is transport-compatible with external hosts, so you can move it from local loopback to a hosted PartyKit handler without changing client protocol.
-A hosted deployment should keep the same `/agent-bridge/*` route shape and return the same request/response envelopes. Point
-`NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` to the deployed HTTPS base for browser clients and
-`AGENT_MCP_BRIDGE_URL` for MCP so it sends bridge traffic to the same remote endpoint.
+The public Streamable HTTP MCP endpoint and browser SSE bridge are deployed as a
+Cloudflare Worker. A Durable Object coordinates the single active editor bridge
+session, while each MCP request creates an isolated MCP server instance.
 
-Current phase intentionally has no auth layer and expects secure/private network boundaries.
+Production endpoints:
+
+- MCP: `https://designer-agent-mcp.sarvakrit-arun.workers.dev/mcp`
+- Browser bridge: `https://designer-agent-mcp.sarvakrit-arun.workers.dev/agent-bridge/*`
+- Health: `https://designer-agent-mcp.sarvakrit-arun.workers.dev/health`
+
+Deployment commands:
+
+```sh
+bun run types:worker
+bun run deploy:dry-run
+bun run deploy
+```
+
+The Worker is public and intentionally has no authentication layer.
+
+The deployed MCP and bridge endpoints intentionally have no authentication layer.
 
 ## Current scope
 

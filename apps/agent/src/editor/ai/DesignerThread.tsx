@@ -58,7 +58,11 @@ import {
   X,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
+import {
+  DESIGNER_MODEL_CATALOG,
+  type DesignerModelId,
+  type GraphicDesignSkillId,
+} from "@workspace/agent-contracts"
 import remarkGfm from "remark-gfm"
 
 import {
@@ -79,6 +83,9 @@ import {
   isSessionLimitContinuationTool,
 } from "./tool-activity"
 import { getToolProgressLabel } from "./tool-status"
+import { DesignerContextDisplay } from "./DesignerContextDisplay"
+import { DesignerModelSelector } from "./DesignerModelSelector"
+import type { DesignerTokenUsage } from "./use-designer-eve-runtime"
 
 const ApprovalErrorVersionContext = createContext(0)
 const MARKDOWN_REMARK_PLUGINS = [remarkGfm]
@@ -880,7 +887,20 @@ function OpenSkillPickerButton() {
   )
 }
 
-function Composer() {
+function Composer({
+  onModelChange,
+  selectedModelId,
+  tokenUsage,
+}: {
+  onModelChange: (modelId: DesignerModelId) => void
+  selectedModelId: DesignerModelId
+  tokenUsage: DesignerTokenUsage | undefined
+}) {
+  const running = useAuiState((state) => state.thread.isRunning)
+  const selectedModel = DESIGNER_MODEL_CATALOG.find(
+    (model) => model.id === selectedModelId
+  )
+
   return (
     <div className="bg-editor-panel/98 p-3 backdrop-blur-xl">
       <ComposerPrimitive.Root className="relative rounded-editor-section border-[0.5px] border-editor-border/60 bg-editor-control transition-colors focus-within:bg-editor-control-hover">
@@ -913,8 +933,19 @@ function Composer() {
               <Paperclip className="size-3.5" />
             </button>
           </ComposerPrimitive.AddAttachment>
+          <DesignerModelSelector
+            disabled={running}
+            onValueChange={onModelChange}
+            value={selectedModelId}
+          />
         </div>
         <div className="absolute right-2 bottom-2 flex items-center gap-1">
+          <DesignerContextDisplay
+            contextWindowTokens={
+              selectedModel?.contextWindowTokens ?? 1_000_000
+            }
+            usage={tokenUsage}
+          />
           <ThreadPrimitive.If running>
             <ComposerPrimitive.Cancel
               aria-label="Stop generating"
@@ -940,9 +971,15 @@ function Composer() {
 export function DesignerThread({
   approvalErrorVersion,
   error,
+  onModelChange,
+  selectedModelId,
+  tokenUsage,
 }: {
   approvalErrorVersion: number
   error: Error | null
+  onModelChange: (modelId: DesignerModelId) => void
+  selectedModelId: DesignerModelId
+  tokenUsage: DesignerTokenUsage | undefined
 }) {
   return (
     <ApprovalErrorVersionContext.Provider value={approvalErrorVersion}>
@@ -968,7 +1005,11 @@ export function DesignerThread({
             <ArrowDown className="size-3.5" />
           </ThreadPrimitive.ScrollToBottom>
         </ThreadPrimitive.Viewport>
-        <Composer />
+        <Composer
+          onModelChange={onModelChange}
+          selectedModelId={selectedModelId}
+          tokenUsage={tokenUsage}
+        />
       </ThreadPrimitive.Root>
     </ApprovalErrorVersionContext.Provider>
   )

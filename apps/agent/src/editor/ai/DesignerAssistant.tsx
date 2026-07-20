@@ -6,7 +6,13 @@ import {
   useAui,
   useAuiState,
 } from "@assistant-ui/react"
-import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
+import {
+  DEFAULT_DESIGNER_MODEL_ID,
+  DesignerModelIdSchema,
+  type DesignerModelId,
+  type GraphicDesignSkillId,
+} from "@workspace/agent-contracts"
+import { describeAgentScene, useEditor } from "@workspace/open-pencil-react"
 
 import { useAgentBridgeStatus } from "@/agent/context"
 import { useAuthenticatedUser } from "@/auth/AuthenticatedUserContext"
@@ -19,6 +25,30 @@ import { designerToolToolkit } from "./designer-tool-toolkit"
 import { useAIGeneration } from "./AIGenerationContext"
 import { DesignerAssistantSurface } from "./DesignerAssistantSurface"
 import { useDesignerEveRuntime } from "./use-designer-eve-runtime"
+import type { DesignerTokenUsage } from "./use-designer-eve-runtime"
+
+const MODEL_STORAGE_KEY = "designer.ai.model"
+
+function readStoredDesignerModelId(): DesignerModelId {
+  if (typeof window === "undefined") return DEFAULT_DESIGNER_MODEL_ID
+
+  try {
+    const parsed = DesignerModelIdSchema.safeParse(
+      window.localStorage.getItem(MODEL_STORAGE_KEY)
+    )
+    return parsed.success ? parsed.data : DEFAULT_DESIGNER_MODEL_ID
+  } catch {
+    return DEFAULT_DESIGNER_MODEL_ID
+  }
+}
+
+function persistDesignerModelId(modelId: DesignerModelId) {
+  try {
+    window.localStorage.setItem(MODEL_STORAGE_KEY, modelId)
+  } catch {
+    // The selector remains usable when browser storage is unavailable.
+  }
+}
 
 function DesignerGenerationObserver() {
   const { setActiveTool } = useAIGeneration()
@@ -53,6 +83,7 @@ function DesignerGenerationObserver() {
 export function DesignerAssistant() {
   const user = useAuthenticatedUser()
   const bridge = useAgentBridgeStatus()
+  const editor = useEditor()
   const {
     cancel: cancelGeneration,
     complete: completeGeneration,
@@ -63,6 +94,10 @@ export function DesignerAssistant() {
   const [approvalErrorVersion, setApprovalErrorVersion] = useState(0)
   const [selectedSkillId, setSelectedSkillId] =
     useState<GraphicDesignSkillId | null>(null)
+  const [selectedModelId, setSelectedModelId] = useState<DesignerModelId>(
+    readStoredDesignerModelId
+  )
+  const [tokenUsage, setTokenUsage] = useState<DesignerTokenUsage>()
   const handleError = useCallback(
     (nextError: Error) => {
       setError(nextError)
@@ -81,6 +116,10 @@ export function DesignerAssistant() {
   const handleSkillRestore = useCallback((skillId: GraphicDesignSkillId) => {
     setSelectedSkillId((current) => current ?? skillId)
   }, [])
+  const handleModelChange = useCallback((modelId: DesignerModelId) => {
+    setSelectedModelId(modelId)
+    persistDesignerModelId(modelId)
+  }, [])
 
   const attachmentAdapter = useMemo(
     () => new DesignerImageAttachmentAdapter({ ownerId: user.id }),
@@ -90,9 +129,21 @@ export function DesignerAssistant() {
   const runtime = useDesignerEveRuntime({
     attachmentAdapter,
     getDesignerTurnContext: useCallback(
-      () =>
-        selectedSkillId ? { graphicDesignSkill: selectedSkillId } : undefined,
-      [selectedSkillId]
+      () => ({
+        canvasSnapshot: {
+          scene: JSON.parse(
+            JSON.stringify(
+              describeAgentScene(editor, { maxDepth: 3, maxNodes: 80 })
+            )
+          ),
+          sceneVersion: editor.state.sceneVersion,
+        },
+        kind: "designer-turn-context" as const,
+        ...(selectedSkillId ? { graphicDesignSkill: selectedSkillId } : {}),
+        modelSelection: { modelId: selectedModelId },
+        version: 1 as const,
+      }),
+      [editor, selectedModelId, selectedSkillId]
     ),
     host: EVE_AGENT_HOST,
     isSendDisabled: !canSendToDesignerAgent(bridge?.status),
@@ -101,6 +152,7 @@ export function DesignerAssistant() {
     onDesignerRunStart: startGeneration,
     onDesignerSkillConsumed: handleSkillConsumed,
     onDesignerSkillRestore: handleSkillRestore,
+    onDesignerTokenUsageChange: setTokenUsage,
     onError: handleError,
     onFinish: handleFinish,
   })
@@ -119,6 +171,9 @@ export function DesignerAssistant() {
         <DesignerAssistantSurface
           approvalErrorVersion={approvalErrorVersion}
           error={error}
+          onModelChange={handleModelChange}
+          selectedModelId={selectedModelId}
+          tokenUsage={tokenUsage}
         />
       </DesignerSkillProvider>
     </AssistantRuntimeProvider>

@@ -5,9 +5,11 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react"
 import { AssistantModalPrimitive, useAui } from "@assistant-ui/react"
+import type { DesignerModelId } from "@workspace/agent-contracts"
 import { ChevronsDown, Maximize2, Minimize2, Sparkles, X } from "lucide-react"
 
 import { DesignerThread } from "./DesignerThread"
+import type { DesignerTokenUsage } from "./use-designer-eve-runtime"
 
 export type AssistantSurfaceMode = "modal" | "dock"
 
@@ -108,16 +110,22 @@ function AssistantPanel({
   approvalErrorVersion,
   error,
   mode,
+  onModelChange,
   onClose,
   onToggleMode,
   panelRef,
+  selectedModelId,
+  tokenUsage,
 }: {
   approvalErrorVersion: number
   error: Error | null
   mode: AssistantSurfaceMode
+  onModelChange: (modelId: DesignerModelId) => void
   onClose: () => void
   onToggleMode: () => void
   panelRef?: React.RefObject<HTMLDivElement | null>
+  selectedModelId: DesignerModelId
+  tokenUsage: DesignerTokenUsage | undefined
 }) {
   return (
     <div
@@ -132,6 +140,9 @@ function AssistantPanel({
       <DesignerThread
         approvalErrorVersion={approvalErrorVersion}
         error={error}
+        onModelChange={onModelChange}
+        selectedModelId={selectedModelId}
+        tokenUsage={tokenUsage}
       />
     </div>
   )
@@ -140,9 +151,15 @@ function AssistantPanel({
 export function DesignerAssistantSurface({
   approvalErrorVersion,
   error,
+  onModelChange,
+  selectedModelId,
+  tokenUsage,
 }: {
   approvalErrorVersion: number
   error: Error | null
+  onModelChange: (modelId: DesignerModelId) => void
+  selectedModelId: DesignerModelId
+  tokenUsage: DesignerTokenUsage | undefined
 }) {
   const aui = useAui()
   const modalPanelRef = useRef<HTMLDivElement>(null)
@@ -266,9 +283,12 @@ export function DesignerAssistantSurface({
               approvalErrorVersion={approvalErrorVersion}
               error={error}
               mode="modal"
+              onModelChange={onModelChange}
               onClose={() => setModalOpen(false)}
               onToggleMode={expandToDock}
               panelRef={modalPanelRef}
+              selectedModelId={selectedModelId}
+              tokenUsage={tokenUsage}
             />
           </AssistantModalPrimitive.Content>
         </AssistantModalPrimitive.Root>
@@ -306,8 +326,11 @@ export function DesignerAssistantSurface({
             approvalErrorVersion={approvalErrorVersion}
             error={error}
             mode="dock"
+            onModelChange={onModelChange}
             onClose={closeDock}
             onToggleMode={collapseToModal}
+            selectedModelId={selectedModelId}
+            tokenUsage={tokenUsage}
           />
         </aside>
       ) : null}

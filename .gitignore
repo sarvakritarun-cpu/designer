@@ -43,3 +43,6 @@ playwright-report
 
 # Vercel CLI project links
 .vercel
+
+# Cloudflare Wrangler local state
+.wrangler
