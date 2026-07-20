@@ -1,22 +1,26 @@
+import { DesignerModelIdSchema } from "@workspace/agent-contracts"
+
 const LOCAL_DESIGNER_MCP_URL = "http://127.0.0.1:7631/mcp"
-const PRODUCTION_DESIGNER_MCP_URL = "https://mcp.designer.sarvakrit.com/mcp"
+const PRODUCTION_DESIGNER_MCP_URL =
+  "https://designer-agent-mcp.sarvakrit-arun.workers.dev/mcp"
 const DEFAULT_RECRAFT_VECTOR_MODEL = "recraftv4_1_pro_vector"
-const DEFAULT_DESIGNER_MODEL_ID = "moonshotai/kimi-k3"
+const FALLBACK_DESIGNER_MODEL_ID = "moonshotai/kimi-k3"
 
 export function getDesignerModelId(
   env: Record<string, string | undefined> = process.env
 ) {
-  const modelId = env.AI_GATEWAY_MODEL?.trim() || DEFAULT_DESIGNER_MODEL_ID
-  if (modelId !== DEFAULT_DESIGNER_MODEL_ID) {
+  const modelId = env.AI_GATEWAY_MODEL?.trim() || FALLBACK_DESIGNER_MODEL_ID
+  if (modelId !== FALLBACK_DESIGNER_MODEL_ID) {
     throw new Error(
-      `Unsupported AI_GATEWAY_MODEL "${modelId}". Expected "${DEFAULT_DESIGNER_MODEL_ID}".`
+      `Unsupported AI_GATEWAY_MODEL "${modelId}". Expected "${FALLBACK_DESIGNER_MODEL_ID}".`
     )
   }
 
   return modelId
 }
 
-export const DESIGNER_MODEL_ID = getDesignerModelId()
+export const DESIGNER_MODEL_ID =
+  DesignerModelIdSchema.parse(getDesignerModelId())
 export const DESIGNER_MODEL_CONTEXT_WINDOW_TOKENS = 1_000_000
 export const DESIGNER_MODEL_PROVIDER_OPTIONS = {
   gateway: {

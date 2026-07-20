@@ -2,6 +2,7 @@
 
 import type { ReactElement, ReactNode } from "react"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { DEFAULT_DESIGNER_MODEL_ID } from "@workspace/agent-contracts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const assistantEvents = vi.hoisted(() => ({
@@ -111,7 +112,15 @@ describe("DesignerAssistantSurface", () => {
   afterEach(cleanup)
 
   it("moves between modal and dock without replacing the assistant thread", () => {
-    render(<DesignerAssistantSurface approvalErrorVersion={0} error={null} />)
+    render(
+      <DesignerAssistantSurface
+        approvalErrorVersion={0}
+        error={null}
+        onModelChange={() => undefined}
+        selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
+        tokenUsage={undefined}
+      />
+    )
 
     fireEvent.click(screen.getByRole("button", { name: "Open Designer AI" }))
     expect(screen.getByTestId("assistant-modal")).toBeTruthy()
@@ -132,7 +141,15 @@ describe("DesignerAssistantSurface", () => {
   })
 
   it("auto-opens the modal when a run starts", () => {
-    render(<DesignerAssistantSurface approvalErrorVersion={0} error={null} />)
+    render(
+      <DesignerAssistantSurface
+        approvalErrorVersion={0}
+        error={null}
+        onModelChange={() => undefined}
+        selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
+        tokenUsage={undefined}
+      />
+    )
 
     expect(screen.queryByTestId("assistant-modal")).toBeNull()
     act(() => assistantEvents.runStart?.())
@@ -141,7 +158,15 @@ describe("DesignerAssistantSurface", () => {
 
   it("persists dock mode and supports keyboard resizing", () => {
     window.localStorage.setItem("designer.ai.surface-mode", "dock")
-    render(<DesignerAssistantSurface approvalErrorVersion={0} error={null} />)
+    render(
+      <DesignerAssistantSurface
+        approvalErrorVersion={0}
+        error={null}
+        onModelChange={() => undefined}
+        selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
+        tokenUsage={undefined}
+      />
+    )
 
     const dock = screen.getByRole("complementary", { name: "Designer AI" })
     expect(dock.style.width).toBe("440px")

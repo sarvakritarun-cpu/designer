@@ -4,7 +4,10 @@ import {
 } from "@workspace/agent-contracts"
 import { describe, expect, it } from "vitest"
 
-import { getReplayedAttachments } from "./use-designer-eve-runtime"
+import {
+  getReplayedAttachments,
+  toDesignerTokenUsage,
+} from "./use-designer-eve-runtime"
 
 describe("Designer Eve message recovery", () => {
   it("reconstructs durable image attachments from Eve file metadata", () => {
@@ -66,5 +69,22 @@ describe("Designer Eve message recovery", () => {
         0
       )
     ).toEqual([])
+  })
+})
+
+describe("Designer context usage", () => {
+  it("does not double-count cached input tokens", () => {
+    expect(
+      toDesignerTokenUsage({
+        cacheReadTokens: 600,
+        inputTokens: 1_000,
+        outputTokens: 250,
+      })
+    ).toEqual({
+      cachedInputTokens: 600,
+      inputTokens: 1_000,
+      outputTokens: 250,
+      totalTokens: 1_250,
+    })
   })
 })

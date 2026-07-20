@@ -18,6 +18,7 @@ import {
   type UseEveAgentRuntimeOptions,
 } from "@assistant-ui/eve"
 import {
+  DEFAULT_DESIGNER_MODEL_ID,
   type GraphicDesignSkillId,
   type DesignerTurnContext,
   getDesignerAssetContentPath,
@@ -90,7 +91,7 @@ export function getReplayedAttachments(data: EveMessageData, index: number) {
 
 type DesignerEveRuntimeOptions = UseEveAgentRuntimeOptions & {
   attachmentAdapter?: DesignerImageAttachmentAdapter
-  getDesignerTurnContext?: () => DesignerTurnContext | undefined
+  getDesignerTurnContext?: () => DesignerTurnContext
   onDesignerRunCancel?: () => void
   onDesignerRunStart?: (input: {
     attachmentCount: number
@@ -98,6 +99,32 @@ type DesignerEveRuntimeOptions = UseEveAgentRuntimeOptions & {
   }) => void
   onDesignerSkillConsumed?: (skillId: GraphicDesignSkillId) => void
   onDesignerSkillRestore?: (skillId: GraphicDesignSkillId) => void
+  onDesignerTokenUsageChange?: (usage: DesignerTokenUsage | undefined) => void
+}
+
+export type DesignerTokenUsage = {
+  cachedInputTokens?: number
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens: number
+}
+
+export function toDesignerTokenUsage(usage: {
+  cacheReadTokens?: number
+  inputTokens?: number
+  outputTokens?: number
+}): DesignerTokenUsage {
+  const inputTokens = usage.inputTokens ?? 0
+  const outputTokens = usage.outputTokens ?? 0
+
+  return {
+    ...(usage.cacheReadTokens !== undefined
+      ? { cachedInputTokens: usage.cacheReadTokens }
+      : {}),
+    ...(usage.inputTokens !== undefined ? { inputTokens } : {}),
+    ...(usage.outputTokens !== undefined ? { outputTokens } : {}),
+    totalTokens: inputTokens + outputTokens,
+  }
 }
 
 export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
@@ -109,6 +136,7 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
     onDesignerRunStart,
     onDesignerSkillConsumed,
     onDesignerSkillRestore,
+    onDesignerTokenUsageChange,
     ...eveOptions
   } = options
   const pendingSkillIdRef = useRef<GraphicDesignSkillId | null>(null)
@@ -119,6 +147,14 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
   }
   const agent = useEveAgent({
     ...eveOptions,
+    onEvent: (event) => {
+      if (event.type === "session.started") {
+        onDesignerTokenUsageChange?.(undefined)
+      } else if (event.type === "step.completed" && event.data.usage) {
+        onDesignerTokenUsageChange?.(toDesignerTokenUsage(event.data.usage))
+      }
+      eveOptions.onEvent?.(event)
+    },
     onError: (error) => {
       restorePendingSkill()
       eveOptions.onError?.(error)
@@ -149,9 +185,14 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
     const directiveSkillId = getDesignerSkillIdFromText(
       getAppendMessageText(message)
     )
+    const baseContext = getDesignerTurnContextRef.current?.() ?? {
+      kind: "designer-turn-context" as const,
+      modelSelection: { modelId: DEFAULT_DESIGNER_MODEL_ID },
+      version: 1 as const,
+    }
     return createDesignerTurnContext({
+      ...baseContext,
       designerAssets: attachmentAdapter?.getAssetRefs(message.attachments),
-      ...getDesignerTurnContextRef.current?.(),
       ...(directiveSkillId ? { graphicDesignSkill: directiveSkillId } : {}),
     })
   }

@@ -556,30 +556,41 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     "HEIGHT",
     "TRUNCATE",
   ])
+  const expectedSceneVersionSchema = z.number().int().nonnegative().optional()
+  const setImageFillFromAssetInputSchema =
+    SetImageFillFromAssetInputSchema.extend({
+      expectedSceneVersion: expectedSceneVersionSchema,
+    })
+  const importSvgFromAssetInputSchema = ImportSvgFromAssetInputSchema.extend({
+    expectedSceneVersion: expectedSceneVersionSchema,
+  })
   const forwardCoreTool = (
     toolName: z.infer<typeof creativeCoreToolNameSchema>,
-    args: Record<string, unknown> = {}
+    args: Record<string, unknown> = {},
+    expectedSceneVersion?: number
   ) =>
-    forwardReadTool(sessions, "agent.core_tool", { args, toolName }).then(
-      async (result) => {
-        if (toolName !== "export_image") {
-          return result
-        }
-
-        if (typeof args.path !== "string") {
-          return withImageContent(result, true)
-        }
-
-        try {
-          return await writeExportImagePath(result, args.path)
-        } catch (error) {
-          return errorToolResult(
-            BridgeErrorCode.InvalidRequest,
-            error instanceof Error ? error.message : String(error)
-          )
-        }
+    forwardReadTool(sessions, "agent.core_tool", {
+      args,
+      expectedSceneVersion,
+      toolName,
+    }).then(async (result) => {
+      if (toolName !== "export_image") {
+        return result
       }
-    )
+
+      if (typeof args.path !== "string") {
+        return withImageContent(result, true)
+      }
+
+      try {
+        return await writeExportImagePath(result, args.path)
+      } catch (error) {
+        return errorToolResult(
+          BridgeErrorCode.InvalidRequest,
+          error instanceof Error ? error.message : String(error)
+        )
+      }
+    })
   const registerCoreTool = (
     toolName: z.infer<typeof creativeCoreToolNameSchema>,
     description: string,
@@ -589,11 +600,19 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       toolName,
       {
         description,
-        inputSchema,
+        inputSchema: {
+          ...inputSchema,
+          expectedSceneVersion: expectedSceneVersionSchema,
+        },
         outputSchema: coreToolOutputSchema,
       },
-      async (args = {}) =>
-        forwardCoreTool(toolName, args as Record<string, unknown>)
+      async (args) => {
+        const { expectedSceneVersion, ...coreArgs } = args as Record<
+          string,
+          unknown
+        > & { expectedSceneVersion?: number }
+        return forwardCoreTool(toolName, coreArgs, expectedSceneVersion)
+      }
     )
   }
 
@@ -668,13 +687,17 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       description:
         "Mutate one or more node properties in the connected editor.",
       inputSchema: {
+        expectedSceneVersion: expectedSceneVersionSchema,
         ids: z.array(z.string().min(1)).optional(),
         props: z.record(z.string(), z.unknown()),
       },
       outputSchema: setNodePropsOutputSchema,
     },
-    async (args: { ids?: string[]; props: Record<string, unknown> }) =>
-      forwardReadTool(sessions, "agent.set_node_props", args)
+    async (args: {
+      expectedSceneVersion?: number
+      ids?: string[]
+      props: Record<string, unknown>
+    }) => forwardReadTool(sessions, "agent.set_node_props", args)
   )
 
   server.registerTool(
@@ -683,6 +706,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       description:
         "Apply multiple validated node property updates in one undoable editor transaction.",
       inputSchema: {
+        expectedSceneVersion: expectedSceneVersionSchema,
         operations: z
           .array(
             z.object({
@@ -695,6 +719,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       outputSchema: batchUpdateOutputSchema,
     },
     async (args: {
+      expectedSceneVersion?: number
       operations: Array<{ id: string; props: Record<string, unknown> }>
     }) => forwardReadTool(sessions, "agent.batch_update", args)
   )
@@ -705,6 +730,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       description:
         "Create one basic design node in the connected editor and select it.",
       inputSchema: {
+        expectedSceneVersion: expectedSceneVersionSchema,
         height: z.number().optional(),
         parentId: z.string().min(1).optional(),
         props: z.record(z.string(), z.unknown()).optional(),
@@ -724,6 +750,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       outputSchema: createNodeOutputSchema,
     },
     async (args: {
+      expectedSceneVersion?: number
       height?: number
       parentId?: string
       props?: Record<string, unknown>
@@ -741,11 +768,12 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       description:
         "Delete one or more explicit node ids from the connected editor.",
       inputSchema: {
+        expectedSceneVersion: expectedSceneVersionSchema,
         ids: z.array(z.string().min(1)).min(1),
       },
       outputSchema: deleteNodeOutputSchema,
     },
-    async (args: { ids: string[] }) =>
+    async (args: { expectedSceneVersion?: number; ids: string[] }) =>
       forwardReadTool(sessions, "agent.delete_node", args)
   )
 
@@ -767,15 +795,19 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       description:
         "Render a 1080 by 1080 social-post design into the connected editor as one undoable transaction. The same built-in design-quality gate used by validate_design runs before any mutation.",
       inputSchema: {
+        expectedSceneVersion: expectedSceneVersionSchema,
         intent: designIntentSchema,
         parentId: z.string().min(1).optional(),
+        placement: z.enum(["append-right", "explicit"]).optional(),
         root: renderDesignNodeInputSchema,
       },
       outputSchema: renderDesignOutputSchema,
     },
     async (args: {
+      expectedSceneVersion?: number
       intent: DesignIntent
       parentId?: string
+      placement?: "append-right" | "explicit"
       root: RenderDesignNodeInput
     }) => {
       const qualityReport = validateSocialPostDesign(args.root, args.intent)
@@ -784,7 +816,9 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       }
 
       const result = await forwardReadTool(sessions, "agent.render_design", {
+        expectedSceneVersion: args.expectedSceneVersion,
         parentId: args.parentId,
+        placement: args.placement,
         root: args.root,
       })
       if (result.structuredContent.success !== true) {
@@ -805,14 +839,17 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
         "Run one allow-listed Open Pencil creative core tool by name. Prefer the dedicated wrappers when available.",
       inputSchema: {
         args: coreArgsSchema.optional(),
+        expectedSceneVersion: expectedSceneVersionSchema,
         toolName: creativeCoreToolNameSchema,
       },
       outputSchema: coreToolOutputSchema,
     },
     async (args: {
       args?: Record<string, unknown>
+      expectedSceneVersion?: number
       toolName: z.infer<typeof creativeCoreToolNameSchema>
-    }) => forwardCoreTool(args.toolName, args.args ?? {})
+    }) =>
+      forwardCoreTool(args.toolName, args.args ?? {}, args.expectedSceneVersion)
   )
 
   registerCoreTool(
@@ -906,7 +943,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     {
       description:
         "Set a node image fill from a validated Designer asset ID. Use this for user uploads and images imported through import_pexels_image; never pass image bytes or arbitrary URLs.",
-      inputSchema: SetImageFillFromAssetInputSchema.shape,
+      inputSchema: setImageFillFromAssetInputSchema.shape,
       outputSchema: {
         ...coreToolOutputSchema,
         assetId: z.string().optional(),
@@ -916,7 +953,7 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
       },
     },
     async (args) => {
-      const parsed = SetImageFillFromAssetInputSchema.parse(args)
+      const parsed = setImageFillFromAssetInputSchema.parse(args)
       const result = await forwardReadTool(
         sessions,
         "agent.set_image_fill_from_asset",
@@ -937,14 +974,14 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     {
       description:
         "Import a validated private Designer vector asset as editable path nodes. Use the asset ID returned by generate_vector_artwork; never pass raw SVG or an arbitrary URL.",
-      inputSchema: ImportSvgFromAssetInputSchema.shape,
+      inputSchema: importSvgFromAssetInputSchema.shape,
       outputSchema: {
         ...coreToolOutputSchema,
         assetId: z.string().optional(),
       },
     },
     async (args) => {
-      const parsed = ImportSvgFromAssetInputSchema.parse(args)
+      const parsed = importSvgFromAssetInputSchema.parse(args)
       const result = await forwardReadTool(
         sessions,
         "agent.import_svg_from_asset",

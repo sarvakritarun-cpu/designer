@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   createAssetId,
+  DEFAULT_DESIGNER_MODEL_ID,
   DesignerTurnContextSchema,
   DesignerStoredAssetRefSchema,
   encodeDesignerAssetFilename,
@@ -70,9 +71,17 @@ describe("Designer asset contracts", () => {
   it("accepts only curated graphic-design skills in turn context", () => {
     expect(
       DesignerTurnContextSchema.parse({
+        kind: "designer-turn-context",
         graphicDesignSkill: "logo-design",
+        modelSelection: { modelId: DEFAULT_DESIGNER_MODEL_ID },
+        version: 1,
       })
-    ).toEqual({ graphicDesignSkill: "logo-design" })
+    ).toEqual({
+      kind: "designer-turn-context",
+      graphicDesignSkill: "logo-design",
+      modelSelection: { modelId: DEFAULT_DESIGNER_MODEL_ID },
+      version: 1,
+    })
     expect(GraphicDesignSkillIdSchema.safeParse("website-design").success).toBe(
       false
     )

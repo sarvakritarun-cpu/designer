@@ -52,6 +52,7 @@ export function getGenerationStageForTool(toolName: string): AIGenerationStage {
     normalized === "web_search" ||
     normalized === "web_fetch" ||
     normalized === "search_images" ||
+    normalized === "find_and_import_image" ||
     normalized === "import_pexels_image" ||
     normalized === "search_icons" ||
     normalized === "fetch_icons" ||

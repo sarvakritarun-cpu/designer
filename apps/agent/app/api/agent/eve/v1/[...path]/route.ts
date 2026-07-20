@@ -14,6 +14,8 @@ async function handler(request: Request, context: RouteContext) {
 
   return proxyEveRequest(request, (await context.params).path, fetch, {
     ownerId: authResult.user.id,
+    userEmail: authResult.user.email,
+    userName: authResult.user.name,
   })
 }
 

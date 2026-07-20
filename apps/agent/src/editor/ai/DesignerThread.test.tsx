@@ -17,7 +17,10 @@ import {
   useAui,
   useLocalRuntime,
 } from "@assistant-ui/react"
-import type { GraphicDesignSkillId } from "@workspace/agent-contracts"
+import {
+  DEFAULT_DESIGNER_MODEL_ID,
+  type GraphicDesignSkillId,
+} from "@workspace/agent-contracts"
 import type {
   ChatModelAdapter,
   ReasoningMessagePartProps,
@@ -79,7 +82,13 @@ function DesignerThreadTestProvider() {
         selectedSkillId={selectedSkillId}
         setSelectedSkillId={setSelectedSkillId}
       >
-        <DesignerThread approvalErrorVersion={0} error={null} />
+        <DesignerThread
+          approvalErrorVersion={0}
+          error={null}
+          onModelChange={() => undefined}
+          selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
+          tokenUsage={undefined}
+        />
       </DesignerSkillProvider>
     </AssistantRuntimeProvider>
   )

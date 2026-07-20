@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  DEFAULT_DESIGNER_MODEL_ID,
+  type DesignerTurnContext,
+} from "@workspace/agent-contracts"
+
+import {
   createDesignerTurnContext,
   DESIGNER_SKILLS,
   getDesignerSkill,
@@ -26,10 +31,22 @@ describe("Designer skills", () => {
     )
   })
 
-  it("omits empty context and preserves an explicit skill selection", () => {
-    expect(createDesignerTurnContext({})).toBeUndefined()
+  it("preserves required turn metadata and an explicit skill", () => {
+    const baseContext = {
+      kind: "designer-turn-context",
+      modelSelection: { modelId: DEFAULT_DESIGNER_MODEL_ID },
+      version: 1,
+    } satisfies DesignerTurnContext
+
+    expect(createDesignerTurnContext(baseContext)).toEqual(baseContext)
     expect(
-      createDesignerTurnContext({ graphicDesignSkill: "marketing-creative" })
-    ).toEqual({ graphicDesignSkill: "marketing-creative" })
+      createDesignerTurnContext({
+        ...baseContext,
+        graphicDesignSkill: "marketing-creative",
+      })
+    ).toEqual({
+      ...baseContext,
+      graphicDesignSkill: "marketing-creative",
+    })
   })
 })

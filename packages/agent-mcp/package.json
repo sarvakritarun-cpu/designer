@@ -11,19 +11,25 @@
   "scripts": {
     "build": "tsdown --config tsdown.config.ts",
     "dev": "bun --watch src/http-server.ts",
+    "dev:worker": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,md}\"",
     "start:http": "bun src/http-server.ts",
     "start:stdio": "bun src/stdio.ts",
+    "types:worker": "wrangler types ./src/worker-configuration.d.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@workspace/agent-contracts": "workspace:*",
+    "agents": "^0.17.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20260719.1",
     "@eslint/js": "^10",
     "@types/node": "^24",
     "eslint": "^10",
@@ -31,7 +37,8 @@
     "tsdown": "^0.21.7",
     "typescript": "~6",
     "typescript-eslint": "^8",
-    "vitest": "^4.0.15"
+    "vitest": "^4.0.15",
+    "wrangler": "4.112.0"
   },
   "exports": {
     ".": {

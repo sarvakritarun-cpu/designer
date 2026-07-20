@@ -4,6 +4,7 @@ import { proxyEveRequest, type EveProxyFetch } from "../agent/lib/eve-proxy"
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe("Eve same-origin proxy", () => {
@@ -49,6 +50,35 @@ describe("Eve same-origin proxy", () => {
     expect(response.status).toBe(202)
     expect(response.headers.get("x-eve-session-id")).toBe("session_1")
     await expect(response.json()).resolves.toEqual({ ok: true })
+  })
+
+  it("replaces caller authorization with a short-lived internal user token", async () => {
+    vi.stubEnv(
+      "EVE_INTERNAL_AUTH_SECRET",
+      "test-secret-that-is-long-enough-for-hs256-signing"
+    )
+    const fetchImpl = vi.fn<EveProxyFetch>(async (_target, init) => {
+      const authorization = new Headers(init.headers).get("authorization")
+      expect(authorization).toMatch(/^Bearer ey/)
+      expect(authorization).not.toBe("Bearer caller-controlled")
+      return new Response(null, { status: 204 })
+    })
+
+    const response = await proxyEveRequest(
+      new Request("https://designer.test/api/agent/eve/v1/session", {
+        headers: { authorization: "Bearer caller-controlled" },
+        method: "POST",
+      }),
+      ["session"],
+      fetchImpl,
+      {
+        ownerId: "user_123",
+        userEmail: "designer@example.com",
+        userName: "Designer",
+      }
+    )
+
+    expect(response.status).toBe(204)
   })
 
   it("streams upstream responses without stale transport headers", async () => {

@@ -10,7 +10,7 @@ describe("getAgentMcpBridgeUrl", () => {
 
   it("uses the production bridge on Vercel", () => {
     expect(getAgentMcpBridgeUrl(undefined, { VERCEL: "1" })).toBe(
-      "https://mcp.designer.sarvakrit.com"
+      "https://designer-agent-mcp.sarvakrit-arun.workers.dev"
     )
   })
 
