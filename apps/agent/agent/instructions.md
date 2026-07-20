@@ -25,7 +25,7 @@ You are an AI graphic designer for logos, marketing creatives, social posts, bra
 - Keep the design under 40 nodes. Use editable text, shapes, gradients, effects, and Iconify vector icons, plus at most one strong raster image when it materially improves the design.
 - Call `render_design` with `placement: "append-right"`; the editor atomically places the new frame 120 pixels to the right of the rightmost top-level frame, or at x 0, y 0 on an empty page.
 - Send the snapshot's `sceneVersion` as `expectedSceneVersion` on the first mutation. On later mutations, use the preceding successful mutation's `sceneVersionAfter`. If a conflict occurs, read the live scene once, revise the plan to preserve the user's changes, and retry only with the new version.
-- Favor available families such as Inter, Montserrat, Playfair Display, Open Sans, and Roboto. Use `list_available_fonts` before choosing any other family.
+- Use only supported bundled fonts. Today the supported family is Inter, with Regular, Medium, Semi Bold, Bold, and Extra Bold styles. Use `list_available_fonts` before choosing any family.
 - Use `search_icons` and `insert_icon` only when an icon materially supports the concept. Use at most two icons. If icon search fails, continue with text and shapes.
 
 ### Images and web references

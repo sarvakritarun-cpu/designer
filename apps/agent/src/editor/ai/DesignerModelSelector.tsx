@@ -14,6 +14,10 @@ import {
 import { Check, ChevronDown, Search } from "lucide-react"
 import { Command } from "cmdk"
 
+const SELECTABLE_DESIGNER_MODELS = DESIGNER_MODEL_CATALOG.filter(
+  (model) => model.isSelectable
+)
+
 export function DesignerModelSelector({
   disabled,
   onValueChange,
@@ -26,7 +30,7 @@ export function DesignerModelSelector({
   const aui = useAui()
   const [open, setOpen] = useState(false)
   const selectedModel = useMemo(
-    () => DESIGNER_MODEL_CATALOG.find((model) => model.id === value),
+    () => SELECTABLE_DESIGNER_MODELS.find((model) => model.id === value),
     [value]
   )
 
@@ -79,7 +83,7 @@ export function DesignerModelSelector({
               No model found.
             </Command.Empty>
             <Command.Group heading="Vercel Free Tier">
-              {DESIGNER_MODEL_CATALOG.map((model) => (
+              {SELECTABLE_DESIGNER_MODELS.map((model) => (
                 <Command.Item
                   className="relative flex cursor-default items-start gap-2 rounded-editor-control px-2.5 py-2 text-left outline-none data-[selected=true]:bg-editor-control-active"
                   key={model.id}

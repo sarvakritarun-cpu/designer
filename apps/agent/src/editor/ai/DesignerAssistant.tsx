@@ -7,6 +7,7 @@ import {
   useAuiState,
 } from "@assistant-ui/react"
 import {
+  DESIGNER_MODEL_CATALOG,
   DEFAULT_DESIGNER_MODEL_ID,
   DesignerModelIdSchema,
   type DesignerModelId,
@@ -28,6 +29,17 @@ import { useDesignerEveRuntime } from "./use-designer-eve-runtime"
 import type { DesignerTokenUsage } from "./use-designer-eve-runtime"
 
 const MODEL_STORAGE_KEY = "designer.ai.model"
+const SELECTABLE_DESIGNER_MODEL_IDS = new Set<DesignerModelId>(
+  DESIGNER_MODEL_CATALOG.filter((model) => model.isSelectable).map(
+    (model) => model.id
+  )
+)
+
+function isSelectableDesignerModelId(
+  modelId: DesignerModelId
+): modelId is DesignerModelId {
+  return SELECTABLE_DESIGNER_MODEL_IDS.has(modelId)
+}
 
 function readStoredDesignerModelId(): DesignerModelId {
   if (typeof window === "undefined") return DEFAULT_DESIGNER_MODEL_ID
@@ -36,7 +48,10 @@ function readStoredDesignerModelId(): DesignerModelId {
     const parsed = DesignerModelIdSchema.safeParse(
       window.localStorage.getItem(MODEL_STORAGE_KEY)
     )
-    return parsed.success ? parsed.data : DEFAULT_DESIGNER_MODEL_ID
+    if (parsed.success && isSelectableDesignerModelId(parsed.data)) {
+      return parsed.data
+    }
+    return DEFAULT_DESIGNER_MODEL_ID
   } catch {
     return DEFAULT_DESIGNER_MODEL_ID
   }

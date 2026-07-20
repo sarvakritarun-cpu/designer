@@ -14,6 +14,7 @@ import {
   handleAgentUndoAction,
   resolveAgentExportPageId,
 } from "./modify"
+import { sanitizeUnsupportedAgentFonts } from "./fonts"
 import { describeAgentScene } from "./read"
 
 function createFixtureEditor() {
@@ -38,6 +39,42 @@ function createFixtureEditor() {
 }
 
 describe("agent mutation handlers", () => {
+  it("sanitizes unsupported text fonts to bundled Inter faces", () => {
+    const { editor, textId } = createFixtureEditor()
+    editor.updateNode(textId, {
+      fontFamily: "Noto Naskh Arabic",
+      fontWeight: 900,
+      italic: true,
+      styleRuns: [
+        {
+          length: 5,
+          start: 0,
+          style: {
+            fontFamily: "Playfair Display",
+            fontWeight: 300,
+            italic: true,
+          },
+        },
+      ],
+    })
+
+    expect(sanitizeUnsupportedAgentFonts(editor.graph)).toBe(1)
+    expect(editor.graph.getNode(textId)).toMatchObject({
+      fontFamily: "Inter",
+      fontWeight: 400,
+      italic: false,
+      styleRuns: [
+        {
+          style: {
+            fontFamily: "Inter",
+            fontWeight: 400,
+            italic: false,
+          },
+        },
+      ],
+    })
+  })
+
   it("rejects an invalid asset ID before fetching or mutating", async () => {
     const editor = createEditor()
     const fetchSpy = vi.spyOn(globalThis, "fetch")
@@ -801,6 +838,60 @@ describe("agent mutation handlers", () => {
     })
   })
 
+  it("reports only bundled supported fonts from the core font listing", async () => {
+    const editor = createEditor()
+
+    const response = await handleAgentCoreTool(editor, {
+      id: "req_core_fonts",
+      method: "agent.core_tool",
+      params: {
+        args: {},
+        toolName: "list_available_fonts",
+      },
+    })
+
+    expect(response).toMatchObject({
+      id: "req_core_fonts",
+      ok: true,
+      result: {
+        mutates: false,
+        result: {
+          count: 1,
+          fonts: ["Inter"],
+        },
+        success: true,
+        toolName: "list_available_fonts",
+      },
+    })
+  })
+
+  it("rejects unsupported core font mutations before changing text", async () => {
+    const { editor, textId } = createFixtureEditor()
+    const beforeNode = JSON.stringify(editor.graph.getNode(textId))
+
+    const response = await handleAgentCoreTool(editor, {
+      id: "req_core_font_reject",
+      method: "agent.core_tool",
+      params: {
+        args: {
+          family: "Playfair Display",
+          id: textId,
+        },
+        toolName: "set_font",
+      },
+    })
+
+    expect(response).toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Unsupported font family. Supported fonts: Inter.",
+      },
+      id: "req_core_font_reject",
+      ok: false,
+    })
+    expect(JSON.stringify(editor.graph.getNode(textId))).toBe(beforeNode)
+  })
+
   it("creates each supported node type on the current page and selects it", () => {
     const editor = createEditor()
     const zoomToSelection = vi.spyOn(editor, "zoomToSelection")
@@ -1244,6 +1335,30 @@ describe("agent mutation handlers", () => {
       ok: false,
     })
     expect(JSON.stringify(editor.graph.getNode(rectId))).toBe(beforeRect)
+    expect(JSON.stringify(editor.graph.getNode(textId))).toBe(beforeText)
+  })
+
+  it("rejects unsupported font families in direct text mutations", () => {
+    const { editor, textId } = createFixtureEditor()
+    const beforeText = JSON.stringify(editor.graph.getNode(textId))
+
+    const response = handleAgentSetNodeProps(editor, {
+      id: "req_font_family_invalid",
+      method: "agent.set_node_props",
+      params: {
+        ids: [textId],
+        props: { fontFamily: "Montserrat" },
+      },
+    })
+
+    expect(response).toEqual({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Invalid value for property fontFamily.",
+      },
+      id: "req_font_family_invalid",
+      ok: false,
+    })
     expect(JSON.stringify(editor.graph.getNode(textId))).toBe(beforeText)
   })
 

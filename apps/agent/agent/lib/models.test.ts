@@ -29,7 +29,12 @@ describe("Designer model selection", () => {
       "google/gemini-2.5-flash-lite",
       "moonshotai/kimi-k3",
     ])
-    expect(DEFAULT_DESIGNER_MODEL_ID).toBe("xai/grok-4.1-fast-non-reasoning")
+    expect(
+      DESIGNER_MODEL_CATALOG.filter(({ isSelectable }) => isSelectable).map(
+        ({ id }) => id
+      )
+    ).toEqual(["google/gemini-2.5-flash-lite", "moonshotai/kimi-k3"])
+    expect(DEFAULT_DESIGNER_MODEL_ID).toBe("moonshotai/kimi-k3")
   })
 
   it("reads a valid selection from the latest versioned client context", () => {
@@ -47,13 +52,19 @@ describe("Designer model selection", () => {
     expect(getDesignerDynamicModelSelection("openai/gpt-5.6")).toBeNull()
   })
 
-  it("returns dynamic metadata for an approved non-fallback model", () => {
+  it("returns dynamic metadata for an approved selectable non-fallback model", () => {
+    expect(
+      getDesignerDynamicModelSelection("google/gemini-2.5-flash-lite")
+    ).toMatchObject({
+      model: "google/gemini-2.5-flash-lite",
+      modelContextWindowTokens: 1_048_576,
+    })
+  })
+
+  it("falls back when an allowlisted model is not selectable", () => {
     expect(
       getDesignerDynamicModelSelection("xai/grok-4.1-fast-non-reasoning")
-    ).toMatchObject({
-      model: "xai/grok-4.1-fast-non-reasoning",
-      modelContextWindowTokens: 1_000_000,
-    })
+    ).toBeNull()
   })
 
   it("resolves each selected model when complete turn context reaches step.started", async () => {
@@ -78,7 +89,7 @@ describe("Designer model selection", () => {
           messages: [userContextMessage("xai/grok-4.1-fast-non-reasoning")],
         }
       )
-    ).toMatchObject({ model: "xai/grok-4.1-fast-non-reasoning" })
+    ).toBeNull()
     expect(
       await resolveStepModel?.(
         {},

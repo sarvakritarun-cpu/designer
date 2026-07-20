@@ -1,5 +1,15 @@
 export { useAgentBridge } from "./useAgentBridge"
 export {
+  isSupportedAgentFontFamily,
+  isSupportedAgentFontStyle,
+  isSupportedAgentFontWeight,
+  sanitizeUnsupportedAgentFonts,
+  SUPPORTED_AGENT_FONT_FAMILIES,
+  SUPPORTED_AGENT_FONT_FAMILY,
+  SUPPORTED_AGENT_FONT_STYLES,
+  SUPPORTED_AGENT_FONT_WEIGHTS,
+} from "./fonts"
+export {
   describeAgentScene,
   describeAgentSelection,
   getAgentNode,

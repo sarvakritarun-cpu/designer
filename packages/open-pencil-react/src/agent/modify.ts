@@ -51,6 +51,14 @@ import {
   type AgentBridgeRequest,
   type AgentBridgeResponse,
 } from "./protocol"
+import {
+  isSupportedAgentFontFamily,
+  isSupportedAgentFontStyle,
+  isSupportedAgentFontWeight,
+  SUPPORTED_AGENT_FONT_FAMILIES,
+  SUPPORTED_AGENT_FONT_STYLES,
+  SUPPORTED_AGENT_FONT_WEIGHTS,
+} from "./fonts"
 import { focusAgentSelection } from "./viewport"
 
 type AgentBridgeParams = Record<string, unknown>
@@ -482,6 +490,24 @@ function normalizeString(value: unknown): NormalizedPropValue {
   return typeof value === "string" ? value : INVALID_PROP
 }
 
+function normalizeSupportedFontFamily(value: unknown): NormalizedPropValue {
+  return typeof value === "string" && isSupportedAgentFontFamily(value)
+    ? value
+    : INVALID_PROP
+}
+
+function normalizeSupportedFontWeight(value: unknown): NormalizedPropValue {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    isSupportedAgentFontWeight(value)
+    ? value
+    : INVALID_PROP
+}
+
+function normalizeSupportedItalic(value: unknown): NormalizedPropValue {
+  return value === false ? false : INVALID_PROP
+}
+
 function normalizeIntegerInRange(min: number, max: number) {
   return (value: unknown): NormalizedPropValue =>
     typeof value === "number" &&
@@ -814,6 +840,24 @@ function normalizeStyleRuns(value: unknown): NormalizedPropValue {
       }
       style.fills = fills
     }
+    if (
+      style.fontFamily !== undefined &&
+      !isSupportedAgentFontFamily(String(style.fontFamily))
+    ) {
+      return INVALID_PROP
+    }
+    if (
+      style.fontWeight !== undefined &&
+      !(
+        typeof style.fontWeight === "number" &&
+        isSupportedAgentFontWeight(style.fontWeight)
+      )
+    ) {
+      return INVALID_PROP
+    }
+    if (style.italic !== undefined && style.italic !== false) {
+      return INVALID_PROP
+    }
     runs.push({ length: run.length, start: run.start, style })
   }
   return runs
@@ -845,13 +889,13 @@ const PROP_NORMALIZERS: Record<
   fills: normalizeFills,
   flipX: normalizeBoolean,
   flipY: normalizeBoolean,
-  fontFamily: normalizeString,
+  fontFamily: normalizeSupportedFontFamily,
   fontFeatures: (value) =>
     Array.isArray(value) ? structuredClone(value) : INVALID_PROP,
   fontSize: normalizeNonNegativeNumber,
   fontVariations: (value) =>
     Array.isArray(value) ? structuredClone(value) : INVALID_PROP,
-  fontWeight: normalizeIntegerInRange(1, 1000),
+  fontWeight: normalizeSupportedFontWeight,
   gridColumnGap: normalizeNonNegativeNumber,
   gridPosition: normalizeGridPosition,
   gridRowGap: normalizeNonNegativeNumber,
@@ -862,7 +906,7 @@ const PROP_NORMALIZERS: Record<
   independentCorners: normalizeBoolean,
   independentStrokeWeights: normalizeBoolean,
   isMask: normalizeBoolean,
-  italic: normalizeBoolean,
+  italic: normalizeSupportedItalic,
   itemReverseZIndex: normalizeBoolean,
   itemSpacing: normalizeNonNegativeNumber,
   layoutAlignSelf: normalizeEnum(LAYOUT_ALIGN_SELF),
@@ -2556,6 +2600,47 @@ function validateCoreToolArgs(
   return null
 }
 
+function supportedFontErrorMessage(kind: "family" | "style" | "weight") {
+  if (kind === "family") {
+    return `Unsupported font family. Supported fonts: ${SUPPORTED_AGENT_FONT_FAMILIES.join(", ")}.`
+  }
+  if (kind === "style") {
+    return `Unsupported font style. Supported styles: ${SUPPORTED_AGENT_FONT_STYLES.join(", ")}.`
+  }
+  return `Unsupported font weight. Supported weights: ${SUPPORTED_AGENT_FONT_WEIGHTS.join(", ")}.`
+}
+
+function validateSupportedCoreFontArgs(
+  request: AgentBridgeRequest,
+  toolName: CreativeCoreToolName,
+  args: Record<string, unknown>
+) {
+  if (toolName !== "set_font") return null
+
+  if (
+    args.family !== undefined &&
+    (typeof args.family !== "string" ||
+      !isSupportedAgentFontFamily(args.family))
+  ) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_REQUEST",
+      supportedFontErrorMessage("family")
+    )
+  }
+  if (
+    args.style !== undefined &&
+    (typeof args.style !== "string" || !isSupportedAgentFontStyle(args.style))
+  ) {
+    return createAgentBridgeErrorResponse(
+      request.id,
+      "INVALID_REQUEST",
+      supportedFontErrorMessage("style")
+    )
+  }
+  return null
+}
+
 function ensureCoreToolParams(
   request: AgentBridgeRequest
 ): CoreToolParamsResult {
@@ -2613,6 +2698,14 @@ function ensureCoreToolParams(
   const argsError = validateCoreToolArgs(request, tool, args)
   if (argsError) {
     return { ok: false, error: argsError }
+  }
+  const fontArgsError = validateSupportedCoreFontArgs(
+    request,
+    toolName as CreativeCoreToolName,
+    args
+  )
+  if (fontArgsError) {
+    return { ok: false, error: fontArgsError }
   }
 
   return {
@@ -2753,6 +2846,27 @@ export async function handleAgentCoreTool(
   const beforeSelection = new Set(editor.state.selectedIds)
   const beforeSnapshot = tool.mutates ? editor.snapshotPage() : null
   const figma = createFigmaApi(editor)
+
+  if (toolName === "list_available_fonts") {
+    const query =
+      typeof args.family === "string" ? args.family.toLowerCase() : ""
+    const fonts = SUPPORTED_AGENT_FONT_FAMILIES.filter((family) =>
+      family.toLowerCase().includes(query)
+    )
+    return createAgentBridgeSuccessResponse(request.id, {
+      canUndoAfter: beforeCanUndo,
+      canUndoBefore: beforeCanUndo,
+      mutates: false,
+      result: {
+        count: fonts.length,
+        fonts,
+      },
+      sceneVersionAfter: beforeSceneVersion,
+      sceneVersionBefore: beforeSceneVersion,
+      success: true,
+      toolName,
+    })
+  }
 
   let rawResult: unknown
   try {
