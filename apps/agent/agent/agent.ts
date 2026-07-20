@@ -16,7 +16,7 @@ export default defineAgent({
   model: defineDynamic({
     fallback: DESIGNER_MODEL_ID,
     events: {
-      "turn.started": (_event, ctx) =>
+      "step.started": (_event, ctx) =>
         getDesignerDynamicModelSelection(
           getDesignerModelIdFromMessages(ctx.messages)
         ),
