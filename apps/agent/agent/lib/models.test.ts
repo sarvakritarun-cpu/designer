@@ -5,6 +5,7 @@ import {
 import type { ModelMessage } from "ai"
 import { describe, expect, it } from "vitest"
 
+import designerAgent from "../agent"
 import {
   getDesignerDynamicModelSelection,
   getDesignerModelIdFromMessages,
@@ -53,5 +54,47 @@ describe("Designer model selection", () => {
       model: "xai/grok-4.1-fast-non-reasoning",
       modelContextWindowTokens: 1_000_000,
     })
+  })
+
+  it("resolves each selected model when complete turn context reaches step.started", async () => {
+    const dynamicModel = designerAgent.model as unknown as {
+      events: Record<
+        string,
+        (
+          event: unknown,
+          context: { messages: readonly ModelMessage[] }
+        ) => unknown
+      >
+      fallback: string
+    }
+    const resolveStepModel = dynamicModel.events["step.started"]
+
+    expect(Object.keys(dynamicModel.events)).toEqual(["step.started"])
+    expect(resolveStepModel).toBeTypeOf("function")
+    expect(
+      await resolveStepModel?.(
+        {},
+        {
+          messages: [userContextMessage("xai/grok-4.1-fast-non-reasoning")],
+        }
+      )
+    ).toMatchObject({ model: "xai/grok-4.1-fast-non-reasoning" })
+    expect(
+      await resolveStepModel?.(
+        {},
+        {
+          messages: [userContextMessage("google/gemini-2.5-flash-lite")],
+        }
+      )
+    ).toMatchObject({ model: "google/gemini-2.5-flash-lite" })
+    expect(
+      await resolveStepModel?.(
+        {},
+        {
+          messages: [userContextMessage("moonshotai/kimi-k3")],
+        }
+      )
+    ).toBeNull()
+    expect(dynamicModel.fallback).toBe("moonshotai/kimi-k3")
   })
 })
