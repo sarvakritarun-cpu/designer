@@ -40,9 +40,17 @@ type RequestRow = {
 }
 
 type SessionRow = {
-  connected_at: Date
-  last_seen_at: Date
+  connected_at_ms: number | string
+  last_seen_at_ms: number | string
   session_id: string
+}
+
+export function parseEpochMilliseconds(value: number | string) {
+  const milliseconds = Number(value)
+  if (!Number.isFinite(milliseconds)) {
+    throw new Error("Bridge session returned an invalid timestamp.")
+  }
+  return milliseconds
 }
 
 function parseEvent(value: string): BridgeEvent | null {
@@ -126,7 +134,9 @@ export async function getActiveBridgeSummary(): Promise<BridgeSessionSummary> {
     update agent_bridge_session
     set active_slot = null, status = 'expired', updated_at = now()
     where active_slot = ${ACTIVE_SLOT} and heartbeat_deadline <= now()
-    returning session_id, connected_at, last_seen_at
+    returning session_id,
+      (extract(epoch from connected_at) * 1000)::bigint as connected_at_ms,
+      (extract(epoch from last_seen_at) * 1000)::bigint as last_seen_at_ms
   `
   await Promise.all(
     expired.map((row) =>
@@ -145,7 +155,9 @@ export async function getActiveBridgeSummary(): Promise<BridgeSessionSummary> {
   )
 
   const [active] = await dbClient<SessionRow[]>`
-    select session_id, connected_at, last_seen_at
+    select session_id,
+      (extract(epoch from connected_at) * 1000)::bigint as connected_at_ms,
+      (extract(epoch from last_seen_at) * 1000)::bigint as last_seen_at_ms
     from agent_bridge_session
     where active_slot = ${ACTIVE_SLOT}
       and status = 'active'
@@ -154,8 +166,8 @@ export async function getActiveBridgeSummary(): Promise<BridgeSessionSummary> {
   `
   if (!active) return EmptyBridgeSessionSummary
   return {
-    connectedAt: active.connected_at.getTime(),
-    lastSeenAt: active.last_seen_at.getTime(),
+    connectedAt: parseEpochMilliseconds(active.connected_at_ms),
+    lastSeenAt: parseEpochMilliseconds(active.last_seen_at_ms),
     sessionId: active.session_id,
     state: "connected",
   }
