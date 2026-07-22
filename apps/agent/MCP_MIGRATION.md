@@ -5,7 +5,9 @@
 1. Configure a separate preview Postgres database.
 2. Set `DATABASE_URL` to its ordinary application connection.
 3. Set `DATABASE_DIRECT_URL` to the same database through a direct connection
-   that supports session-level `LISTEN/NOTIFY`.
+   that supports session-level `LISTEN/NOTIFY`. On Vercel Postgres,
+   `DATABASE_URL_UNPOOLED` is accepted automatically when the explicit variable
+   is unset.
 4. Apply the additive migration:
 
    ```sh

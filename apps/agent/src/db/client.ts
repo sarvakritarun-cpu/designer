@@ -22,10 +22,13 @@ export const dbClient = client
 export const db = drizzle(client, { schema })
 
 export function getDirectDatabaseUrl(env: NodeJS.ProcessEnv = process.env) {
-  const configured = env.DATABASE_DIRECT_URL?.trim()
+  const configured =
+    env.DATABASE_DIRECT_URL?.trim() || env.DATABASE_URL_UNPOOLED?.trim()
   if (configured) return configured
   if (env.NODE_ENV === "production") {
-    throw new Error("DATABASE_DIRECT_URL is required in production.")
+    throw new Error(
+      "DATABASE_DIRECT_URL or DATABASE_URL_UNPOOLED is required in production."
+    )
   }
   return getDatabaseUrl(env)
 }
