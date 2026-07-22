@@ -30,4 +30,32 @@ describe("auth proxy", () => {
       proxy(new NextRequest("https://designer.test/api/assets/cleanup"))
     ).resolves.toMatchObject({ status: 200 })
   })
+
+  it("lets public MCP and bridge compatibility routes reach their handlers", async () => {
+    for (const path of [
+      "/mcp",
+      "/health",
+      "/agent-bridge/request",
+      "/agent-bridge/session",
+    ]) {
+      await expect(
+        proxy(new NextRequest(`https://designer.test${path}`))
+      ).resolves.toMatchObject({ status: 200 })
+    }
+  })
+
+  it("keeps browser bridge routes protected", async () => {
+    for (const path of [
+      "/agent-bridge/auth",
+      "/agent-bridge/heartbeat",
+      "/agent-bridge/response",
+      "/agent-bridge/stream",
+    ]) {
+      const response = await proxy(
+        new NextRequest(`https://designer.test${path}`)
+      )
+      expect(response.status).toBeGreaterThanOrEqual(300)
+      expect(response.status).toBeLessThan(400)
+    }
+  })
 })
