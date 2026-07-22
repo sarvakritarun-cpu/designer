@@ -35,10 +35,10 @@ new tables are unused by the Worker and do not require a maintenance window.
 ## 3. Cut over
 
 1. Deploy the browser bridge while the Worker remains available.
-2. Point `DESIGNER_MCP_URL` at `https://mcp.designer.sarvakrit.com/mcp`.
+2. Point `DESIGNER_MCP_URL` at `https://designer.sarvakrit.com/mcp`.
 3. Leave `NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` unset for the same-origin Vercel
    bridge, or set it explicitly for a controlled preview.
-4. Route `mcp.designer.sarvakrit.com` to the existing Vercel project.
+4. Confirm `designer.sarvakrit.com` routes to the existing Vercel project.
 5. Soak internally for 24 hours, then publicly for 48 hours.
 
 Release gates:

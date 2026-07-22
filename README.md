@@ -139,7 +139,7 @@ RECRAFT_API_KEY=<vector artwork generation tool>
 `BETTER_AUTH_URL`, `DESIGNER_MCP_URL`, `DESIGNER_ALLOWED_ORIGINS`, and
 `NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` remain supported as advanced overrides. The
 default local MCP/bridge target is `127.0.0.1:7631`; Vercel production defaults
-to `https://mcp.designer.sarvakrit.com`. Feature-flag env vars are not used;
+to `https://designer.sarvakrit.com`. Feature-flag env vars are not used;
 `AI_GATEWAY_MODEL` is validated deployment configuration, while assistant UI,
 bridge connection, and image attachments are normal app behavior.
 

@@ -13,8 +13,8 @@ describe("getAgentMcpBridgeUrl", () => {
   })
 
   it("normalizes the configured bridge origin", () => {
-    expect(
-      getAgentMcpBridgeUrl(" https://mcp.designer.sarvakrit.com ", {})
-    ).toBe("https://mcp.designer.sarvakrit.com")
+    expect(getAgentMcpBridgeUrl(" https://designer.sarvakrit.com ", {})).toBe(
+      "https://designer.sarvakrit.com"
+    )
   })
 })
