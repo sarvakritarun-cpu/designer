@@ -13,6 +13,7 @@ dist-ssr
 .next
 .eve
 .output
+.xmcp
 *.local
 
 # env files (can opt-in for committing if needed)

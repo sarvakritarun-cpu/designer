@@ -39,6 +39,7 @@ export type AgentBridgeOptions = {
 
 const DEFAULT_PROTOCOL_VERSION = "0.1.0"
 const DEFAULT_RECONNECT_DELAYS = [250, 500, 1_000, 2_000, 5_000] as const
+const MAX_CACHED_RESPONSES = 256
 
 const BRIDGE_AUTH_PATH = "/agent-bridge/auth"
 const BRIDGE_HEARTBEAT_PATH = "/agent-bridge/heartbeat"
@@ -72,15 +73,6 @@ function toErrorState(error: string, sessionId: string) {
     sessionId,
     status: "error" as const,
   }
-}
-
-function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
-  return (
-    value != null &&
-    typeof value === "object" &&
-    "then" in value &&
-    typeof value.then === "function"
-  )
 }
 
 async function postBridgeMessage(url: string, path: string, message: unknown) {
@@ -119,7 +111,10 @@ export function useAgentBridge(
 
     const enabled = options.enabled ?? true
     const reconnect = options.reconnect ?? true
-    const url = options.url
+    const url =
+      options.url === "" && typeof window !== "undefined"
+        ? window.location.origin
+        : options.url
     const clientName = options.clientName ?? "open-pencil-react"
     const protocolVersion = options.protocolVersion ?? DEFAULT_PROTOCOL_VERSION
 
@@ -151,6 +146,8 @@ export function useAgentBridge(
     let reconnectAttempt = 0
     let activeSessionId: string | null = null
     let shouldReconnect = true
+    const responseCache = new Map<string, AgentBridgeResponse>()
+    const inFlightResponses = new Map<string, Promise<AgentBridgeResponse>>()
 
     function clearTimers() {
       if (heartbeatTimer) {
@@ -164,7 +161,7 @@ export function useAgentBridge(
     }
 
     function scheduleReconnect() {
-      if (stopped || !reconnect || !shouldReconnect) {
+      if (stopped || !reconnect || !shouldReconnect || reconnectTimer) {
         return
       }
 
@@ -173,7 +170,10 @@ export function useAgentBridge(
           Math.min(reconnectAttempt, DEFAULT_RECONNECT_DELAYS.length - 1)
         ]
       reconnectAttempt += 1
-      reconnectTimer = setTimeout(connect, delay)
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null
+        void connect()
+      }, delay)
     }
 
     function closeStream() {
@@ -197,6 +197,16 @@ export function useAgentBridge(
           id: `hb_${Date.now()}`,
           method: "bridge.heartbeat",
           params: { sessionId: activeSessionId },
+        }).catch(() => {
+          if (stopped) return
+          closeStream()
+          setState({
+            connectedAt: null,
+            error: null,
+            sessionId,
+            status: "disconnected",
+          })
+          scheduleReconnect()
         })
       }, intervalMs)
     }
@@ -219,6 +229,17 @@ export function useAgentBridge(
           )
         }
       )
+    }
+
+    function cacheAndSendResponse(response: AgentBridgeResponse) {
+      responseCache.delete(response.id)
+      responseCache.set(response.id, response)
+      while (responseCache.size > MAX_CACHED_RESPONSES) {
+        const oldest = responseCache.keys().next().value
+        if (typeof oldest !== "string") break
+        responseCache.delete(oldest)
+      }
+      sendResponse(response)
     }
 
     function handleBridgeRequest(event: MessageEvent) {
@@ -250,31 +271,32 @@ export function useAgentBridge(
         return
       }
 
-      try {
-        const response = handleAgentRequest(editor, parsed)
-        if (isPromiseLike(response)) {
-          void response.then(sendResponse).catch((error) => {
-            sendResponse(
-              createAgentBridgeErrorResponse(
-                parsed.id,
-                "HANDLER_FAILED",
-                error instanceof Error ? error.message : String(error)
-              )
-            )
-          })
-          return
-        }
+      const cached = responseCache.get(parsed.id)
+      if (cached) {
+        sendResponse(cached)
+        return
+      }
 
-        sendResponse(response)
-      } catch (error) {
-        sendResponse(
+      const inFlight = inFlightResponses.get(parsed.id)
+      if (inFlight) {
+        void inFlight.then(sendResponse)
+        return
+      }
+
+      const execution = Promise.resolve()
+        .then(() => handleAgentRequest(editor, parsed))
+        .catch((error) =>
           createAgentBridgeErrorResponse(
             parsed.id,
             "HANDLER_FAILED",
             error instanceof Error ? error.message : String(error)
           )
         )
-      }
+      inFlightResponses.set(parsed.id, execution)
+      void execution.then((response) => {
+        inFlightResponses.delete(parsed.id)
+        cacheAndSendResponse(response)
+      })
     }
 
     function connectToStream(authenticatedSessionId: string) {

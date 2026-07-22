@@ -101,9 +101,10 @@ generates Vercel Build Output services and routes as build side effects, so the
 agent build must run on every deployment rather than replaying cached Next.js
 artifacts without the Eve service bundle.
 
-On Vercel, the agent build runs Next.js only and lets `withEve()` build Eve as
-a Vercel service. Outside Vercel, the same build command runs `eve build`
-before `next build` so `next start` can proxy to the local production runtime.
+Every deployment runs `xmcp build`, verifies the generated 37-tool catalog, and
+then builds Next.js. On Vercel, `withEve()` builds Eve as a Vercel service.
+Outside Vercel, the same command also runs `eve build` before `next build` so
+`next start` can proxy to the local production runtime.
 
 Configure these variables on the `apps/agent` deployment before using chat and
 authentication:
@@ -112,13 +113,14 @@ authentication:
 AI_GATEWAY_API_KEY=<Vercel AI Gateway API key>
 AI_GATEWAY_MODEL=moonshotai/kimi-k3
 DATABASE_URL=<Postgres connection URL>
+DATABASE_DIRECT_URL=<same Postgres database using a direct session connection>
 BETTER_AUTH_SECRET=<high-entropy Better Auth secret>
 GOOGLE_CLIENT_ID=<Google OAuth client ID>
 GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
 RESEND_API_KEY=<Resend API key>
 AUTH_EMAIL_FROM=Sarvakrit Designer <auth@example.com>
 BLOB_READ_WRITE_TOKEN=<Vercel Blob token>
-CRON_SECRET=<asset cleanup bearer secret>
+CRON_SECRET=<asset and MCP bridge cleanup bearer secret>
 ```
 
 Use separate Gateway keys and budgets for preview and production. Vercel
@@ -141,11 +143,18 @@ to `https://mcp.designer.sarvakrit.com`. Feature-flag env vars are not used;
 `AI_GATEWAY_MODEL` is validated deployment configuration, while assistant UI,
 bridge connection, and image attachments are normal app behavior.
 
+`DATABASE_URL` may use the normal pooled application endpoint.
+`DATABASE_DIRECT_URL` must target the same database through a connection that
+supports session-level Postgres `LISTEN/NOTIFY`.
+
 Deploy from the repository root:
 
 ```bash
 vercel deploy --prod
 ```
+
+Follow the ordered database, preview, cutover, soak, and rollback procedure in
+[apps/agent/MCP_MIGRATION.md](apps/agent/MCP_MIGRATION.md).
 
 ## Deployment boundary
 

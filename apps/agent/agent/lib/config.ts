@@ -1,8 +1,7 @@
 import { DesignerModelIdSchema } from "@workspace/agent-contracts"
 
 const LOCAL_DESIGNER_MCP_URL = "http://127.0.0.1:7631/mcp"
-const PRODUCTION_DESIGNER_MCP_URL =
-  "https://designer-agent-mcp.sarvakrit-arun.workers.dev/mcp"
+const PRODUCTION_DESIGNER_MCP_URL = "https://mcp.designer.sarvakrit.com/mcp"
 const DEFAULT_RECRAFT_VECTOR_MODEL = "recraftv4_1_pro_vector"
 const FALLBACK_DESIGNER_MODEL_ID = "moonshotai/kimi-k3"
 

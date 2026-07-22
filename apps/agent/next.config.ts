@@ -2,7 +2,11 @@ import type { NextConfig } from "next"
 import { withEve } from "eve/next"
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@workspace/open-pencil-react", "@workspace/ui"],
+  transpilePackages: [
+    "@workspace/agent-mcp",
+    "@workspace/open-pencil-react",
+    "@workspace/ui",
+  ],
   webpack(config, { isServer }) {
     if (!isServer) {
       config.resolve ??= {}

@@ -18,4 +18,20 @@ const client = postgres(getDatabaseUrl(), {
   prepare: false,
 })
 
+export const dbClient = client
 export const db = drizzle(client, { schema })
+
+export function getDirectDatabaseUrl(env: NodeJS.ProcessEnv = process.env) {
+  const configured = env.DATABASE_DIRECT_URL?.trim()
+  if (configured) return configured
+  if (env.NODE_ENV === "production") {
+    throw new Error("DATABASE_DIRECT_URL is required in production.")
+  }
+  return getDatabaseUrl(env)
+}
+
+export const directDbClient = postgres(getDirectDatabaseUrl(), {
+  idle_timeout: 30,
+  max: 5,
+  prepare: false,
+})

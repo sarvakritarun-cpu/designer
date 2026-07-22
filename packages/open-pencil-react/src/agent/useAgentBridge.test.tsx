@@ -81,7 +81,7 @@ describe("useAgentBridge", () => {
     vi.restoreAllMocks()
   })
 
-  it("connects via SSE and remains stable on stream request events", async () => {
+  it("connects via SSE and deduplicates replayed mutation requests", async () => {
     const editor = createEditor()
     const streamInstances: FakeEventSource[] = []
 
@@ -159,26 +159,37 @@ describe("useAgentBridge", () => {
     })
     expect(result.current.status).toBe("connected")
 
+    const page = editor.graph.getNode(editor.state.currentPageId)
+    const childCountBefore = page?.childIds.length ?? 0
     act(() => {
       const request = {
-        id: "req_list_pages",
-        method: "agent.list_pages",
+        id: "req_create_node",
+        method: "agent.create_node",
+        params: { type: "RECTANGLE", x: 12, y: 24 },
       }
       streamInstances[0]?.emit("request", JSON.stringify(request))
+      streamInstances[0]?.emit("request", JSON.stringify(request))
+    })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
     })
 
-    const responseCall = fetchSpy.mock.calls.find(([rawUrl]) =>
+    const responseCalls = fetchSpy.mock.calls.filter(([rawUrl]) =>
       String(rawUrl).includes("/agent-bridge/response")
     )
-    expect(responseCall).toBeTruthy()
+    expect(responseCalls).toHaveLength(2)
 
-    const responsePayload = JSON.parse(String(responseCall?.[1]?.body))
-    expect(responsePayload.id).toBe("req_list_pages")
+    const responsePayload = JSON.parse(String(responseCalls[0]?.[1]?.body))
+    expect(responsePayload.id).toBe("req_create_node")
     expect(responsePayload.ok).toBe(true)
     expect(responsePayload.result).toMatchObject({
-      currentPageId: editor.state.currentPageId,
-      pages: expect.any(Array),
+      createdNodeId: expect.any(String),
+      success: true,
     })
+    expect(
+      editor.graph.getNode(editor.state.currentPageId)?.childIds
+    ).toHaveLength(childCountBefore + 1)
     expect(result.current.status).toBe("connected")
   })
 })

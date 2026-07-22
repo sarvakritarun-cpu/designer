@@ -45,15 +45,15 @@
       "types": "./src/index.ts",
       "development": "./src/index.ts",
       "source": "./src/index.ts",
-      "import": "./dist/index.mjs",
-      "default": "./dist/index.mjs"
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
     },
     "./protocol": {
       "types": "./src/bridge/protocol.ts",
       "development": "./src/bridge/protocol.ts",
       "source": "./src/bridge/protocol.ts",
-      "import": "./dist/bridge/protocol.mjs",
-      "default": "./dist/bridge/protocol.mjs"
+      "import": "./src/bridge/protocol.ts",
+      "default": "./src/bridge/protocol.ts"
     }
   }
 }
