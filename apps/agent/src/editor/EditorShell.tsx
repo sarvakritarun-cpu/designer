@@ -10,6 +10,7 @@ import { EditorToolbar } from "./toolbar/EditorToolbar"
 
 const CREAM_CANVAS_COLOR = { r: 247 / 255, g: 244 / 255, b: 237 / 255, a: 1 }
 const DARK_CANVAS_COLOR = { r: 21 / 255, g: 20 / 255, b: 19 / 255, a: 1 }
+const SHOW_EVE_CHAT_PANEL = false
 
 function EditorThemeSync({ editor }: { editor: Editor }) {
   const { resolvedTheme } = useTheme()
@@ -54,7 +55,7 @@ export function EditorShell({
           documentTitle={documentTitle}
           onDocumentTitleCommit={onDocumentTitleCommit}
         />
-        <AIAssistantDock />
+        {SHOW_EVE_CHAT_PANEL ? <AIAssistantDock /> : null}
       </div>
     </AIGenerationProvider>
   )
