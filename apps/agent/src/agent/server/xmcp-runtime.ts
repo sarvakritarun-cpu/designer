@@ -18,9 +18,7 @@ export function createXmcpToolModule(name: AgentMcpToolName) {
         ...process.env,
         AGENT_MCP_BRIDGE_URL:
           process.env.AGENT_MCP_BRIDGE_URL ??
-          (process.env.VERCEL
-            ? "https://mcp.designer.sarvakrit.com"
-            : undefined),
+          (process.env.VERCEL ? "https://designer.sarvakrit.com" : undefined),
       })
       const runtimeDefinition = createAgentMcpToolCatalog({
         bridgeAuthConfigured: true,

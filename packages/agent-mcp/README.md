@@ -80,9 +80,9 @@ durable sessions, requests, responses, concurrency limits, and rate limits.
 
 Production endpoints:
 
-- MCP: `https://mcp.designer.sarvakrit.com/mcp`
-- Browser bridge: `https://mcp.designer.sarvakrit.com/agent-bridge/*`
-- Health: `https://mcp.designer.sarvakrit.com/health`
+- MCP: `https://designer.sarvakrit.com/mcp`
+- Browser bridge: `https://designer.sarvakrit.com/agent-bridge/*`
+- Health: `https://designer.sarvakrit.com/health`
 
 Required database variables:
 
