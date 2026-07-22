@@ -11,6 +11,7 @@ describe("auth environment", () => {
   it("reports all required production auth variables when missing", () => {
     expect(getMissingProductionAuthEnv({})).toEqual([
       "DATABASE_URL",
+      "DATABASE_DIRECT_URL",
       "BETTER_AUTH_SECRET",
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",

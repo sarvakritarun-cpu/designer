@@ -88,8 +88,26 @@ export type Phase8ToolName = (typeof PHASE_8_TOOL_NAMES)[number]
 export type AgentMcpToolName = (typeof AGENT_MCP_TOOL_NAMES)[number]
 
 export type AgentMcpServerOptions = {
+  bridgeAuthConfigured?: boolean
   config?: AgentMcpConfig
   sessions?: BridgeSessionCoordinator
+}
+
+export type AgentMcpToolSchema = Record<string, z.ZodType>
+
+export type AgentMcpToolDefinition = {
+  annotations?: {
+    destructiveHint?: boolean
+    idempotentHint?: boolean
+    openWorldHint?: boolean
+    readOnlyHint?: boolean
+    title?: string
+  }
+  description: string
+  handler: (args: Record<string, unknown>) => Promise<CallToolResult>
+  inputSchema?: AgentMcpToolSchema
+  name: AgentMcpToolName
+  outputSchema?: AgentMcpToolSchema
 }
 
 export type PingResult = {
@@ -256,13 +274,14 @@ async function forwardReadTool(
 
 export function getServerInfo(
   config = readAgentMcpConfig(),
-  sessions?: BridgeSessionCoordinator
+  sessions?: BridgeSessionCoordinator,
+  bridgeAuthConfigured = false
 ): ServerInfo {
   const sessionSummary = sessions?.getSummary() ?? EmptyBridgeSessionSummary
 
   return ServerInfoSchema.parse({
     activeSessionId: sessionSummary.sessionId,
-    bridgeAuthConfigured: false,
+    bridgeAuthConfigured,
     bridgeConnected: sessionSummary.state === "connected",
     bridgeConnectedAt: sessionSummary.connectedAt,
     bridgeHost: config.bridgeHost,
@@ -282,13 +301,46 @@ export function getPingResult(): PingResult {
   }
 }
 
-export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
+export function createAgentMcpToolCatalog(
+  options: AgentMcpServerOptions = {}
+): AgentMcpToolDefinition[] {
   const config = options.config ?? readAgentMcpConfig()
   const sessions = options.sessions
-  const server = new McpServer({
-    name: AGENT_MCP_SERVER_NAME,
-    version: AGENT_MCP_PROTOCOL_VERSION,
-  })
+  const tools: AgentMcpToolDefinition[] = []
+  const server = {
+    registerTool(
+      name: string,
+      definition: {
+        annotations?: AgentMcpToolDefinition["annotations"]
+        description?: string
+        inputSchema?: AgentMcpToolSchema | z.ZodType
+        outputSchema?: AgentMcpToolSchema | z.ZodType
+      },
+      // The SDK derives each callback's argument type from its Zod schema.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      handler: (args: any) => Promise<CallToolResult>
+    ) {
+      const toSchemaShape = (
+        schema: AgentMcpToolSchema | z.ZodType | undefined
+      ) => {
+        if (!schema) return undefined
+        const unwrapped =
+          schema instanceof z.ZodOptional ? schema.unwrap() : schema
+        return unwrapped instanceof z.ZodObject
+          ? unwrapped.shape
+          : (unwrapped as AgentMcpToolSchema)
+      }
+
+      tools.push({
+        annotations: definition.annotations,
+        description: definition.description ?? "",
+        handler,
+        inputSchema: toSchemaShape(definition.inputSchema),
+        name: name as AgentMcpToolName,
+        outputSchema: toSchemaShape(definition.outputSchema),
+      })
+    },
+  }
 
   server.registerTool(
     "ping",
@@ -321,7 +373,10 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
         serverName: z.string(),
       },
     },
-    async () => toToolResult(getServerInfo(config, sessions))
+    async () =>
+      toToolResult(
+        getServerInfo(config, sessions, options.bridgeAuthConfigured ?? false)
+      )
   )
 
   const readToolOutputSchema = {
@@ -1086,6 +1141,42 @@ export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
     },
     async () => forwardReadTool(sessions, "agent.undo_agent_action")
   )
+
+  return tools
+}
+
+export function getAgentMcpToolDefinition(
+  name: AgentMcpToolName
+): AgentMcpToolDefinition {
+  const definition = createAgentMcpToolCatalog().find(
+    (candidate) => candidate.name === name
+  )
+  if (!definition) {
+    throw new Error(`Unknown Agent MCP tool: ${name}`)
+  }
+  return definition
+}
+
+export function createAgentMcpServer(options: AgentMcpServerOptions = {}) {
+  const server = new McpServer({
+    name: AGENT_MCP_SERVER_NAME,
+    version: AGENT_MCP_PROTOCOL_VERSION,
+  })
+
+  for (const definition of createAgentMcpToolCatalog(options)) {
+    server.registerTool(
+      definition.name,
+      {
+        annotations: definition.annotations,
+        description: definition.description,
+        ...(definition.inputSchema
+          ? { inputSchema: definition.inputSchema }
+          : {}),
+        outputSchema: definition.outputSchema,
+      },
+      definition.handler
+    )
+  }
 
   return server
 }

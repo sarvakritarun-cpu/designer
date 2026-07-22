@@ -16,13 +16,15 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./src/*"],
-      "@agent/*": ["./agent/*"]
+      "@agent/*": ["./agent/*"],
+      "@xmcp/*": ["./.xmcp/*"]
     }
   },
   "include": [
     "next-env.d.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
+    ".xmcp/**/*.ts",
     "**/*.ts",
     "**/*.tsx"
   ],

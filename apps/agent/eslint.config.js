@@ -7,6 +7,7 @@ export default defineConfig([
   ...nextTypeScript,
   globalIgnores([
     ".eve/**",
+    ".xmcp/**",
     ".next/**",
     ".output/**",
     ".vercel/**",

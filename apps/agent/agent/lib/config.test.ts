@@ -20,7 +20,7 @@ describe("getDesignerMcpUrl", () => {
 
   it("uses the production MCP endpoint on Vercel", () => {
     expect(getDesignerMcpUrl({ VERCEL: "1" })).toBe(
-      "https://designer-agent-mcp.sarvakrit-arun.workers.dev/mcp"
+      "https://mcp.designer.sarvakrit.com/mcp"
     )
   })
 

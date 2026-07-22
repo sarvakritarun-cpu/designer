@@ -9,9 +9,7 @@ describe("getAgentMcpBridgeUrl", () => {
   })
 
   it("uses the production bridge on Vercel", () => {
-    expect(getAgentMcpBridgeUrl(undefined, { VERCEL: "1" })).toBe(
-      "https://designer-agent-mcp.sarvakrit-arun.workers.dev"
-    )
+    expect(getAgentMcpBridgeUrl(undefined, { VERCEL: "1" })).toBe("")
   })
 
   it("normalizes the configured bridge origin", () => {

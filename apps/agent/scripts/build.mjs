@@ -22,4 +22,8 @@ if (!process.env.VERCEL) {
   run("eve", ["build", "--skip-sandbox-prewarm"])
 }
 
+run("xmcp", ["build"])
+run("node", ["scripts/patch-xmcp-adapter.mjs"])
+run("node", ["scripts/verify-xmcp-tools.mjs"])
+run("bun", ["scripts/verify-xmcp-smoke.mjs"])
 run("next", ["build", "--webpack"])
