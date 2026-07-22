@@ -46,4 +46,14 @@ describe("Vercel agent build configuration", () => {
     expect(buildScript).toContain("if (!process.env.VERCEL)")
     expect(buildScript).toContain('run("next", ["build", "--webpack"])')
   })
+
+  it("keeps cron configuration compatible with the Hobby deployment", () => {
+    const vercelConfig = JSON.parse(
+      readFileSync(new URL("../vercel.json", import.meta.url), "utf8")
+    ) as { crons?: Array<{ path: string; schedule: string }> }
+
+    expect(vercelConfig.crons).toEqual([
+      { path: "/api/assets/cleanup", schedule: "17 3 * * *" },
+    ])
+  })
 })

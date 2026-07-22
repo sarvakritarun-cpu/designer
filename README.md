@@ -120,7 +120,7 @@ GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
 RESEND_API_KEY=<Resend API key>
 AUTH_EMAIL_FROM=Sarvakrit Designer <auth@example.com>
 BLOB_READ_WRITE_TOKEN=<Vercel Blob token>
-CRON_SECRET=<asset and MCP bridge cleanup bearer secret>
+CRON_SECRET=<asset cleanup bearer secret>
 ```
 
 Use separate Gateway keys and budgets for preview and production. Vercel
@@ -146,6 +146,10 @@ bridge connection, and image attachments are normal app behavior.
 `DATABASE_URL` may use the normal pooled application endpoint.
 `DATABASE_DIRECT_URL` must target the same database through a connection that
 supports session-level Postgres `LISTEN/NOTIFY`.
+
+Bridge housekeeping is coordinated through Postgres and runs at most once per
+15 minutes during normal MCP or editor activity; it does not require Vercel
+Cron.
 
 Deploy from the repository root:
 

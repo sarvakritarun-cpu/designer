@@ -13,6 +13,7 @@ import {
   getActiveBridgeSummary,
   listPendingBridgeRequests,
   PostgresBridgeCoordinator,
+  runBridgeHousekeepingIfDue,
   touchBridgeSession,
 } from "./postgres-bridge"
 
@@ -134,5 +135,18 @@ describe.skipIf(!RUN_INTEGRATION)("Postgres bridge coordinator", () => {
 
     const clientKey = createHash("sha256").update(clientAddress).digest("hex")
     await dbClient`delete from agent_mcp_rate_limit where client_key = ${clientKey}`
+  })
+
+  it("runs traffic-driven housekeeping at most once per interval", async () => {
+    await dbClient`
+      delete from agent_mcp_rate_limit
+      where client_key = '__agent_bridge_housekeeping__'
+    `
+    await expect(runBridgeHousekeepingIfDue()).resolves.toMatchObject({
+      rateLimitsDeleted: expect.any(Number),
+      requestsDeleted: expect.any(Number),
+      sessionsDeleted: expect.any(Number),
+    })
+    await expect(runBridgeHousekeepingIfDue()).resolves.toBeNull()
   })
 })
