@@ -25,7 +25,7 @@ new tables are unused by the Worker and do not require a maintenance window.
 
 ## 2. Validate preview
 
-1. Configure all required auth, database, blob, cron, and AI environment
+1. Configure all required auth, database, blob, and AI environment
    variables on the Vercel preview project.
 2. Run `bun --filter agent mcp:smoke` and `bun --filter agent build` in CI.
 3. Deploy preview and verify `/health`, `/mcp`, and every `/agent-bridge/*`

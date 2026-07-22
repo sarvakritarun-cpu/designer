@@ -21,6 +21,8 @@ export const BRIDGE_REQUEST_TIMEOUT_MS = 15_000
 const MAX_PENDING_REQUESTS = 4
 const STREAM_LEASE_MS = 280_000
 const FALLBACK_POLL_MS = 500
+const HOUSEKEEPING_CLIENT_KEY = "__agent_bridge_housekeeping__"
+const HOUSEKEEPING_INTERVAL_MS = 15 * 60 * 1_000
 
 export type BridgeEvent = {
   requestId?: string
@@ -217,6 +219,7 @@ export async function activateBridgeSession(input: {
       }
     )
   }
+  await runBridgeHousekeepingIfDue()
   return {
     heartbeatIntervalMs: BRIDGE_HEARTBEAT_INTERVAL_MS,
     sessionId: input.sessionId,
@@ -486,6 +489,7 @@ export async function enforceMcpRateLimit(input: {
       updated_at = now()
     returning protocol_requests, tool_calls
   `
+  await runBridgeHousekeepingIfDue()
   return {
     allowed:
       (row?.protocol_requests ?? 0) <= 120 && (row?.tool_calls ?? 0) <= 30,
@@ -510,6 +514,7 @@ export async function cleanupBridgeState() {
     const limitRows = await sql`
       delete from agent_mcp_rate_limit
       where bucket_start < now() - interval '2 hours'
+        and client_key <> ${HOUSEKEEPING_CLIENT_KEY}
       returning client_key
     `
     return [requestRows, sessionRows, limitRows]
@@ -518,5 +523,36 @@ export async function cleanupBridgeState() {
     rateLimitsDeleted: limits.length,
     requestsDeleted: requests.length,
     sessionsDeleted: sessions.length,
+  }
+}
+
+export async function runBridgeHousekeepingIfDue() {
+  const rows = await dbClient`
+    insert into agent_mcp_rate_limit (
+      client_key, bucket_start, protocol_requests, tool_calls, updated_at
+    ) values (
+      ${HOUSEKEEPING_CLIENT_KEY}, timestamp '1970-01-01', 0, 0, now()
+    ) on conflict (client_key, bucket_start) do update set
+      updated_at = now()
+    where agent_mcp_rate_limit.updated_at <=
+      now() - (${HOUSEKEEPING_INTERVAL_MS} * interval '1 millisecond')
+    returning client_key
+  `
+  if (!rows.length) return null
+
+  try {
+    const result = await cleanupBridgeState()
+    console.info(
+      JSON.stringify({ event: "bridge.housekeeping.completed", ...result })
+    )
+    return result
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        error: error instanceof Error ? error.message : String(error),
+        event: "bridge.housekeeping.failed",
+      })
+    )
+    return null
   }
 }
