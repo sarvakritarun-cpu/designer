@@ -296,7 +296,7 @@ export async function completeBridgeRequest(
 ) {
   const rows = await dbClient<{ session_id: string }[]>`
     update agent_bridge_request
-    set state = 'completed', response = ${dbClient.json(response as never)},
+    set state = 'completed', response = ${JSON.stringify(response)}::jsonb,
         completed_at = now()
     where request_id = ${response.id}
       and session_id in (
@@ -421,10 +421,8 @@ export class PostgresBridgeCoordinator implements BridgeSessionCoordinator {
         ) values (
           ${request.id}, ${summary.sessionId}, ${request.method},
           ${
-            request.params === undefined
-              ? null
-              : sql.json(request.params as never)
-          },
+            request.params === undefined ? null : JSON.stringify(request.params)
+          }::jsonb,
           'pending', now() + (${BRIDGE_REQUEST_TIMEOUT_MS} * interval '1 millisecond')
         ) on conflict (request_id) do nothing
       `
