@@ -2,10 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/agent-bridge/cleanup",
-      "schedule": "*/15 * * * *"
-    },
-    {
       "path": "/api/assets/cleanup",
       "schedule": "17 3 * * *"
     }
