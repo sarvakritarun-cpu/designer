@@ -11,13 +11,24 @@ describe("auth environment", () => {
   it("reports all required production auth variables when missing", () => {
     expect(getMissingProductionAuthEnv({})).toEqual([
       "DATABASE_URL",
-      "DATABASE_DIRECT_URL",
+      "DATABASE_DIRECT_URL or DATABASE_URL_UNPOOLED",
       "BETTER_AUTH_SECRET",
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
       "RESEND_API_KEY",
       "AUTH_EMAIL_FROM",
     ])
+  })
+
+  it("accepts Vercel's unpooled database URL as the direct connection", () => {
+    const env = {
+      DATABASE_DIRECT_URL: " ",
+      DATABASE_URL_UNPOOLED: "postgres://direct.example/designer",
+    }
+
+    expect(getMissingProductionAuthEnv(env)).not.toContain(
+      "DATABASE_DIRECT_URL or DATABASE_URL_UNPOOLED"
+    )
   })
 
   it("derives local defaults without widening trusted origins", () => {

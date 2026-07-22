@@ -89,9 +89,12 @@ Required database variables:
 ```text
 DATABASE_URL=<pooled or ordinary application connection>
 DATABASE_DIRECT_URL=<same database using a direct session connection>
+# Or, on Vercel Postgres:
+DATABASE_URL_UNPOOLED=<same database using an unpooled connection>
 ```
 
-`DATABASE_DIRECT_URL` must support session-level `LISTEN/NOTIFY`. Browser auth,
+`DATABASE_DIRECT_URL` must support session-level `LISTEN/NOTIFY`. When it is
+unset, the Vercel-provided `DATABASE_URL_UNPOOLED` variable is used. Browser auth,
 heartbeat, response, and stream routes require the existing Better Auth session.
 The MCP endpoint, compatibility request route, health, and session status remain
 public during the beta.

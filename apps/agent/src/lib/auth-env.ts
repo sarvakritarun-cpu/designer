@@ -6,9 +6,12 @@ const LOCAL_AUTH_ORIGINS = [
 const DEVELOPMENT_AUTH_SECRET =
   "development-better-auth-secret-change-before-production"
 
+const DIRECT_DATABASE_ENV =
+  "DATABASE_DIRECT_URL or DATABASE_URL_UNPOOLED" as const
+
 const REQUIRED_PRODUCTION_ENV = [
   "DATABASE_URL",
-  "DATABASE_DIRECT_URL",
+  DIRECT_DATABASE_ENV,
   "BETTER_AUTH_SECRET",
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
@@ -64,7 +67,16 @@ export function isGoogleAuthConfigured(env: AuthEnv = process.env) {
 }
 
 export function getMissingProductionAuthEnv(env: AuthEnv = process.env) {
-  return REQUIRED_PRODUCTION_ENV.filter((name) => !readTrimmed(name, env))
+  return REQUIRED_PRODUCTION_ENV.filter((name) => {
+    if (name === DIRECT_DATABASE_ENV) {
+      return !(
+        readTrimmed("DATABASE_DIRECT_URL", env) ||
+        readTrimmed("DATABASE_URL_UNPOOLED", env)
+      )
+    }
+
+    return !readTrimmed(name, env)
+  })
 }
 
 export function assertProductionAuthEnv(env: AuthEnv = process.env) {
