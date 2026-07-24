@@ -59,9 +59,14 @@ describe.skipIf(!RUN_INTEGRATION)("Postgres bridge coordinator", () => {
     const result = new PostgresBridgeCoordinator().sendToActive({
       id: requestId,
       method: "agent.integration_read",
+      params: { pageId: "page-1" },
     })
     await expect(waitForRequests(sessionId, 1)).resolves.toEqual([
-      { id: requestId, method: "agent.integration_read" },
+      {
+        id: requestId,
+        method: "agent.integration_read",
+        params: { pageId: "page-1" },
+      },
     ])
     await expect(
       completeBridgeRequest({ id: requestId, ok: true, result: { value: 42 } })
