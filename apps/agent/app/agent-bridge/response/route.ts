@@ -9,20 +9,15 @@ import {
   bridgeJson,
   bridgeOptions,
   readBridgeJson,
-  withBridgeHeaders,
 } from "@/agent/server/bridge-route"
 import { completeBridgeRequest } from "@/agent/server/postgres-bridge"
-import { isAuthResponse, requireAuthenticatedRequest } from "@/lib/auth-server"
 
 export const runtime = "nodejs"
 
 export async function POST(request: Request) {
-  const auth = await requireAuthenticatedRequest(request)
-  if (isAuthResponse(auth)) return withBridgeHeaders(request, auth)
-
   try {
     const response = BridgeResponseSchema.parse(await readBridgeJson(request))
-    await completeBridgeRequest(response, auth.user.id)
+    await completeBridgeRequest(response)
     console.info(
       JSON.stringify({
         event: "bridge.response.accepted",

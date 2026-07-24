@@ -2,14 +2,12 @@ import {
   bridgeHeaders,
   bridgeJson,
   bridgeOptions,
-  withBridgeHeaders,
 } from "@/agent/server/bridge-route"
 import {
   acquireBridgeStreamLease,
   listPendingBridgeRequests,
   subscribeToBridgeEvents,
 } from "@/agent/server/postgres-bridge"
-import { isAuthResponse, requireAuthenticatedRequest } from "@/lib/auth-server"
 
 export const maxDuration = 300
 export const runtime = "nodejs"
@@ -30,9 +28,6 @@ function encodeEvent(event: string, payload: unknown, id?: string) {
 }
 
 export async function GET(request: Request) {
-  const auth = await requireAuthenticatedRequest(request)
-  if (isAuthResponse(auth)) return withBridgeHeaders(request, auth)
-
   const sessionId = new URL(request.url).searchParams.get("sessionId")
   if (!sessionId) {
     return bridgeJson(
@@ -41,19 +36,19 @@ export async function GET(request: Request) {
       400
     )
   }
-  const leaseId = await acquireBridgeStreamLease(sessionId, auth.user.id)
+  const leaseId = await acquireBridgeStreamLease(sessionId)
   if (!leaseId) {
     return bridgeJson(
       request,
       {
         error: {
-          code: "PERMISSION_DENIED",
+          code: "BRIDGE_DISCONNECTED",
           message: "Bridge session is not active",
         },
         id: "unknown",
         ok: false,
       },
-      403
+      503
     )
   }
 
@@ -147,7 +142,7 @@ export async function GET(request: Request) {
     },
   })
 
-  const headers = bridgeHeaders(request)
+  const headers = bridgeHeaders()
   headers.set("content-type", "text/event-stream")
   headers.set("x-accel-buffering", "no")
   return new Response(stream, { headers })

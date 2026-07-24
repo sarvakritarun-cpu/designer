@@ -3,8 +3,7 @@ import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 
 const PUBLIC_PATH_PREFIXES = [
-  "/agent-bridge/request",
-  "/agent-bridge/session",
+  "/agent-bridge",
   "/api/auth",
   "/api/assets/cleanup",
   "/forgot-password",

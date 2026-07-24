@@ -31,31 +31,20 @@ describe("auth proxy", () => {
     ).resolves.toMatchObject({ status: 200 })
   })
 
-  it("lets public MCP and bridge compatibility routes reach their handlers", async () => {
+  it("lets every public MCP and bridge route reach its handler", async () => {
     for (const path of [
       "/mcp",
       "/health",
+      "/agent-bridge/auth",
+      "/agent-bridge/heartbeat",
       "/agent-bridge/request",
+      "/agent-bridge/response",
       "/agent-bridge/session",
+      "/agent-bridge/stream",
     ]) {
       await expect(
         proxy(new NextRequest(`https://designer.test${path}`))
       ).resolves.toMatchObject({ status: 200 })
-    }
-  })
-
-  it("keeps browser bridge routes protected", async () => {
-    for (const path of [
-      "/agent-bridge/auth",
-      "/agent-bridge/heartbeat",
-      "/agent-bridge/response",
-      "/agent-bridge/stream",
-    ]) {
-      const response = await proxy(
-        new NextRequest(`https://designer.test${path}`)
-      )
-      expect(response.status).toBeGreaterThanOrEqual(300)
-      expect(response.status).toBeLessThan(400)
     }
   })
 })

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto"
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { BridgeErrorCode } from "@workspace/agent-mcp"
 
@@ -18,13 +18,9 @@ import {
 } from "./postgres-bridge"
 
 const RUN_INTEGRATION = process.env.RUN_POSTGRES_BRIDGE_INTEGRATION === "1"
-const ownerId = `xmcp-test-user-${randomUUID()}`
-const email = `${ownerId}@example.test`
-
 async function activate(sessionId: string) {
   return activateBridgeSession({
     clientName: "postgres-integration-test",
-    ownerId,
     protocolVersion: "0.1.0",
     sessionId,
   })
@@ -41,21 +37,7 @@ async function waitForRequests(sessionId: string, count: number) {
 }
 
 describe.skipIf(!RUN_INTEGRATION)("Postgres bridge coordinator", () => {
-  beforeAll(async () => {
-    await dbClient`
-      insert into "user" (
-        id, name, email, "emailVerified", "createdAt", "updatedAt"
-      ) values (
-        ${ownerId}, 'xMCP integration test', ${email}, true, now(), now()
-      )
-    `
-  })
-
-  afterAll(async () => {
-    await dbClient`delete from "user" where id = ${ownerId}`
-  })
-
-  it("atomically replaces the active session and binds heartbeats to its owner", async () => {
+  it("atomically replaces the active public session", async () => {
     const first = `xmcp-test-session-${randomUUID()}`
     const second = `xmcp-test-session-${randomUUID()}`
     await activate(first)
@@ -65,8 +47,8 @@ describe.skipIf(!RUN_INTEGRATION)("Postgres bridge coordinator", () => {
       sessionId: second,
       state: "connected",
     })
-    await expect(touchBridgeSession(first, ownerId)).resolves.toBe(false)
-    await expect(touchBridgeSession(second, ownerId)).resolves.toBe(true)
+    await expect(touchBridgeSession(first)).resolves.toBe(false)
+    await expect(touchBridgeSession(second)).resolves.toBe(true)
   })
 
   it("correlates durable browser responses with waiting MCP calls", async () => {
@@ -82,10 +64,7 @@ describe.skipIf(!RUN_INTEGRATION)("Postgres bridge coordinator", () => {
       { id: requestId, method: "agent.integration_read" },
     ])
     await expect(
-      completeBridgeRequest(
-        { id: requestId, ok: true, result: { value: 42 } },
-        ownerId
-      )
+      completeBridgeRequest({ id: requestId, ok: true, result: { value: 42 } })
     ).resolves.toBe(true)
     await expect(result).resolves.toEqual({
       id: requestId,
@@ -107,10 +86,11 @@ describe.skipIf(!RUN_INTEGRATION)("Postgres bridge coordinator", () => {
     const requests = await waitForRequests(sessionId, 4)
     await Promise.all(
       requests.map((request) =>
-        completeBridgeRequest(
-          { id: request.id, ok: true, result: { completed: true } },
-          ownerId
-        )
+        completeBridgeRequest({
+          id: request.id,
+          ok: true,
+          result: { completed: true },
+        })
       )
     )
     const results = await Promise.all(calls)

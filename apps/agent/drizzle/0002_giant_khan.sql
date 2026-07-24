@@ -1,0 +1,1 @@
+ALTER TABLE "agent_bridge_session" ALTER COLUMN "owner_id" DROP NOT NULL;

@@ -10,17 +10,12 @@ import {
   bridgeJson,
   bridgeOptions,
   readBridgeJson,
-  withBridgeHeaders,
 } from "@/agent/server/bridge-route"
 import { touchBridgeSession } from "@/agent/server/postgres-bridge"
-import { isAuthResponse, requireAuthenticatedRequest } from "@/lib/auth-server"
 
 export const runtime = "nodejs"
 
 export async function POST(request: Request) {
-  const auth = await requireAuthenticatedRequest(request)
-  if (isAuthResponse(auth)) return withBridgeHeaders(request, auth)
-
   try {
     const message = BridgeRequestSchema.parse(await readBridgeJson(request))
     if (message.method !== "bridge.heartbeat") {
@@ -34,14 +29,15 @@ export async function POST(request: Request) {
       )
     }
     const params = BridgeHeartbeatParamsSchema.parse(message.params)
-    if (!(await touchBridgeSession(params.sessionId, auth.user.id))) {
+    if (!(await touchBridgeSession(params.sessionId))) {
       return bridgeJson(
         request,
         createBridgeErrorResponse(
           message.id,
-          "PERMISSION_DENIED",
+          "BRIDGE_DISCONNECTED",
           "Bridge session is not active"
-        )
+        ),
+        503
       )
     }
     return bridgeJson(

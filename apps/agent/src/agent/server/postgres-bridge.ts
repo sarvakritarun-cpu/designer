@@ -40,9 +40,21 @@ type RequestRow = {
 }
 
 type SessionRow = {
-  connected_at: Date
-  last_seen_at: Date
+  connected_at: Date | string
+  last_seen_at: Date | string
   session_id: string
+}
+
+export function bridgeTimestampToMs(value: Date | string) {
+  if (value instanceof Date) return value.getTime()
+
+  const hasTimeZone = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(value)
+  const normalized = value.replace(" ", "T") + (hasTimeZone ? "" : "Z")
+  const timestamp = Date.parse(normalized)
+  if (!Number.isFinite(timestamp)) {
+    throw new TypeError(`Invalid bridge timestamp: ${value}`)
+  }
+  return timestamp
 }
 
 function parseEvent(value: string): BridgeEvent | null {
@@ -154,8 +166,8 @@ export async function getActiveBridgeSummary(): Promise<BridgeSessionSummary> {
   `
   if (!active) return EmptyBridgeSessionSummary
   return {
-    connectedAt: active.connected_at.getTime(),
-    lastSeenAt: active.last_seen_at.getTime(),
+    connectedAt: bridgeTimestampToMs(active.connected_at),
+    lastSeenAt: bridgeTimestampToMs(active.last_seen_at),
     sessionId: active.session_id,
     state: "connected",
   }
@@ -163,7 +175,6 @@ export async function getActiveBridgeSummary(): Promise<BridgeSessionSummary> {
 
 export async function activateBridgeSession(input: {
   clientName: string
-  ownerId: string
   protocolVersion: string
   sessionId: string
 }) {
@@ -185,12 +196,12 @@ export async function activateBridgeSession(input: {
         active_slot, generation, connected_at, last_seen_at,
         heartbeat_deadline, created_at, updated_at
       ) values (
-        ${input.sessionId}, ${input.ownerId}, ${input.clientName},
+        ${input.sessionId}, null, ${input.clientName},
         ${input.protocolVersion}, 'active', ${ACTIVE_SLOT}, 1, now(), now(),
         now() + (${HEARTBEAT_TIMEOUT_MS} * interval '1 millisecond'), now(), now()
       )
       on conflict (session_id) do update set
-        owner_id = excluded.owner_id,
+        owner_id = null,
         client_name = excluded.client_name,
         protocol_version = excluded.protocol_version,
         status = 'active',
@@ -226,14 +237,13 @@ export async function activateBridgeSession(input: {
   }
 }
 
-export async function touchBridgeSession(sessionId: string, ownerId: string) {
+export async function touchBridgeSession(sessionId: string) {
   const rows = await dbClient`
     update agent_bridge_session
     set last_seen_at = now(),
         heartbeat_deadline = now() + (${HEARTBEAT_TIMEOUT_MS} * interval '1 millisecond'),
         updated_at = now()
     where session_id = ${sessionId}
-      and owner_id = ${ownerId}
       and active_slot = ${ACTIVE_SLOT}
       and status = 'active'
     returning session_id
@@ -241,10 +251,7 @@ export async function touchBridgeSession(sessionId: string, ownerId: string) {
   return rows.length > 0
 }
 
-export async function acquireBridgeStreamLease(
-  sessionId: string,
-  ownerId: string
-) {
+export async function acquireBridgeStreamLease(sessionId: string) {
   const leaseId = randomUUID()
   const rows = await dbClient`
     update agent_bridge_session
@@ -252,7 +259,6 @@ export async function acquireBridgeStreamLease(
         stream_lease_expires_at = now() + (${STREAM_LEASE_MS} * interval '1 millisecond'),
         updated_at = now()
     where session_id = ${sessionId}
-      and owner_id = ${ownerId}
       and active_slot = ${ACTIVE_SLOT}
       and status = 'active'
       and heartbeat_deadline > now()
@@ -278,18 +284,12 @@ export async function listPendingBridgeRequests(sessionId: string) {
   return rows.map(toBridgeRequest)
 }
 
-export async function completeBridgeRequest(
-  response: BridgeResponse,
-  ownerId: string
-) {
+export async function completeBridgeRequest(response: BridgeResponse) {
   const rows = await dbClient<{ session_id: string }[]>`
     update agent_bridge_request
     set state = 'completed', response = ${dbClient.json(response as never)},
         completed_at = now()
     where request_id = ${response.id}
-      and session_id in (
-        select session_id from agent_bridge_session where owner_id = ${ownerId}
-      )
       and state in ('pending', 'delivered')
       and expires_at > now()
     returning session_id
