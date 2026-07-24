@@ -32,21 +32,10 @@ describe("bridge route boundaries", () => {
     ).rejects.toMatchObject({ status: 413 })
   })
 
-  it("allows configured origins without reflecting arbitrary origins", () => {
-    const allowed = bridgeHeaders(
-      new Request("http://127.0.0.1/agent-bridge/session", {
-        headers: { origin: "http://127.0.0.1:3001" },
-      })
-    )
-    expect(allowed.get("access-control-allow-origin")).toBe(
-      "http://127.0.0.1:3001"
-    )
+  it("allows bridge access from every origin without credentials", () => {
+    const headers = bridgeHeaders()
 
-    const rejected = bridgeHeaders(
-      new Request("http://127.0.0.1/agent-bridge/session", {
-        headers: { origin: "https://attacker.example" },
-      })
-    )
-    expect(rejected.has("access-control-allow-origin")).toBe(false)
+    expect(headers.get("access-control-allow-origin")).toBe("*")
+    expect(headers.has("access-control-allow-credentials")).toBe(false)
   })
 })

@@ -10,17 +10,12 @@ import {
   bridgeJson,
   bridgeOptions,
   readBridgeJson,
-  withBridgeHeaders,
 } from "@/agent/server/bridge-route"
 import { activateBridgeSession } from "@/agent/server/postgres-bridge"
-import { isAuthResponse, requireAuthenticatedRequest } from "@/lib/auth-server"
 
 export const runtime = "nodejs"
 
 export async function POST(request: Request) {
-  const auth = await requireAuthenticatedRequest(request)
-  if (isAuthResponse(auth)) return withBridgeHeaders(request, auth)
-
   try {
     const message = BridgeRequestSchema.parse(await readBridgeJson(request))
     if (message.method !== "bridge.authenticate") {
@@ -36,7 +31,6 @@ export async function POST(request: Request) {
     const params = BridgeAuthenticateParamsSchema.parse(message.params)
     const result = await activateBridgeSession({
       clientName: params.clientName,
-      ownerId: auth.user.id,
       protocolVersion: params.protocolVersion,
       sessionId: params.sessionId,
     })

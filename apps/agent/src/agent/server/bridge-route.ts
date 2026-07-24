@@ -1,5 +1,3 @@
-import { getAuthTrustedOrigins } from "@/lib/auth-env"
-
 export const MAX_BRIDGE_BODY_BYTES = 1_048_576
 
 export class BridgeRouteError extends Error {
@@ -32,38 +30,24 @@ export async function readBridgeJson(request: Request): Promise<unknown> {
   }
 }
 
-export function bridgeHeaders(request: Request) {
+export function bridgeHeaders() {
   const headers = new Headers({
+    "access-control-allow-headers": "content-type",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-origin": "*",
     "cache-control": "no-store",
-    vary: "Origin",
   })
-  const origin = request.headers.get("origin")
-  if (!origin || getAuthTrustedOrigins().includes(origin)) {
-    if (origin) headers.set("access-control-allow-origin", origin)
-    headers.set("access-control-allow-credentials", "true")
-    headers.set("access-control-allow-headers", "content-type")
-    headers.set("access-control-allow-methods", "GET, POST, OPTIONS")
-  }
   return headers
 }
 
 export function bridgeJson(request: Request, body: unknown, status = 200) {
+  void request
   return Response.json(body, {
-    headers: bridgeHeaders(request),
+    headers: bridgeHeaders(),
     status,
   })
 }
 
-export function withBridgeHeaders(request: Request, response: Response) {
-  const headers = new Headers(response.headers)
-  bridgeHeaders(request).forEach((value, name) => headers.set(name, value))
-  return new Response(response.body, {
-    headers,
-    status: response.status,
-    statusText: response.statusText,
-  })
-}
-
-export function bridgeOptions(request: Request) {
-  return new Response(null, { headers: bridgeHeaders(request), status: 204 })
+export function bridgeOptions() {
+  return new Response(null, { headers: bridgeHeaders(), status: 204 })
 }

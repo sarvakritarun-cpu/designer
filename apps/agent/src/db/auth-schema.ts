@@ -85,9 +85,9 @@ export const agentBridgeSession = pgTable(
   "agent_bridge_session",
   {
     sessionId: text("session_id").primaryKey(),
-    ownerId: text("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id").references(() => user.id, {
+      onDelete: "cascade",
+    }),
     clientName: text("client_name").notNull(),
     protocolVersion: text("protocol_version").notNull(),
     status: text("status").notNull(),
