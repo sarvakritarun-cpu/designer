@@ -47,10 +47,6 @@ class AssistantErrorBoundary extends Component<
 }
 
 export function AIAssistantDock() {
-  if (process.env.NODE_ENV === "development") {
-    return null
-  }
-
   return (
     <AssistantErrorBoundary>
       <Suspense

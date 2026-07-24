@@ -2,7 +2,6 @@ import { useEffect } from "react"
 import type { Editor } from "@workspace/open-pencil-react"
 import { useTheme } from "@/components/theme-provider"
 
-import { AIAssistantDock } from "./ai/AIAssistantDock"
 import { AIGenerationProvider } from "./ai/AIGenerationContext"
 import { EditorCanvas } from "./canvas/EditorCanvas"
 import { EditorInspector } from "./inspector/EditorInspector"
@@ -54,7 +53,6 @@ export function EditorShell({
           documentTitle={documentTitle}
           onDocumentTitleCommit={onDocumentTitleCommit}
         />
-        <AIAssistantDock />
       </div>
     </AIGenerationProvider>
   )
