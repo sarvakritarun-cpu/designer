@@ -57,6 +57,14 @@ export function bridgeTimestampToMs(value: Date | string) {
   return timestamp
 }
 
+export function serializeBridgeJson(value: unknown) {
+  const serialized = JSON.stringify(value)
+  if (serialized === undefined) {
+    throw new TypeError("Bridge JSON payload is not serializable")
+  }
+  return serialized
+}
+
 function parseEvent(value: string): BridgeEvent | null {
   try {
     const parsed = JSON.parse(value) as Partial<BridgeEvent>
@@ -287,7 +295,8 @@ export async function listPendingBridgeRequests(sessionId: string) {
 export async function completeBridgeRequest(response: BridgeResponse) {
   const rows = await dbClient<{ session_id: string }[]>`
     update agent_bridge_request
-    set state = 'completed', response = ${dbClient.json(response as never)},
+    set state = 'completed',
+        response = ${serializeBridgeJson(response)}::jsonb,
         completed_at = now()
     where request_id = ${response.id}
       and state in ('pending', 'delivered')
@@ -411,8 +420,8 @@ export class PostgresBridgeCoordinator implements BridgeSessionCoordinator {
           ${
             request.params === undefined
               ? null
-              : sql.json(request.params as never)
-          },
+              : serializeBridgeJson(request.params)
+          }::jsonb,
           'pending', now() + (${BRIDGE_REQUEST_TIMEOUT_MS} * interval '1 millisecond')
         ) on conflict (request_id) do nothing
       `

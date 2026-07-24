@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { bridgeTimestampToMs } from "./postgres-bridge"
+import { bridgeTimestampToMs, serializeBridgeJson } from "./postgres-bridge"
 
 describe("bridgeTimestampToMs", () => {
   it("converts Date values and raw Postgres timestamp strings", () => {
@@ -14,6 +14,25 @@ describe("bridgeTimestampToMs", () => {
   it("rejects invalid timestamps", () => {
     expect(() => bridgeTimestampToMs("not-a-timestamp")).toThrow(
       "Invalid bridge timestamp"
+    )
+  })
+})
+
+describe("serializeBridgeJson", () => {
+  it("serializes bridge request parameters and responses before raw SQL binding", () => {
+    expect(
+      serializeBridgeJson({
+        id: "request-1",
+        result: { pages: [{ id: "page-1", name: "Cover" }] },
+      })
+    ).toBe(
+      '{"id":"request-1","result":{"pages":[{"id":"page-1","name":"Cover"}]}}'
+    )
+  })
+
+  it("rejects values that JSON cannot serialize", () => {
+    expect(() => serializeBridgeJson(undefined)).toThrow(
+      "Bridge JSON payload is not serializable"
     )
   })
 })
