@@ -4,6 +4,12 @@
   "main": ".partykit/wrangler-build/server.js",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "realtime.designer.sarvakrit.com",
+      "custom_domain": true,
+    },
+  ],
   "compatibility_date": "2026-07-25",
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": {

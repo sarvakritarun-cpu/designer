@@ -49,7 +49,7 @@ describe("PartyKit bridge configuration", () => {
   it("selects local and production PartyKit hosts", () => {
     expect(getPartyKitHost(undefined, {}, "localhost")).toBe("127.0.0.1:1999")
     expect(getPartyKitHost(undefined, { VERCEL: "1" })).toBe(
-      "realtime.sarvakrit.com"
+      "realtime.designer.sarvakrit.com"
     )
   })
 

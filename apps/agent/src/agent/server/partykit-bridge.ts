@@ -43,7 +43,7 @@ export function readPartyKitBridgeConfig(
     host: normalizeHost(
       env.PARTYKIT_HOST?.trim() ||
         env.NEXT_PUBLIC_PARTYKIT_HOST?.trim() ||
-        (env.VERCEL ? "realtime.sarvakrit.com" : DEFAULT_PARTYKIT_HOST)
+        (env.VERCEL ? "realtime.designer.sarvakrit.com" : DEFAULT_PARTYKIT_HOST)
     ),
     requestTimeoutMs:
       Number.isFinite(rawTimeout) && rawTimeout > 0

@@ -80,15 +80,15 @@ with a room-bearing URL copied from the editor:
 Production endpoints:
 
 - MCP: `https://designer.sarvakrit.com/mcp?room=<uuid-v4>`
-- PartyKit: `https://realtime.sarvakrit.com/parties/main/<uuid-v4>`
+- PartyKit: `https://realtime.designer.sarvakrit.com/parties/main/<uuid-v4>`
 - Health: `https://designer.sarvakrit.com/health`
 
 Required bridge variables:
 
 ```text
 NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT=partykit
-NEXT_PUBLIC_PARTYKIT_HOST=realtime.sarvakrit.com
-PARTYKIT_HOST=realtime.sarvakrit.com
+NEXT_PUBLIC_PARTYKIT_HOST=realtime.designer.sarvakrit.com
+PARTYKIT_HOST=realtime.designer.sarvakrit.com
 PARTYKIT_BRIDGE_SECRET=<matching PartyKit service secret>
 ```
 

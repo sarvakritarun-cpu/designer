@@ -1,7 +1,7 @@
 const LOCAL_AGENT_MCP_BRIDGE_URL = "http://127.0.0.1:7631"
 const PRODUCTION_AGENT_MCP_BRIDGE_URL = ""
 const LOCAL_PARTYKIT_HOST = "127.0.0.1:1999"
-const PRODUCTION_PARTYKIT_HOST = "realtime.sarvakrit.com"
+const PRODUCTION_PARTYKIT_HOST = "realtime.designer.sarvakrit.com"
 
 export type AgentBridgeTransport = "partykit" | "postgres"
 

@@ -20,11 +20,9 @@ Deploy the PartyKit runtime to the owned Cloudflare account:
 bun run deploy
 ```
 
-The deployment currently uses
-`designer-realtime.sarvakrit-arun.workers.dev`. To attach
-`realtime.sarvakrit.com`, first add `sarvakrit.com` as a Cloudflare DNS zone,
-point the registrar nameservers at Cloudflare, and replace `workers_dev` in
-`wrangler.jsonc` with a custom-domain route.
+The production deployment uses the Worker custom domain
+`realtime.designer.sarvakrit.com`. The `routes` entry in `wrangler.jsonc`
+provisions the managed DNS record and certificate through Cloudflare.
 
 ## 2. Configure Vercel
 
@@ -32,8 +30,8 @@ Set these variables on preview first:
 
 ```text
 NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT=partykit
-NEXT_PUBLIC_PARTYKIT_HOST=designer-realtime.sarvakrit-arun.workers.dev
-PARTYKIT_HOST=designer-realtime.sarvakrit-arun.workers.dev
+NEXT_PUBLIC_PARTYKIT_HOST=realtime.designer.sarvakrit.com
+PARTYKIT_HOST=realtime.designer.sarvakrit.com
 PARTYKIT_BRIDGE_SECRET=<same PartyKit secret>
 ```
 
