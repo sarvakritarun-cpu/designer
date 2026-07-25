@@ -14,10 +14,12 @@ export const LEGACY_TITLE_STORAGE_KEY = "open-pencil.document-title"
 
 export interface ReadyDocumentSession {
   editor: ReturnType<typeof createAppEditor>
-  title: string
-  store: DocumentStore | null
   initialDirty: boolean
   preservePrevious: boolean
+  roomId: string
+  roomIsEphemeral: boolean
+  store: DocumentStore | null
+  title: string
 }
 
 export interface RecoveryCandidate {
@@ -29,6 +31,7 @@ export interface DocumentRecovery {
   current: unknown | null
   previous: RecoveryCandidate | null
   reason: Error
+  roomId: string
 }
 
 export type DocumentLoadResult =
@@ -43,6 +46,7 @@ function readyFromDocument(
   document: StoredDocumentV1,
   graph: SceneGraph,
   store: DocumentStore,
+  roomId: string,
   options: { initialDirty?: boolean; preservePrevious?: boolean } = {}
 ): ReadyDocumentSession {
   const sanitizedFonts = sanitizeUnsupportedAgentFonts(graph) > 0
@@ -58,6 +62,8 @@ function readyFromDocument(
     store,
     initialDirty: Boolean(options.initialDirty || sanitizedFonts),
     preservePrevious: options.preservePrevious ?? false,
+    roomId,
+    roomIsEphemeral: false,
   }
 }
 
@@ -79,6 +85,7 @@ async function validPrevious(
 export async function loadDocumentSession(
   store: DocumentStore
 ): Promise<DocumentLoadResult> {
+  const roomId = await store.getOrCreateBridgeRoomId()
   const generations = await store.loadGenerations()
   if (!generations.current && !generations.previous) {
     const title = legacyTitle()
@@ -92,6 +99,8 @@ export async function loadDocumentSession(
         store,
         initialDirty: false,
         preservePrevious: false,
+        roomId,
+        roomIsEphemeral: false,
       },
     }
   }
@@ -101,7 +110,7 @@ export async function loadDocumentSession(
       const graph = await parseStoredDocument(generations.current)
       return {
         kind: "ready",
-        session: readyFromDocument(generations.current, graph, store),
+        session: readyFromDocument(generations.current, graph, store, roomId),
       }
     } catch (error) {
       return {
@@ -113,6 +122,7 @@ export async function loadDocumentSession(
             error instanceof Error
               ? error
               : new Error("The current autosave could not be restored"),
+          roomId,
         },
       }
     }
@@ -126,15 +136,17 @@ export async function loadDocumentSession(
       reason: new Error(
         "The current autosave has an unsupported or invalid format"
       ),
+      roomId,
     },
   }
 }
 
 export function restorePreviousSession(
   candidate: RecoveryCandidate,
-  store: DocumentStore
+  store: DocumentStore,
+  roomId: string
 ): ReadyDocumentSession {
-  return readyFromDocument(candidate.document, candidate.graph, store, {
+  return readyFromDocument(candidate.document, candidate.graph, store, roomId, {
     initialDirty: true,
     preservePrevious: true,
   })
@@ -147,11 +159,14 @@ export function createUnsavedSession(): ReadyDocumentSession {
     store: null,
     initialDirty: false,
     preservePrevious: false,
+    roomId: crypto.randomUUID(),
+    roomIsEphemeral: true,
   }
 }
 
 export function createEmptyStoredSession(
-  store: DocumentStore
+  store: DocumentStore,
+  roomId: string
 ): ReadyDocumentSession {
   return {
     editor: createAppEditor(),
@@ -159,6 +174,8 @@ export function createEmptyStoredSession(
     store,
     initialDirty: false,
     preservePrevious: false,
+    roomId,
+    roomIsEphemeral: false,
   }
 }
 

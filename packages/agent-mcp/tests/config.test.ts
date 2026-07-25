@@ -13,7 +13,7 @@ import { readAgentMcpConfig } from "../src/config/env"
 describe("agent MCP config", () => {
   it("exports stable defaults", () => {
     expect(AGENT_MCP_SERVER_NAME).toBe("designer-agent-mcp")
-    expect(AGENT_MCP_PROTOCOL_VERSION).toBe("0.1.0")
+    expect(AGENT_MCP_PROTOCOL_VERSION).toBe("0.2.0")
     expect(DEFAULT_BRIDGE_HOST).toBe("127.0.0.1")
     expect(DEFAULT_BRIDGE_PORT).toBe(7631)
     expect(DEFAULT_HEARTBEAT_INTERVAL_MS).toBe(5_000)

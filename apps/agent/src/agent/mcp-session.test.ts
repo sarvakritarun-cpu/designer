@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import { getAgentMcpBridgeUrl } from "./mcp-session"
+import {
+  createRoomMcpUrl,
+  getAgentBridgeTransport,
+  getPartyKitHost,
+} from "./mcp-session"
 
 describe("getAgentMcpBridgeUrl", () => {
   it("uses the local bridge by default", () => {
@@ -31,6 +36,31 @@ describe("getAgentMcpBridgeUrl", () => {
   it("normalizes the configured bridge origin", () => {
     expect(getAgentMcpBridgeUrl(" https://designer.sarvakrit.com ", {})).toBe(
       "https://designer.sarvakrit.com"
+    )
+  })
+})
+
+describe("PartyKit bridge configuration", () => {
+  it("defaults to the rollback-safe Postgres transport", () => {
+    expect(getAgentBridgeTransport(undefined)).toBe("postgres")
+    expect(getAgentBridgeTransport("partykit")).toBe("partykit")
+  })
+
+  it("selects local and production PartyKit hosts", () => {
+    expect(getPartyKitHost(undefined, {}, "localhost")).toBe("127.0.0.1:1999")
+    expect(getPartyKitHost(undefined, { VERCEL: "1" })).toBe(
+      "realtime.sarvakrit.com"
+    )
+  })
+
+  it("creates a room-scoped MCP URL", () => {
+    expect(
+      createRoomMcpUrl(
+        "https://designer.sarvakrit.com",
+        "9dc029ce-d777-4cc4-ac72-e732fff3798a"
+      )
+    ).toBe(
+      "https://designer.sarvakrit.com/mcp?room=9dc029ce-d777-4cc4-ac72-e732fff3798a"
     )
   })
 })

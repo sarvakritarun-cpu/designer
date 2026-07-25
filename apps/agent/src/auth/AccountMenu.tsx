@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronDown, LogOut } from "lucide-react"
+import { Check, ChevronDown, Copy, LogOut } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +10,9 @@ import {
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
 
+import { AgentConnectionStatus } from "@/agent/AgentConnectionStatus"
 import { authClient } from "@/lib/auth-client"
+import { useAgentBridgeStatus } from "@/agent/context"
 
 import { useAuthenticatedUser } from "./AuthenticatedUserContext"
 
@@ -19,6 +21,8 @@ export function AccountMenu() {
   const user = useAuthenticatedUser()
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [pending, setPending] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const bridge = useAgentBridgeStatus()
   const displayName = user.name.trim() || user.email
   const avatarInitial = displayName.charAt(0).toLocaleUpperCase()
   const showAvatarImage = Boolean(user.image) && !avatarFailed
@@ -28,6 +32,13 @@ export function AccountMenu() {
     await authClient.signOut()
     router.push("/sign-in")
     router.refresh()
+  }
+
+  async function handleCopyMcpUrl() {
+    if (!bridge?.mcpUrl) return
+    await navigator.clipboard.writeText(bridge.mcpUrl)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 2_000)
   }
 
   return (
@@ -52,6 +63,7 @@ export function AccountMenu() {
               avatarInitial
             )}
           </span>
+          <AgentConnectionStatus compact />
           <ChevronDown className="size-4 shrink-0 text-editor-text-muted" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -60,6 +72,18 @@ export function AccountMenu() {
           data-testid="account-menu"
           sideOffset={8}
         >
+          <DropdownMenuItem
+            disabled={!bridge?.mcpUrl}
+            onClick={() => void handleCopyMcpUrl()}
+          >
+            {copied ? <Check /> : <Copy />}
+            {copied ? "MCP URL copied" : "Copy MCP URL"}
+          </DropdownMenuItem>
+          {bridge?.roomIsEphemeral && (
+            <p className="px-2 py-1.5 text-xs text-editor-text-muted">
+              This URL expires when this tab closes.
+            </p>
+          )}
           <DropdownMenuItem
             disabled={pending}
             onClick={handleSignOut}

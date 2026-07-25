@@ -1,6 +1,10 @@
 import { xmcpHandler } from "@xmcp/adapter"
 
-import { enforceMcpRateLimit } from "@/agent/server/postgres-bridge"
+import {
+  parseMcpRoomId,
+  runWithMcpRequestContext,
+} from "@/agent/server/mcp-request-context"
+import { enforceMcpRateLimit } from "@/agent/server/mcp-rate-limit"
 
 export const maxDuration = 30
 export const runtime = "nodejs"
@@ -43,7 +47,7 @@ async function inspectRequest(request: Request) {
   }
 }
 
-async function handle(request: Request) {
+async function handleRequest(request: Request) {
   const inspection = await inspectRequest(request)
   if (inspection.tooLarge) {
     return noStore(
@@ -83,6 +87,12 @@ async function handle(request: Request) {
   }
 
   return noStore(await xmcpHandler(request))
+}
+
+function handle(request: Request) {
+  return runWithMcpRequestContext({ roomId: parseMcpRoomId(request) }, () =>
+    handleRequest(request)
+  )
 }
 
 export const GET = handle

@@ -1,26 +1,18 @@
-export type AgentBridgeRequest = {
-  id: string
-  method: string
-  params?: unknown
-}
+import {
+  BridgeRequestSchema,
+  BridgeResponseSchema,
+  createBridgeErrorResponse,
+  createBridgeSuccessResponse,
+  type BridgeErrorResponse,
+  type BridgeRequest,
+  type BridgeResponse,
+  type BridgeSuccessResponse,
+} from "@workspace/agent-contracts"
 
-export type AgentBridgeSuccessResponse = {
-  id: string
-  ok: true
-  result: unknown
-}
-
-export type AgentBridgeErrorResponse = {
-  error: {
-    code: string
-    message: string
-  }
-  id: string
-  ok: false
-}
-
-export type AgentBridgeResponse =
-  AgentBridgeSuccessResponse | AgentBridgeErrorResponse
+export type AgentBridgeRequest = BridgeRequest
+export type AgentBridgeSuccessResponse = BridgeSuccessResponse
+export type AgentBridgeErrorResponse = BridgeErrorResponse
+export type AgentBridgeResponse = BridgeResponse
 
 export type AgentBridgeAuthenticateResult = {
   heartbeatIntervalMs: number
@@ -30,23 +22,13 @@ export type AgentBridgeAuthenticateResult = {
 export function isAgentBridgeResponse(
   value: unknown
 ): value is AgentBridgeResponse {
-  if (!value || typeof value !== "object") {
-    return false
-  }
-
-  const response = value as Partial<AgentBridgeResponse>
-  return typeof response.id === "string" && typeof response.ok === "boolean"
+  return BridgeResponseSchema.safeParse(value).success
 }
 
 export function isAgentBridgeRequest(
   value: unknown
 ): value is AgentBridgeRequest {
-  if (!value || typeof value !== "object") {
-    return false
-  }
-
-  const request = value as Partial<AgentBridgeRequest>
-  return typeof request.id === "string" && typeof request.method === "string"
+  return BridgeRequestSchema.safeParse(value).success
 }
 
 export function isAuthenticateResult(
@@ -67,7 +49,7 @@ export function createAgentBridgeSuccessResponse(
   id: string,
   result: unknown
 ): AgentBridgeSuccessResponse {
-  return { id, ok: true, result }
+  return createBridgeSuccessResponse(id, result)
 }
 
 export function createAgentBridgeErrorResponse(
@@ -75,5 +57,5 @@ export function createAgentBridgeErrorResponse(
   code: string,
   message: string
 ): AgentBridgeErrorResponse {
-  return { error: { code, message }, id, ok: false }
+  return createBridgeErrorResponse(id, code, message)
 }

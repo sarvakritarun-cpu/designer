@@ -89,6 +89,8 @@ export type AgentMcpToolName = (typeof AGENT_MCP_TOOL_NAMES)[number]
 
 export type AgentMcpServerOptions = {
   bridgeAuthConfigured?: boolean
+  bridgeRoomId?: string | null
+  bridgeTransport?: "partykit" | "postgres"
   config?: AgentMcpConfig
   sessions?: BridgeSessionCoordinator
 }
@@ -275,7 +277,11 @@ async function forwardReadTool(
 export function getServerInfo(
   config = readAgentMcpConfig(),
   sessions?: BridgeSessionCoordinator,
-  bridgeAuthConfigured = false
+  bridgeAuthConfigured = false,
+  bridgeMetadata: {
+    roomId?: string | null
+    transport?: "partykit" | "postgres"
+  } = {}
 ): ServerInfo {
   const sessionSummary = sessions?.getSummary() ?? EmptyBridgeSessionSummary
 
@@ -287,6 +293,8 @@ export function getServerInfo(
     bridgeHost: config.bridgeHost,
     bridgeLastSeenAt: sessionSummary.lastSeenAt,
     bridgePort: config.bridgePort,
+    bridgeRoomId: bridgeMetadata.roomId ?? null,
+    bridgeTransport: bridgeMetadata.transport ?? "postgres",
     protocolVersion: AGENT_MCP_PROTOCOL_VERSION,
     requestTimeoutMs: config.requestTimeoutMs,
     serverName: AGENT_MCP_SERVER_NAME,
@@ -368,6 +376,8 @@ export function createAgentMcpToolCatalog(
         bridgeHost: z.string(),
         bridgeLastSeenAt: z.number().nullable(),
         bridgePort: z.number(),
+        bridgeRoomId: z.string().uuid().nullable(),
+        bridgeTransport: z.enum(["partykit", "postgres"]),
         protocolVersion: z.string(),
         requestTimeoutMs: z.number(),
         serverName: z.string(),
@@ -375,7 +385,10 @@ export function createAgentMcpToolCatalog(
     },
     async () =>
       toToolResult(
-        getServerInfo(config, sessions, options.bridgeAuthConfigured ?? false)
+        getServerInfo(config, sessions, options.bridgeAuthConfigured ?? false, {
+          roomId: options.bridgeRoomId,
+          transport: options.bridgeTransport,
+        })
       )
   )
 

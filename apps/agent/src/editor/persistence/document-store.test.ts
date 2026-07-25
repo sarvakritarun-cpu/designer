@@ -74,6 +74,19 @@ describe("IndexedDbDocumentStore", () => {
     })
   })
 
+  it("persists one bridge room per local document and resets it on clear", async () => {
+    const store = new IndexedDbDocumentStore()
+    const first = await store.getOrCreateBridgeRoomId()
+
+    await expect(
+      new IndexedDbDocumentStore().getOrCreateBridgeRoomId()
+    ).resolves.toBe(first)
+
+    await store.clear()
+    const replacement = await store.getOrCreateBridgeRoomId()
+    expect(replacement).not.toBe(first)
+  })
+
   it("persists downloaded font data across store instances", async () => {
     const store = new IndexedDbDocumentStore()
     const bytes = Uint8Array.from([1, 2, 3, 4]).buffer

@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "designer-realtime",
+  "main": ".partykit/wrangler-build/server.js",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-07-25",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PARTYKIT_DURABLE",
+        "class_name": "PartyKitDurable",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PartyKitDurable"],
+    },
+  ],
+  "vars": {
+    "pkvar-PARTYKIT_ALLOWED_ORIGINS": "https://designer.sarvakrit.com,*.vercel.app,http://127.0.0.1:3001,http://localhost:3001",
+  },
+  "observability": {
+    "enabled": true,
+  },
+}

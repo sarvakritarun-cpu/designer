@@ -1,9 +1,10 @@
 import type { DownloadedFontCache } from "@open-pencil/core/text"
 
 export const DOCUMENT_DB_NAME = "designer-editor"
-export const DOCUMENT_DB_VERSION = 2
+export const DOCUMENT_DB_VERSION = 3
 export const DOCUMENT_STORE_NAME = "documents"
 export const FONT_ASSET_STORE_NAME = "font-assets"
+export const BRIDGE_CONFIG_STORE_NAME = "bridge-config"
 
 const FONT_CACHE_MAX_BYTES = 64 * 1024 * 1024
 const FONT_CACHE_MAX_ENTRIES = 128
@@ -49,6 +50,7 @@ export interface SaveDocumentOptions {
 
 export interface DocumentStore {
   loadGenerations(): Promise<DocumentGenerations>
+  getOrCreateBridgeRoomId(): Promise<string>
   save(
     document: Omit<StoredDocumentV1, "slot">,
     options?: SaveDocumentOptions
@@ -101,6 +103,11 @@ function openDatabase(): Promise<IDBDatabase> {
           keyPath: "key",
         })
         fontStore.createIndex("lastUsedAt", "lastUsedAt")
+      }
+      if (!database.objectStoreNames.contains(BRIDGE_CONFIG_STORE_NAME)) {
+        database.createObjectStore(BRIDGE_CONFIG_STORE_NAME, {
+          keyPath: "key",
+        })
       }
     })
     request.addEventListener(
@@ -170,6 +177,30 @@ export class IndexedDbDocumentStore
     }
   }
 
+  async getOrCreateBridgeRoomId(): Promise<string> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(
+      BRIDGE_CONFIG_STORE_NAME,
+      "readwrite"
+    )
+    const store = transaction.objectStore(BRIDGE_CONFIG_STORE_NAME)
+    const existing = await requestResult<{ key: string; roomId: string }>(
+      store.get("current")
+    )
+    const roomId =
+      typeof existing?.roomId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        existing.roomId
+      )
+        ? existing.roomId
+        : crypto.randomUUID()
+    if (existing?.roomId !== roomId) {
+      store.put({ key: "current", roomId })
+    }
+    await transactionComplete(transaction)
+    return roomId
+  }
+
   async save(
     document: Omit<StoredDocumentV1, "slot">,
     options: SaveDocumentOptions = {}
@@ -190,8 +221,12 @@ export class IndexedDbDocumentStore
 
   async clear(): Promise<void> {
     const database = await this.getDatabase()
-    const transaction = database.transaction(DOCUMENT_STORE_NAME, "readwrite")
+    const transaction = database.transaction(
+      [DOCUMENT_STORE_NAME, BRIDGE_CONFIG_STORE_NAME],
+      "readwrite"
+    )
     transaction.objectStore(DOCUMENT_STORE_NAME).clear()
+    transaction.objectStore(BRIDGE_CONFIG_STORE_NAME).clear()
     await transactionComplete(transaction)
   }
 

@@ -2,6 +2,12 @@
 import { useEffect, useMemo, useState } from "react"
 
 import type { Editor } from "@open-pencil/core/editor"
+import {
+  AGENT_BRIDGE_PROTOCOL_VERSION,
+  BridgeServerMessageSchema,
+  type BridgeResponse,
+} from "@workspace/agent-contracts"
+import PartySocket from "partysocket"
 
 import {
   createAgentBridgeErrorResponse,
@@ -18,6 +24,8 @@ export type AgentBridgeStatus =
   | "connecting"
   | "authenticating"
   | "connected"
+  | "reconnecting"
+  | "replaced"
   | "disconnected"
   | "error"
 
@@ -31,13 +39,16 @@ export type AgentBridgeState = {
 export type AgentBridgeOptions = {
   clientName?: string
   enabled?: boolean
+  partykitHost?: string | null
   protocolVersion?: string
   reconnect?: boolean
+  roomId?: string | null
   sessionId?: string
+  transport?: "partykit" | "postgres"
   url?: string | null
 }
 
-const DEFAULT_PROTOCOL_VERSION = "0.1.0"
+const DEFAULT_PROTOCOL_VERSION = AGENT_BRIDGE_PROTOCOL_VERSION
 const DEFAULT_RECONNECT_DELAYS = [250, 500, 1_000, 2_000, 5_000] as const
 const MAX_CACHED_RESPONSES = 256
 
@@ -91,7 +102,7 @@ async function postBridgeMessage(url: string, path: string, message: unknown) {
   return response.json()
 }
 
-export function useAgentBridge(
+function useLegacyAgentBridge(
   editor: Editor,
   options: AgentBridgeOptions = {}
 ): AgentBridgeState {
@@ -461,4 +472,240 @@ export function useAgentBridge(
   ])
 
   return state.sessionId === sessionId ? state : { ...state, sessionId }
+}
+
+function usePartyKitAgentBridge(
+  editor: Editor,
+  options: AgentBridgeOptions = {}
+): AgentBridgeState {
+  const sessionId = useMemo(
+    () => options.sessionId ?? createSessionId(),
+    [options.sessionId]
+  )
+  const [state, setState] = useState<AgentBridgeState>({
+    connectedAt: null,
+    error: null,
+    sessionId,
+    status: "disabled",
+  })
+
+  useEffect(() => {
+    const enabled = options.enabled ?? true
+    const host = options.partykitHost?.trim()
+    const roomId = options.roomId?.trim()
+    const clientName = options.clientName ?? "open-pencil-react"
+    const protocolVersion = options.protocolVersion ?? DEFAULT_PROTOCOL_VERSION
+
+    if (!enabled) {
+      setState({
+        connectedAt: null,
+        error: null,
+        sessionId,
+        status: "disabled",
+      })
+      return undefined
+    }
+    if (!host || !roomId) {
+      setState(
+        toErrorState(
+          !host
+            ? "PartyKit host is not configured."
+            : "Editor room is not configured.",
+          sessionId
+        )
+      )
+      return undefined
+    }
+
+    let stopped = false
+    let accepted = false
+    const responseCache = new Map<string, BridgeResponse>()
+    const inFlightResponses = new Map<string, Promise<BridgeResponse>>()
+    const socket = new PartySocket({
+      host,
+      id: sessionId,
+      party: "main",
+      query: {
+        clientName,
+        protocolVersion,
+        sessionId,
+      },
+      room: roomId,
+    })
+
+    const sendResponse = (response: BridgeResponse) => {
+      if (stopped || !accepted || socket.readyState !== WebSocket.OPEN) return
+      socket.send(
+        JSON.stringify({
+          response,
+          type: "bridge.response",
+        })
+      )
+    }
+
+    const handleRequest = (request: {
+      id: string
+      method: string
+      params?: unknown
+    }) => {
+      const cached = responseCache.get(request.id)
+      if (cached) {
+        sendResponse(cached)
+        return
+      }
+      const inFlight = inFlightResponses.get(request.id)
+      if (inFlight) {
+        void inFlight.then(sendResponse)
+        return
+      }
+
+      const execution = Promise.resolve()
+        .then(() => handleAgentRequest(editor, request))
+        .catch((error) =>
+          createAgentBridgeErrorResponse(
+            request.id,
+            "HANDLER_FAILED",
+            error instanceof Error ? error.message : String(error)
+          )
+        )
+      inFlightResponses.set(request.id, execution)
+      void execution.then((response) => {
+        inFlightResponses.delete(request.id)
+        responseCache.delete(request.id)
+        responseCache.set(request.id, response)
+        while (responseCache.size > MAX_CACHED_RESPONSES) {
+          const oldest = responseCache.keys().next().value
+          if (typeof oldest !== "string") break
+          responseCache.delete(oldest)
+        }
+        sendResponse(response)
+      })
+    }
+
+    socket.addEventListener("open", () => {
+      if (stopped) return
+      accepted = false
+      setState({
+        connectedAt: null,
+        error: null,
+        sessionId,
+        status: "connecting",
+      })
+    })
+    socket.addEventListener("message", (event) => {
+      if (stopped || typeof event.data !== "string") return
+      let payload: unknown
+      try {
+        payload = JSON.parse(event.data) as unknown
+      } catch {
+        setState(
+          toErrorState("PartyKit returned invalid bridge JSON.", sessionId)
+        )
+        return
+      }
+      const parsed = BridgeServerMessageSchema.safeParse(payload)
+      if (!parsed.success) {
+        setState(
+          toErrorState(
+            "PartyKit returned an invalid bridge message.",
+            sessionId
+          )
+        )
+        return
+      }
+
+      if (parsed.data.type === "bridge.ready") {
+        if (
+          parsed.data.roomId !== roomId ||
+          parsed.data.sessionId !== sessionId
+        ) {
+          socket.close(4002, "INVALID_READY")
+          setState(
+            toErrorState("PartyKit acknowledged the wrong room.", sessionId)
+          )
+          return
+        }
+        accepted = true
+        setState({
+          connectedAt: Date.now(),
+          error: null,
+          sessionId,
+          status: "connected",
+        })
+        return
+      }
+      if (parsed.data.type === "bridge.replaced") {
+        accepted = false
+        socket.close(4000, "SESSION_REPLACED")
+        setState({
+          connectedAt: null,
+          error: "Agent bridge session was replaced by a newer client.",
+          sessionId,
+          status: "replaced",
+        })
+        return
+      }
+      handleRequest(parsed.data.request)
+    })
+    socket.addEventListener("close", (event) => {
+      if (stopped || event.code === 4000) return
+      accepted = false
+      setState({
+        connectedAt: null,
+        error: null,
+        sessionId,
+        status: "reconnecting",
+      })
+    })
+    socket.addEventListener("error", () => {
+      if (stopped) return
+      accepted = false
+      setState({
+        connectedAt: null,
+        error: "PartyKit connection failed. Retrying…",
+        sessionId,
+        status: "reconnecting",
+      })
+    })
+
+    setState({
+      connectedAt: null,
+      error: null,
+      sessionId,
+      status: "connecting",
+    })
+
+    return () => {
+      stopped = true
+      accepted = false
+      socket.close()
+    }
+  }, [
+    editor,
+    options.clientName,
+    options.enabled,
+    options.partykitHost,
+    options.protocolVersion,
+    options.roomId,
+    sessionId,
+  ])
+
+  return state
+}
+
+export function useAgentBridge(
+  editor: Editor,
+  options: AgentBridgeOptions = {}
+): AgentBridgeState {
+  const transport = options.transport ?? "postgres"
+  const legacyState = useLegacyAgentBridge(editor, {
+    ...options,
+    enabled: (options.enabled ?? true) && transport === "postgres",
+  })
+  const partyKitState = usePartyKitAgentBridge(editor, {
+    ...options,
+    enabled: (options.enabled ?? true) && transport === "partykit",
+  })
+
+  return transport === "partykit" ? partyKitState : legacyState
 }
