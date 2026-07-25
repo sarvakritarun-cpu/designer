@@ -45,7 +45,8 @@ bun --cwd apps/agent run ai:smoke
 The smoke command streams a response from `moonshotai/kimi-k3`, then prints token
 usage and the finish reason.
 
-Start the Next app, Eve service, and Designer MCP server together:
+Start the Next app, Eve service, Designer MCP server, and PartyKit realtime
+bridge together:
 
 ```bash
 bun run dev
@@ -54,11 +55,12 @@ bun run dev
 Open `http://127.0.0.1:3001`. Wait until the assistant header says **Agent
 connected**, then submit a design prompt. The services use these defaults:
 
-| Service        | Address                     |
-| -------------- | --------------------------- |
-| Next.js app    | `http://127.0.0.1:3001`     |
-| Designer MCP   | `http://127.0.0.1:7631/mcp` |
-| Browser bridge | `http://127.0.0.1:7631`     |
+| Service       | Address                     |
+| ------------- | --------------------------- |
+| Next.js app   | `http://127.0.0.1:3001`     |
+| Designer MCP  | `http://127.0.0.1:7631/mcp` |
+| Legacy bridge | `http://127.0.0.1:7631`     |
+| PartyKit      | `http://127.0.0.1:1999`     |
 
 The browser calls `/api/agent/eve/v1/*`. A streaming Next.js route forwards
 that stable browser contract to Eve's `/eve/v1/*` service routes without a
@@ -137,15 +139,15 @@ RECRAFT_API_KEY=<vector artwork generation tool>
 ```
 
 `BETTER_AUTH_URL`, `DESIGNER_MCP_URL`, `DESIGNER_ALLOWED_ORIGINS`, and
-`NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` remain supported as advanced overrides. The
-default local MCP/bridge target is `127.0.0.1:7631`; Vercel production defaults
-to `https://designer.sarvakrit.com`. Feature-flag env vars are not used;
-`AI_GATEWAY_MODEL` is validated deployment configuration, while assistant UI,
-bridge connection, and image attachments are normal app behavior.
+`NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL` remain supported as advanced overrides. Set
+`NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT=partykit` to use the room-scoped realtime
+bridge; `postgres` remains the rollback default during migration. PartyKit uses
+`NEXT_PUBLIC_PARTYKIT_HOST`, `PARTYKIT_HOST`, and the server-only
+`PARTYKIT_BRIDGE_SECRET`.
 
 `DATABASE_URL` may use the normal pooled application endpoint.
-`DATABASE_DIRECT_URL` must target the same database through a connection that
-supports session-level Postgres `LISTEN/NOTIFY`.
+`DATABASE_DIRECT_URL` is needed only while the legacy Postgres bridge remains
+available for rollback. MCP rate limiting continues to use `DATABASE_URL`.
 
 Bridge housekeeping is coordinated through Postgres and runs at most once per
 15 minutes during normal MCP or editor activity; it does not require Vercel
@@ -157,8 +159,8 @@ Deploy from the repository root:
 vercel deploy --prod
 ```
 
-Follow the ordered database, preview, cutover, soak, and rollback procedure in
-[apps/agent/MCP_MIGRATION.md](apps/agent/MCP_MIGRATION.md).
+Follow the PartyKit preview, cutover, soak, and rollback procedure in
+[apps/agent/PARTYKIT_MIGRATION.md](apps/agent/PARTYKIT_MIGRATION.md).
 
 ## Deployment boundary
 

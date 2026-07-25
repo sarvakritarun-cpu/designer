@@ -3,6 +3,7 @@ import { fontManager } from "@open-pencil/core/text"
 
 import { OpenPencilProvider, type Editor } from "@workspace/open-pencil-react"
 import { AgentBridgeProvider } from "@/agent/AgentBridgeProvider"
+import { AccountMenu } from "@/auth/AccountMenu"
 import { EditorApp } from "@/editor/EditorApp"
 import { CanvasSkeleton } from "@/editor/canvas/EditorCanvas"
 import { setEditorDocumentTitle } from "@/editor/create-editor"
@@ -81,12 +82,17 @@ function EditorSession({ session }: { session: ReadyDocumentSession }) {
 
   return (
     <OpenPencilProvider editor={session.editor}>
-      <AgentBridgeProvider editor={session.editor}>
+      <AgentBridgeProvider
+        editor={session.editor}
+        roomId={session.roomId}
+        roomIsEphemeral={session.roomIsEphemeral}
+      >
         <EditorApp
           documentTitle={title}
           editor={session.editor}
           onDocumentTitleCommit={handleDocumentTitleCommit}
         />
+        <AccountMenu />
       </AgentBridgeProvider>
     </OpenPencilProvider>
   )
@@ -195,7 +201,8 @@ export function App() {
             kind: "ready",
             session: restorePreviousSession(
               state.recovery.previous,
-              state.store
+              state.store,
+              state.recovery.roomId
             ),
           })
         }}
@@ -210,10 +217,11 @@ export function App() {
           if (!confirmed) return
           void state.store
             .clear()
-            .then(() => {
+            .then(() => state.store.getOrCreateBridgeRoomId())
+            .then((roomId) => {
               setState({
                 kind: "ready",
-                session: createEmptyStoredSession(state.store),
+                session: createEmptyStoredSession(state.store, roomId),
               })
             })
             .catch((error) => {

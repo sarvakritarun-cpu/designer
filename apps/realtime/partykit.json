@@ -1,0 +1,8 @@
+{
+  "$schema": "https://www.partykit.io/schema.json",
+  "name": "designer-realtime",
+  "main": "src/server.ts",
+  "port": 1999,
+  "persist": ".partykit/state",
+  "compatibilityDate": "2026-07-25"
+}

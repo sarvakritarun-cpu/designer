@@ -4,8 +4,8 @@
 
 The package provides the shared 37-tool catalog plus stdio and local HTTP
 compatibility launchers. Production HTTP is served by xMCP from the Designer
-Next.js deployment, while the browser bridge coordinates one active editor
-session through Postgres.
+Next.js deployment. The selected browser transport is either the room-scoped
+PartyKit WebSocket bridge or the temporary PostgreSQL/SSE rollback bridge.
 
 ## Architecture
 
@@ -14,13 +14,13 @@ Codex / Claude / Cursor
         |
         | MCP stdio or streamable HTTP
         v
-Agent MCP catalog (xMCP or stdio)
+Agent MCP catalog (xMCP)
         |
-        | HTTP: /agent-bridge/*
+        | authenticated HTTP to one room
         v
-Browser Bridge Endpoint (Next.js + Postgres, or local launcher)
+PartyKit room (one local design)
         |
-        | SSE events + HTTP POST handoff
+        | bidirectional WebSocket
         v
 React editor tab (useAgentBridge)
         |
@@ -29,7 +29,7 @@ React editor tab (useAgentBridge)
 OpenPencil editor model
 ```
 
-## Local endpoints
+## Legacy local endpoints
 
 The HTTP bridge exposes:
 
@@ -72,32 +72,29 @@ Defaults:
 - Heartbeat env: `AGENT_MCP_HEARTBEAT_INTERVAL_MS`
 - Request timeout env: `AGENT_MCP_REQUEST_TIMEOUT_MS`
 
-## Vercel deployment
+## Production deployment
 
-The public Streamable HTTP MCP endpoint and authenticated browser SSE bridge are
-served by `apps/agent`. xMCP provides the Next.js adapter and Postgres stores
-durable sessions, requests, responses, concurrency limits, and rate limits.
+The public Streamable HTTP MCP endpoint is served by `apps/agent`. Configure it
+with a room-bearing URL copied from the editor:
 
 Production endpoints:
 
-- MCP: `https://designer.sarvakrit.com/mcp`
-- Browser bridge: `https://designer.sarvakrit.com/agent-bridge/*`
+- MCP: `https://designer.sarvakrit.com/mcp?room=<uuid-v4>`
+- PartyKit: `https://realtime.sarvakrit.com/parties/main/<uuid-v4>`
 - Health: `https://designer.sarvakrit.com/health`
 
-Required database variables:
+Required bridge variables:
 
 ```text
-DATABASE_URL=<pooled or ordinary application connection>
-DATABASE_DIRECT_URL=<same database using a direct session connection>
-# Or, on Vercel Postgres:
-DATABASE_URL_UNPOOLED=<same database using an unpooled connection>
+NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT=partykit
+NEXT_PUBLIC_PARTYKIT_HOST=realtime.sarvakrit.com
+PARTYKIT_HOST=realtime.sarvakrit.com
+PARTYKIT_BRIDGE_SECRET=<matching PartyKit service secret>
 ```
 
-`DATABASE_DIRECT_URL` must support session-level `LISTEN/NOTIFY`. When it is
-unset, the Vercel-provided `DATABASE_URL_UNPOOLED` variable is used. Browser auth,
-heartbeat, response, and stream routes require the existing Better Auth session.
-The MCP endpoint, compatibility request route, health, and session status remain
-public during the beta.
+The PartyKit browser connection is public in v1 and uses an opaque room UUID as
+a capability. Only xMCP can submit HTTP commands because it supplies the
+server-only service secret.
 
 After applying the migration to a dedicated test database, run the live
 coordinator suite with:

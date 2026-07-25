@@ -8,7 +8,7 @@ export {
 } from "./config/constants"
 export { readAgentMcpConfig, type AgentMcpConfig } from "./config/env"
 export { BridgeErrorCode } from "./bridge/errors"
-export type { BridgeErrorCode as BridgeErrorCodeValue } from "./bridge/errors"
+export type { BridgeErrorCodeValue } from "./bridge/errors"
 export {
   EmptyBridgeSessionSummary,
   type BridgeSessionCoordinator,

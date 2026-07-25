@@ -1,0 +1,31 @@
+{
+  "name": "designer-realtime",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit",
+    "build:worker": "bun scripts/build-worker.ts",
+    "deploy": "bun run build:worker && wrangler deploy",
+    "dev": "partykit dev",
+    "lint": "eslint scripts src tests",
+    "load:test": "bun scripts/load-test.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@workspace/agent-contracts": "workspace:*",
+    "partykit": "0.0.115",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@eslint/js": "^10",
+    "eslint": "^10",
+    "globals": "^17",
+    "typescript": "~6",
+    "typescript-eslint": "^8",
+    "vitest": "^4.1.10",
+    "wrangler": "4.114.0"
+  }
+}

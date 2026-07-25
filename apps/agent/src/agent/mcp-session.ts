@@ -1,5 +1,9 @@
 const LOCAL_AGENT_MCP_BRIDGE_URL = "http://127.0.0.1:7631"
 const PRODUCTION_AGENT_MCP_BRIDGE_URL = ""
+const LOCAL_PARTYKIT_HOST = "127.0.0.1:1999"
+const PRODUCTION_PARTYKIT_HOST = "realtime.sarvakrit.com"
+
+export type AgentBridgeTransport = "partykit" | "postgres"
 
 export function getAgentMcpBridgeUrl(
   value: string | undefined,
@@ -24,6 +28,47 @@ export function getAgentMcpBridgeUrl(
 
 export const AGENT_MCP_BRIDGE_URL = getAgentMcpBridgeUrl(
   process.env.NEXT_PUBLIC_AGENT_MCP_BRIDGE_URL,
+  process.env,
+  typeof window === "undefined" ? undefined : window.location.hostname
+)
+
+export function getAgentBridgeTransport(
+  value: string | undefined
+): AgentBridgeTransport {
+  return value?.trim().toLowerCase() === "partykit" ? "partykit" : "postgres"
+}
+
+export function getPartyKitHost(
+  value: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+  browserHostname?: string
+) {
+  const configured = value?.trim()
+  if (configured)
+    return configured.replace(/^https?:\/\//, "").replace(/\/$/, "")
+
+  if (browserHostname) {
+    return browserHostname === "localhost" || browserHostname === "127.0.0.1"
+      ? LOCAL_PARTYKIT_HOST
+      : PRODUCTION_PARTYKIT_HOST
+  }
+  return env.VERCEL || env.NODE_ENV === "production"
+    ? PRODUCTION_PARTYKIT_HOST
+    : LOCAL_PARTYKIT_HOST
+}
+
+export function createRoomMcpUrl(origin: string, roomId: string) {
+  const url = new URL("/mcp", origin)
+  url.searchParams.set("room", roomId)
+  return url.toString()
+}
+
+export const AGENT_BRIDGE_TRANSPORT = getAgentBridgeTransport(
+  process.env.NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT
+)
+
+export const PARTYKIT_HOST = getPartyKitHost(
+  process.env.NEXT_PUBLIC_PARTYKIT_HOST,
   process.env,
   typeof window === "undefined" ? undefined : window.location.hostname
 )

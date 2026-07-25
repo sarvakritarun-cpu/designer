@@ -1,5 +1,136 @@
 import { z } from "zod"
 
+export const AGENT_BRIDGE_PROTOCOL_VERSION = "0.2.0"
+
+export const BridgeErrorCode = {
+  Busy: "BRIDGE_BUSY",
+  BridgeDisconnected: "BRIDGE_DISCONNECTED",
+  InvalidRequest: "INVALID_REQUEST",
+  MethodNotFound: "METHOD_NOT_FOUND",
+  PermissionDenied: "PERMISSION_DENIED",
+  RoomRequired: "ROOM_REQUIRED",
+  Timeout: "TIMEOUT",
+} as const
+
+export type BridgeErrorCode =
+  (typeof BridgeErrorCode)[keyof typeof BridgeErrorCode]
+
+export const BridgeRequestSchema = z
+  .object({
+    id: z.string().min(1).max(200),
+    method: z.string().min(1).max(200),
+    params: z.unknown().optional(),
+  })
+  .strict()
+
+export const BridgeErrorSchema = z
+  .object({
+    code: z.string().min(1),
+    message: z.string().min(1),
+  })
+  .strict()
+
+export const BridgeSuccessResponseSchema = z
+  .object({
+    id: z.string().min(1),
+    ok: z.literal(true),
+    result: z.unknown(),
+  })
+  .strict()
+
+export const BridgeErrorResponseSchema = z
+  .object({
+    error: BridgeErrorSchema,
+    id: z.string().min(1),
+    ok: z.literal(false),
+  })
+  .strict()
+
+export const BridgeResponseSchema = z.union([
+  BridgeSuccessResponseSchema,
+  BridgeErrorResponseSchema,
+])
+
+export const BridgeRoomIdSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+  )
+
+export const BridgeSessionSummarySchema = z
+  .object({
+    connectedAt: z.number().int().positive().nullable(),
+    lastSeenAt: z.number().int().positive().nullable(),
+    sessionId: z.string().min(1).nullable(),
+    state: z.enum(["connected", "disconnected"]),
+  })
+  .strict()
+
+export const BridgeReadyMessageSchema = z
+  .object({
+    protocolVersion: z.literal(AGENT_BRIDGE_PROTOCOL_VERSION),
+    roomId: BridgeRoomIdSchema,
+    sessionId: z.string().min(1),
+    type: z.literal("bridge.ready"),
+  })
+  .strict()
+
+export const BridgeRequestMessageSchema = z
+  .object({
+    request: BridgeRequestSchema,
+    type: z.literal("bridge.request"),
+  })
+  .strict()
+
+export const BridgeReplacedMessageSchema = z
+  .object({
+    reason: z.literal("SESSION_REPLACED"),
+    type: z.literal("bridge.replaced"),
+  })
+  .strict()
+
+export const BridgeServerMessageSchema = z.discriminatedUnion("type", [
+  BridgeReadyMessageSchema,
+  BridgeRequestMessageSchema,
+  BridgeReplacedMessageSchema,
+])
+
+export const BridgeResponseMessageSchema = z
+  .object({
+    response: BridgeResponseSchema,
+    type: z.literal("bridge.response"),
+  })
+  .strict()
+
+export const BridgeClientMessageSchema = z.discriminatedUnion("type", [
+  BridgeResponseMessageSchema,
+])
+
+export type BridgeRequest = z.infer<typeof BridgeRequestSchema>
+export type BridgeError = z.infer<typeof BridgeErrorSchema>
+export type BridgeResponse = z.infer<typeof BridgeResponseSchema>
+export type BridgeSuccessResponse = z.infer<typeof BridgeSuccessResponseSchema>
+export type BridgeErrorResponse = z.infer<typeof BridgeErrorResponseSchema>
+export type BridgeRoomId = z.infer<typeof BridgeRoomIdSchema>
+export type BridgeSessionSummary = z.infer<typeof BridgeSessionSummarySchema>
+export type BridgeServerMessage = z.infer<typeof BridgeServerMessageSchema>
+export type BridgeClientMessage = z.infer<typeof BridgeClientMessageSchema>
+
+export function createBridgeErrorResponse(
+  id: string,
+  code: string,
+  message: string
+): BridgeErrorResponse {
+  return { error: { code, message }, id, ok: false }
+}
+
+export function createBridgeSuccessResponse(
+  id: string,
+  result: unknown
+): BridgeSuccessResponse {
+  return { id, ok: true, result }
+}
+
 export const ASSET_ID_PREFIX = "ast_"
 export const DESIGNER_ASSET_FILENAME_PREFIX = "designer-asset__"
 

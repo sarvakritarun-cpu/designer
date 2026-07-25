@@ -4,7 +4,11 @@ function statusClass(status: string) {
   if (status === "connected") {
     return "bg-emerald-500"
   }
-  if (status === "connecting" || status === "authenticating") {
+  if (
+    status === "connecting" ||
+    status === "authenticating" ||
+    status === "reconnecting"
+  ) {
     return "bg-amber-500"
   }
   if (status === "disabled") {
@@ -22,6 +26,12 @@ function statusLabel(status: string) {
   }
   if (status === "connecting") {
     return "Agent connecting"
+  }
+  if (status === "reconnecting") {
+    return "Agent reconnecting"
+  }
+  if (status === "replaced") {
+    return "Agent replaced"
   }
   if (status === "disabled") {
     return "Agent disabled"

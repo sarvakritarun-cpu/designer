@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  AGENT_BRIDGE_PROTOCOL_VERSION,
+  BridgeClientMessageSchema,
+  BridgeRoomIdSchema,
+  BridgeServerMessageSchema,
   createAssetId,
   DEFAULT_DESIGNER_MODEL_ID,
   DesignerTurnContextSchema,
@@ -10,6 +14,35 @@ import {
   ImportSvgFromAssetInputSchema,
   parseDesignerAssetFilename,
 } from "./index"
+
+describe("PartyKit bridge contracts", () => {
+  const roomId = "9dc029ce-d777-4cc4-ac72-e732fff3798a"
+
+  it("validates room IDs and versioned server envelopes", () => {
+    expect(BridgeRoomIdSchema.parse(roomId)).toBe(roomId)
+    expect(
+      BridgeServerMessageSchema.parse({
+        protocolVersion: AGENT_BRIDGE_PROTOCOL_VERSION,
+        roomId,
+        sessionId: "session-1",
+        type: "bridge.ready",
+      })
+    ).toMatchObject({ roomId, type: "bridge.ready" })
+    expect(BridgeRoomIdSchema.safeParse("public").success).toBe(false)
+  })
+
+  it("validates browser response envelopes", () => {
+    expect(
+      BridgeClientMessageSchema.parse({
+        response: { id: "request-1", ok: true, result: { created: true } },
+        type: "bridge.response",
+      })
+    ).toMatchObject({
+      response: { id: "request-1", ok: true },
+      type: "bridge.response",
+    })
+  })
+})
 
 describe("Designer asset contracts", () => {
   it("round-trips an asset ID through the Eve-safe filename envelope", () => {
