@@ -120,17 +120,19 @@ export function LegacyDocumentImporter({ onImported }: { onImported(): void }) {
   if (!preferred) return null
 
   return (
-    <section className="mb-8 rounded-2xl border border-amber-300/30 bg-amber-300/5 p-5">
-      <h2 className="font-semibold text-amber-100">Local design found</h2>
-      <p className="mt-1 text-sm text-zinc-400">
+    <section className="mb-8 rounded-editor-panel border border-editor-border bg-editor-panel p-5 shadow-editor-panel">
+      <h2 className="text-ui-title font-semibold text-editor-text">
+        Local design found
+      </h2>
+      <p className="mt-1 text-ui-title text-editor-text-muted">
         Import “{preferred.title}” into private cloud storage. Its existing MCP
         room URL will be preserved, and the local database will be deleted only
         after the upload is verified.
       </p>
-      {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
+      {error && <p className="mt-3 text-ui-title text-destructive">{error}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button
-          className="rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+          className="rounded-editor-control bg-editor-text px-4 py-2 text-ui-title font-semibold text-editor-panel transition-opacity hover:opacity-85 disabled:opacity-50"
           disabled={state === "importing"}
           onClick={() => {
             setState("importing")
@@ -205,14 +207,14 @@ export function LegacyDocumentImporter({ onImported }: { onImported(): void }) {
           {state === "importing" ? "Importing…" : "Import local design"}
         </button>
         <button
-          className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300"
+          className="rounded-editor-control border border-editor-border bg-editor-control px-4 py-2 text-ui-title text-editor-text hover:bg-editor-control-hover"
           onClick={() => download(preferred)}
           type="button"
         >
           Download .fig
         </button>
         <button
-          className="rounded-lg px-4 py-2 text-sm text-zinc-500"
+          className="rounded-editor-control px-4 py-2 text-ui-title text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
           onClick={() => setState("dismissed")}
           type="button"
         >

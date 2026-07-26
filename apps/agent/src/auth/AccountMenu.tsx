@@ -49,7 +49,7 @@ export function AccountMenu() {
           className="pointer-events-auto flex h-10 items-center gap-1 rounded-full border border-editor-border bg-editor-panel/96 py-1 pr-2 pl-1 text-editor-text shadow-editor-panel backdrop-blur transition-colors outline-none hover:bg-editor-control-hover focus-visible:border-editor-focus focus-visible:ring-3 focus-visible:ring-editor-focus/25 data-popup-open:bg-editor-control-active"
           data-testid="account-menu-trigger"
         >
-          <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#5b3933] text-ui-title font-semibold text-white">
+          <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border border-editor-border bg-editor-control-active text-ui-title font-semibold text-editor-text">
             {showAvatarImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
