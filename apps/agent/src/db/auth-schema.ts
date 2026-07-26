@@ -75,12 +75,161 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)]
 )
 
+export const jwks = pgTable("jwks", {
+  id: text("id").primaryKey(),
+  publicKey: text("publicKey").notNull(),
+  privateKey: text("privateKey").notNull(),
+  createdAt: timestamp("createdAt", { mode: "date" }).notNull(),
+  expiresAt: timestamp("expiresAt", { mode: "date" }),
+})
+
+export const oauthClient = pgTable(
+  "oauthClient",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("clientId").notNull().unique(),
+    clientSecret: text("clientSecret"),
+    disabled: boolean("disabled").default(false),
+    skipConsent: boolean("skipConsent"),
+    enableEndSession: boolean("enableEndSession"),
+    subjectType: text("subjectType"),
+    scopes: text("scopes").array(),
+    userId: text("userId").references(() => user.id, {
+      onDelete: "cascade",
+    }),
+    createdAt: timestamp("createdAt", { mode: "date" }),
+    updatedAt: timestamp("updatedAt", { mode: "date" }),
+    name: text("name"),
+    uri: text("uri"),
+    icon: text("icon"),
+    contacts: text("contacts").array(),
+    tos: text("tos"),
+    policy: text("policy"),
+    softwareId: text("softwareId"),
+    softwareVersion: text("softwareVersion"),
+    softwareStatement: text("softwareStatement"),
+    redirectUris: text("redirectUris").array().notNull(),
+    postLogoutRedirectUris: text("postLogoutRedirectUris").array(),
+    tokenEndpointAuthMethod: text("tokenEndpointAuthMethod"),
+    grantTypes: text("grantTypes").array(),
+    responseTypes: text("responseTypes").array(),
+    public: boolean("public"),
+    type: text("type"),
+    requirePKCE: boolean("requirePKCE"),
+    referenceId: text("referenceId"),
+    metadata: jsonb("metadata"),
+  },
+  (table) => [index("oauthClient_userId_idx").on(table.userId)]
+)
+
+export const oauthRefreshToken = pgTable(
+  "oauthRefreshToken",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    clientId: text("clientId")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    sessionId: text("sessionId").references(() => session.id, {
+      onDelete: "set null",
+    }),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    referenceId: text("referenceId"),
+    expiresAt: timestamp("expiresAt", { mode: "date" }),
+    createdAt: timestamp("createdAt", { mode: "date" }),
+    revoked: timestamp("revoked", { mode: "date" }),
+    authTime: timestamp("authTime", { mode: "date" }),
+    scopes: text("scopes").array().notNull(),
+  },
+  (table) => [
+    index("oauthRefreshToken_clientId_idx").on(table.clientId),
+    index("oauthRefreshToken_sessionId_idx").on(table.sessionId),
+    index("oauthRefreshToken_userId_idx").on(table.userId),
+  ]
+)
+
+export const oauthAccessToken = pgTable(
+  "oauthAccessToken",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").unique(),
+    clientId: text("clientId")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    sessionId: text("sessionId").references(() => session.id, {
+      onDelete: "set null",
+    }),
+    userId: text("userId").references(() => user.id, {
+      onDelete: "cascade",
+    }),
+    referenceId: text("referenceId"),
+    refreshId: text("refreshId").references(() => oauthRefreshToken.id, {
+      onDelete: "cascade",
+    }),
+    expiresAt: timestamp("expiresAt", { mode: "date" }),
+    createdAt: timestamp("createdAt", { mode: "date" }),
+    scopes: text("scopes").array().notNull(),
+  },
+  (table) => [
+    index("oauthAccessToken_clientId_idx").on(table.clientId),
+    index("oauthAccessToken_sessionId_idx").on(table.sessionId),
+    index("oauthAccessToken_userId_idx").on(table.userId),
+    index("oauthAccessToken_refreshId_idx").on(table.refreshId),
+  ]
+)
+
+export const oauthConsent = pgTable(
+  "oauthConsent",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("clientId")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    userId: text("userId").references(() => user.id, {
+      onDelete: "cascade",
+    }),
+    referenceId: text("referenceId"),
+    scopes: text("scopes").array().notNull(),
+    createdAt: timestamp("createdAt", { mode: "date" }),
+    updatedAt: timestamp("updatedAt", { mode: "date" }),
+  },
+  (table) => [
+    index("oauthConsent_clientId_idx").on(table.clientId),
+    index("oauthConsent_userId_idx").on(table.userId),
+  ]
+)
+
 export const rateLimit = pgTable("rateLimit", {
   id: text("id").primaryKey(),
   key: text("key").notNull().unique(),
   count: integer("count").notNull(),
   lastRequest: bigint("lastRequest", { mode: "number" }).notNull(),
 })
+
+export const designerBridgeProfile = pgTable(
+  "designer_bridge_profile",
+  {
+    ownerId: text("owner_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    roomId: uuid("room_id").notNull().defaultRandom(),
+    createdAt: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("designer_bridge_profile_room_uidx").on(table.roomId)]
+)
 
 export const agentBridgeSession = pgTable(
   "agent_bridge_session",
@@ -358,12 +507,80 @@ export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),
   assets: many(designerAsset),
   documents: many(designerDocument),
+  oauthAccessTokens: many(oauthAccessToken),
+  oauthClients: many(oauthClient),
+  oauthConsents: many(oauthConsent),
+  oauthRefreshTokens: many(oauthRefreshToken),
   sessions: many(session),
 }))
 
-export const sessionRelations = relations(session, ({ one }) => ({
+export const sessionRelations = relations(session, ({ many, one }) => ({
+  oauthAccessTokens: many(oauthAccessToken),
+  oauthRefreshTokens: many(oauthRefreshToken),
   user: one(user, {
     fields: [session.userId],
+    references: [user.id],
+  }),
+}))
+
+export const oauthClientRelations = relations(oauthClient, ({ many, one }) => ({
+  oauthAccessTokens: many(oauthAccessToken),
+  oauthConsents: many(oauthConsent),
+  oauthRefreshTokens: many(oauthRefreshToken),
+  user: one(user, {
+    fields: [oauthClient.userId],
+    references: [user.id],
+  }),
+}))
+
+export const oauthRefreshTokenRelations = relations(
+  oauthRefreshToken,
+  ({ many, one }) => ({
+    oauthAccessTokens: many(oauthAccessToken),
+    oauthClient: one(oauthClient, {
+      fields: [oauthRefreshToken.clientId],
+      references: [oauthClient.clientId],
+    }),
+    session: one(session, {
+      fields: [oauthRefreshToken.sessionId],
+      references: [session.id],
+    }),
+    user: one(user, {
+      fields: [oauthRefreshToken.userId],
+      references: [user.id],
+    }),
+  })
+)
+
+export const oauthAccessTokenRelations = relations(
+  oauthAccessToken,
+  ({ one }) => ({
+    oauthClient: one(oauthClient, {
+      fields: [oauthAccessToken.clientId],
+      references: [oauthClient.clientId],
+    }),
+    oauthRefreshToken: one(oauthRefreshToken, {
+      fields: [oauthAccessToken.refreshId],
+      references: [oauthRefreshToken.id],
+    }),
+    session: one(session, {
+      fields: [oauthAccessToken.sessionId],
+      references: [session.id],
+    }),
+    user: one(user, {
+      fields: [oauthAccessToken.userId],
+      references: [user.id],
+    }),
+  })
+)
+
+export const oauthConsentRelations = relations(oauthConsent, ({ one }) => ({
+  oauthClient: one(oauthClient, {
+    fields: [oauthConsent.clientId],
+    references: [oauthClient.clientId],
+  }),
+  user: one(user, {
+    fields: [oauthConsent.userId],
     references: [user.id],
   }),
 }))
@@ -409,10 +626,16 @@ export const schema = {
   agentBridgeSession,
   agentMcpRateLimit,
   designerAsset,
+  designerBridgeProfile,
   designerDocument,
   designerDocumentEditLease,
   designerDocumentImport,
   designerDocumentVersion,
+  jwks,
+  oauthAccessToken,
+  oauthClient,
+  oauthConsent,
+  oauthRefreshToken,
   rateLimit,
   session,
   user,

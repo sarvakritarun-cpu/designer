@@ -192,9 +192,12 @@ function ReadyEditor({
     <>
       {editable && credential ? (
         <AgentBridgeProvider
+          documentId={document.id}
           editor={initial.editor}
+          leaseCredential={credential}
           roomId={document.roomId}
           roomIsEphemeral={false}
+          title={title}
         >
           {editor}
         </AgentBridgeProvider>

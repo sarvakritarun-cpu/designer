@@ -22,10 +22,22 @@ describe("MCP request room context", () => {
 
   it("isolates concurrent asynchronous room contexts", async () => {
     const read = (roomId: string, delay: number) =>
-      runWithMcpRequestContext({ roomId }, async () => {
-        await new Promise((resolve) => setTimeout(resolve, delay))
-        return getMcpRequestContext().roomId
-      })
+      runWithMcpRequestContext(
+        {
+          legacyDocumentId: null,
+          legacyRoomId: roomId,
+          mcpSessionId: null,
+          oauthClientId: null,
+          roomId,
+          routingKey: null,
+          scopes: [],
+          userId: null,
+        },
+        async () => {
+          await new Promise((resolve) => setTimeout(resolve, delay))
+          return getMcpRequestContext().roomId
+        }
+      )
 
     await expect(
       Promise.all([

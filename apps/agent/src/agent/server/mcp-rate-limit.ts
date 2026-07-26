@@ -31,9 +31,10 @@ async function cleanupRateLimitsIfDue() {
 export async function enforceMcpRateLimit(input: {
   clientAddress: string
   isToolCall: boolean
+  principal?: string | null
 }) {
   const clientKey = createHash("sha256")
-    .update(input.clientAddress)
+    .update(input.principal || `ip:${input.clientAddress}`)
     .digest("hex")
   const [row] = await dbClient<
     {

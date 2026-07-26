@@ -1,13 +1,13 @@
 import type * as Party from "partykit/server"
 import { describe, expect, it, vi } from "vitest"
 
-import DesignerBridgeServer from "../src/server"
+import DesignerBridgeServer, { type EditorConnectionState } from "../src/server"
 
 const ROOM_ID = "9dc029ce-d777-4cc4-ac72-e732fff3798a"
 const SECRET = "a".repeat(32)
 
 function fixture(roomId = ROOM_ID) {
-  const connections = new Map<string, Party.Connection>()
+  const connections = new Map<string, Party.Connection<EditorConnectionState>>()
   const room = {
     env: {
       PARTYKIT_ALLOWED_ORIGINS: "https://designer.test",
@@ -21,7 +21,7 @@ function fixture(roomId = ROOM_ID) {
   const server = createServer()
 
   function connection(id: string) {
-    let connectionState: Party.ConnectionState<unknown> = null
+    let connectionState: Party.ConnectionState<EditorConnectionState> = null
     const value = {
       close: vi.fn(),
       id,
@@ -29,23 +29,31 @@ function fixture(roomId = ROOM_ID) {
       get state() {
         return connectionState
       },
-      setState: vi.fn((nextState: unknown) => {
-        connectionState =
-          typeof nextState === "function"
-            ? (
-                nextState as (
-                  state: Party.ConnectionState<unknown>
-                ) => Party.ConnectionState<unknown>
-              )(connectionState)
-            : (nextState as Party.ConnectionState<unknown>)
-        return connectionState
-      }),
-    } as unknown as Party.Connection
+      setState: vi.fn(
+        (
+          nextState:
+            | EditorConnectionState
+            | ((
+                state: Party.ConnectionState<EditorConnectionState>
+              ) => Party.ConnectionState<EditorConnectionState>)
+            | null
+        ) => {
+          connectionState =
+            typeof nextState === "function"
+              ? nextState(connectionState)
+              : nextState
+          return connectionState
+        }
+      ),
+    } as unknown as Party.Connection<EditorConnectionState>
     connections.set(id, value)
     return value
   }
 
-  async function connect(value: Party.Connection, sessionId: string) {
+  async function connect(
+    value: Party.Connection<EditorConnectionState>,
+    sessionId: string
+  ) {
     await server.onConnect(value, {
       request: new Request(
         `https://realtime.test/parties/main/${roomId}?sessionId=${sessionId}&clientName=test&protocolVersion=0.2.0`,
@@ -82,7 +90,7 @@ describe("PartyKit editor room", () => {
 
     expect(response?.status).toBe(200)
     await expect(response?.json()).resolves.toEqual({
-      protocolVersion: "0.2.0",
+      protocolVersion: "0.3.0",
       service: "designer-realtime",
       status: "ok",
       transport: "partykit",

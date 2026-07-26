@@ -14,8 +14,8 @@ try {
   )
   await client.connect(transport)
   const listed = await client.listTools()
-  if (listed.tools.length !== 37) {
-    throw new Error(`Expected 37 MCP tools, found ${listed.tools.length}.`)
+  if (listed.tools.length !== 41) {
+    throw new Error(`Expected 41 MCP tools, found ${listed.tools.length}.`)
   }
 
   const ping = await client.callTool({ arguments: {}, name: "ping" })

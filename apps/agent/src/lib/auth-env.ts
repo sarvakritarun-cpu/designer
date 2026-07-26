@@ -17,6 +17,8 @@ const REQUIRED_PRODUCTION_ENV = [
   "GOOGLE_CLIENT_SECRET",
   "RESEND_API_KEY",
   "AUTH_EMAIL_FROM",
+  "MCP_PUBLIC_URL",
+  "PARTYKIT_TICKET_SIGNING_KEY_CURRENT",
 ] as const
 
 type AuthEnv = Record<string, string | undefined>
@@ -44,6 +46,12 @@ export function getAuthBaseUrl(env: AuthEnv = process.env) {
   return LOCAL_AUTH_ORIGINS[0]
 }
 
+export function getMcpPublicUrl(env: AuthEnv = process.env) {
+  const configured = readTrimmed("MCP_PUBLIC_URL", env)
+  if (configured) return configured.replace(/\/$/, "")
+  return new URL("/mcp", getAuthBaseUrl(env)).toString()
+}
+
 export function getAuthSecret(env: AuthEnv = process.env) {
   return readTrimmed("BETTER_AUTH_SECRET", env) ?? DEVELOPMENT_AUTH_SECRET
 }
@@ -67,7 +75,17 @@ export function isGoogleAuthConfigured(env: AuthEnv = process.env) {
 }
 
 export function getMissingProductionAuthEnv(env: AuthEnv = process.env) {
-  return REQUIRED_PRODUCTION_ENV.filter((name) => {
+  const required: readonly string[] = [
+    ...REQUIRED_PRODUCTION_ENV,
+    ...(env.AGENT_BRIDGE_ROUTING_MODE === "user"
+      ? [
+          "LEGACY_ROOM_URLS_EXPIRE_AT",
+          "PARTYKIT_BRIDGE_SECRET",
+          "PARTYKIT_HOST",
+        ]
+      : []),
+  ]
+  return required.filter((name) => {
     if (name === DIRECT_DATABASE_ENV) {
       return !(
         readTrimmed("DATABASE_DIRECT_URL", env) ||
@@ -87,6 +105,26 @@ export function assertProductionAuthEnv(env: AuthEnv = process.env) {
     throw new Error(
       `Missing required auth environment variables: ${missing.join(", ")}.`
     )
+  }
+  if (env.AGENT_BRIDGE_ROUTING_MODE === "user") {
+    if (env.NEXT_PUBLIC_AGENT_BRIDGE_ROUTING_MODE !== "user") {
+      throw new Error(
+        "AGENT_BRIDGE_ROUTING_MODE and NEXT_PUBLIC_AGENT_BRIDGE_ROUTING_MODE must both be user."
+      )
+    }
+    if (
+      env.MCP_AUTH_MODE !== "oauth" ||
+      env.NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT !== "partykit"
+    ) {
+      throw new Error(
+        "User-scoped editor routing requires MCP_AUTH_MODE=oauth and NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT=partykit."
+      )
+    }
+    if (!Number.isFinite(Date.parse(env.LEGACY_ROOM_URLS_EXPIRE_AT ?? ""))) {
+      throw new Error(
+        "LEGACY_ROOM_URLS_EXPIRE_AT must be a valid ISO timestamp."
+      )
+    }
   }
 }
 

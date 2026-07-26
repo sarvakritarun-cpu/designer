@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@workspace/agent-contracts": "workspace:*",
+    "jose": "6.2.3",
     "partykit": "0.0.115",
     "zod": "^4.4.3"
   },

@@ -4,6 +4,7 @@ const LOCAL_PARTYKIT_HOST = "127.0.0.1:1999"
 const PRODUCTION_PARTYKIT_HOST = "realtime.designer.sarvakrit.com"
 
 export type AgentBridgeTransport = "partykit" | "postgres"
+export type AgentBridgeRoutingMode = "document" | "user"
 
 export function getAgentMcpBridgeUrl(
   value: string | undefined,
@@ -63,8 +64,22 @@ export function createRoomMcpUrl(origin: string, roomId: string) {
   return url.toString()
 }
 
+export function createMcpUrl(origin: string) {
+  return new URL("/mcp", origin).toString()
+}
+
+export function getAgentBridgeRoutingMode(
+  value: string | undefined
+): AgentBridgeRoutingMode {
+  return value?.trim().toLowerCase() === "user" ? "user" : "document"
+}
+
 export const AGENT_BRIDGE_TRANSPORT = getAgentBridgeTransport(
   process.env.NEXT_PUBLIC_AGENT_BRIDGE_TRANSPORT
+)
+
+export const AGENT_BRIDGE_ROUTING_MODE = getAgentBridgeRoutingMode(
+  process.env.NEXT_PUBLIC_AGENT_BRIDGE_ROUTING_MODE
 )
 
 export const PARTYKIT_HOST = getPartyKitHost(

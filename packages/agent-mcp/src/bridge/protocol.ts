@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { ActiveEditorResolutionSchema } from "@workspace/agent-contracts"
 
 export {
   BridgeErrorResponseSchema,
@@ -35,7 +36,19 @@ export const ServerInfoSchema = z
     bridgeLastSeenAt: z.number().int().positive().nullable(),
     bridgePort: z.number().int().positive(),
     bridgeRoomId: z.string().uuid().nullable(),
+    bridgeRouting: z
+      .enum(["document-room", "authenticated-active-editor"])
+      .default("document-room"),
     bridgeTransport: z.enum(["partykit", "postgres"]),
+    activeDocument: ActiveEditorResolutionSchema.pick({
+      selectionSource: true,
+    })
+      .extend({
+        documentId: z.string().uuid(),
+        title: z.string().min(1),
+      })
+      .nullable()
+      .default(null),
     protocolVersion: z.string().min(1),
     requestTimeoutMs: z.number().int().positive(),
     serverName: z.string().min(1),
@@ -51,7 +64,9 @@ export const DefaultServerInfo = {
   bridgeLastSeenAt: null,
   bridgePort: DEFAULT_BRIDGE_PORT,
   bridgeRoomId: null,
+  bridgeRouting: "document-room",
   bridgeTransport: "postgres",
+  activeDocument: null,
   protocolVersion: AGENT_MCP_PROTOCOL_VERSION,
   requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS,
   serverName: AGENT_MCP_SERVER_NAME,
