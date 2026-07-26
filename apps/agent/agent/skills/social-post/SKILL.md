@@ -1,10 +1,10 @@
 ---
-description: Use when creating an Instagram post, square social graphic, announcement, celebration post, or promotional social visual.
+description: Use when creating an Instagram post, square social graphic, story, reel cover, announcement, celebration post, or promotional social visual.
 ---
 
 # Social post
 
-Create a thumb-stopping square graphic that communicates one message in under two seconds.
+Create a thumb-stopping square or vertical social graphic that communicates one message in under two seconds.
 
 ## Procedure
 
@@ -13,6 +13,7 @@ Create a thumb-stopping square graphic that communicates one message in under tw
 3. Build a three-level hierarchy: headline, essential support, and optional action or brand signature.
 4. Use imagery only when it advances the message. Prefer one strong attached or Pexels image; use native shapes and icons for supporting decoration.
 5. Review at thumbnail scale and remove anything that competes with the headline.
+6. For vertical story graphics, keep essential text and branding away from the top and bottom interface zones.
 
 ## Quality bar
 

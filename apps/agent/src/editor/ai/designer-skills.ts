@@ -12,28 +12,34 @@ export type DesignerSkillDefinition = {
 
 export const DESIGNER_SKILLS: readonly DesignerSkillDefinition[] = [
   {
-    description: "Distinctive marks, wordmarks, and editable brand concepts",
-    id: "logo-design",
-    prompt: "Create a distinctive logo for my brand",
-    title: "Logo design",
+    description: "High-contrast video thumbnails built to win the click",
+    id: "youtube-thumbnail",
+    prompt: "Create a scroll-stopping YouTube thumbnail",
+    title: "YouTube thumbnail",
   },
   {
-    description: "Polished square posts with strong visual hierarchy",
+    description: "Polished square and vertical graphics for social feeds",
     id: "social-post",
     prompt: "Create an Instagram post for a product launch",
     title: "Social post",
   },
   {
-    description: "Campaign visuals that make one message impossible to miss",
+    description: "Conversion-focused ads with one unmistakable message",
     id: "marketing-creative",
-    prompt: "Design a bold marketing creative for my campaign",
-    title: "Marketing creative",
+    prompt: "Design a bold landscape ad for my campaign",
+    title: "Ad creative",
   },
   {
     description: "Apply an existing palette, typography, and visual language",
     id: "brand-application",
     prompt: "Apply my brand style to the current design",
     title: "Apply brand",
+  },
+  {
+    description: "Distinctive marks, wordmarks, and editable brand concepts",
+    id: "logo-design",
+    prompt: "Create a distinctive logo for my brand",
+    title: "Logo design",
   },
   {
     description: "Improve hierarchy, spacing, typography, and composition",
@@ -70,6 +76,8 @@ export function getDesignerSkillForPrompt(prompt: string) {
 export function createDesignerTurnContext({
   canvasSnapshot,
   designerAssets,
+  formatResolution,
+  formatSelection,
   graphicDesignSkill,
   kind,
   modelSelection,
@@ -80,6 +88,8 @@ export function createDesignerTurnContext({
     version,
     ...(canvasSnapshot ? { canvasSnapshot } : {}),
     ...(designerAssets?.length ? { designerAssets } : {}),
+    ...(formatResolution ? { formatResolution } : {}),
+    ...(formatSelection ? { formatSelection } : {}),
     ...(graphicDesignSkill ? { graphicDesignSkill } : {}),
     modelSelection,
   }

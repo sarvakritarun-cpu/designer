@@ -2,7 +2,7 @@
 description: Use when creating an ad, campaign visual, product promotion, event creative, offer graphic, or conversion-focused marketing asset.
 ---
 
-# Marketing creative
+# Ad creative
 
 Design for a business outcome while preserving a polished brand experience.
 

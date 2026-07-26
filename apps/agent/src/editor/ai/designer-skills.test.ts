@@ -42,10 +42,12 @@ describe("Designer skills", () => {
     expect(
       createDesignerTurnContext({
         ...baseContext,
+        formatSelection: "youtube-thumbnail",
         graphicDesignSkill: "marketing-creative",
       })
     ).toEqual({
       ...baseContext,
+      formatSelection: "youtube-thumbnail",
       graphicDesignSkill: "marketing-creative",
     })
   })

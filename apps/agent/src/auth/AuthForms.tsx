@@ -35,8 +35,8 @@ function FormMessage({
 }
 
 function callbackPath(value: string | null) {
-  if (!value?.startsWith("/")) return "/"
-  if (value.startsWith("//")) return "/"
+  if (!value?.startsWith("/")) return "/design"
+  if (value.startsWith("//")) return "/design"
   return value
 }
 
@@ -160,7 +160,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
     const password = String(form.get("password") ?? "")
 
     const result = await authClient.signUp.email({
-      callbackURL: "/",
+      callbackURL: "/design",
       email,
       name,
       password,
@@ -181,7 +181,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
     setPending(true)
     setMessage(null)
     const result = await authClient.signIn.social({
-      callbackURL: "/",
+      callbackURL: "/design",
       provider: "google",
     })
     setPending(false)

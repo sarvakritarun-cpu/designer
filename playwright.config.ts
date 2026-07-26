@@ -12,8 +12,8 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: "bun --filter agent dev",
-    url: "http://127.0.0.1:3001/?test",
+    command: "DESIGNER_E2E_BYPASS_AUTH=1 bun --filter agent dev",
+    url: "http://127.0.0.1:3001/",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
@@ -29,6 +29,20 @@ export default defineConfig({
             "--use-angle=swiftshader",
           ],
         },
+      },
+    },
+    {
+      name: "firefox-landing",
+      testMatch: "landing-page.spec.ts",
+      use: {
+        ...devices["Desktop Firefox"],
+      },
+    },
+    {
+      name: "webkit-landing",
+      testMatch: "landing-page.spec.ts",
+      use: {
+        ...devices["Desktop Safari"],
       },
     },
   ],

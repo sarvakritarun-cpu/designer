@@ -14,7 +14,7 @@ const TINY_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="
 
 async function waitForEditor(page: Page) {
-  await page.goto("/?test")
+  await page.goto("/design?test")
   await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
     "data-ready",
     "true"

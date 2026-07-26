@@ -116,7 +116,9 @@ describe("DesignerAssistantSurface", () => {
       <DesignerAssistantSurface
         approvalErrorVersion={0}
         error={null}
+        onFormatChange={() => undefined}
         onModelChange={() => undefined}
+        selectedFormat="auto"
         selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
         tokenUsage={undefined}
       />
@@ -145,7 +147,9 @@ describe("DesignerAssistantSurface", () => {
       <DesignerAssistantSurface
         approvalErrorVersion={0}
         error={null}
+        onFormatChange={() => undefined}
         onModelChange={() => undefined}
+        selectedFormat="auto"
         selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
         tokenUsage={undefined}
       />
@@ -162,7 +166,9 @@ describe("DesignerAssistantSurface", () => {
       <DesignerAssistantSurface
         approvalErrorVersion={0}
         error={null}
+        onFormatChange={() => undefined}
         onModelChange={() => undefined}
+        selectedFormat="auto"
         selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
         tokenUsage={undefined}
       />

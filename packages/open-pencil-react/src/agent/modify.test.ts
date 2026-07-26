@@ -506,10 +506,10 @@ describe("agent mutation handlers", () => {
     expect(screenBottom).toBeLessThanOrEqual(viewport.height)
   })
 
-  it("places a new design to the right of the rightmost top-level frame", () => {
+  it("preserves a portrait preset while placing it after mixed-width frames", () => {
     const editor = createEditor()
-    editor.createShape("FRAME", 40, 20, 300, 200)
-    editor.createShape("FRAME", 500, 40, 240, 200)
+    editor.createShape("FRAME", 40, 20, 1080, 1080)
+    editor.createShape("FRAME", 1240, 40, 1280, 720)
 
     const response = handleAgentRenderDesign(editor, {
       id: "req_render_append_right",
@@ -517,7 +517,7 @@ describe("agent mutation handlers", () => {
       params: {
         placement: "append-right",
         root: {
-          height: 1080,
+          height: 1920,
           type: "FRAME",
           width: 1080,
           x: -500,
@@ -529,7 +529,12 @@ describe("agent mutation handlers", () => {
     expect(response.ok).toBe(true)
     if (!response.ok) throw new Error("expected render_design to succeed")
     const { rootNodeId } = response.result as { rootNodeId: string }
-    expect(editor.graph.getNode(rootNodeId)).toMatchObject({ x: 860, y: 0 })
+    expect(editor.graph.getNode(rootNodeId)).toMatchObject({
+      height: 1920,
+      width: 1080,
+      x: 2640,
+      y: 0,
+    })
   })
 
   it("rejects a stale expected scene version before any mutation", async () => {

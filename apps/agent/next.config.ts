@@ -2,6 +2,9 @@ import type { NextConfig } from "next"
 import { withEve } from "eve/next"
 
 const nextConfig: NextConfig = {
+  images: {
+    qualities: [65, 75],
+  },
   transpilePackages: [
     "@workspace/agent-mcp",
     "@workspace/open-pencil-react",

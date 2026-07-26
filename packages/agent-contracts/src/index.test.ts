@@ -10,9 +10,13 @@ import {
   DesignerTurnContextSchema,
   DesignerStoredAssetRefSchema,
   encodeDesignerAssetFilename,
+  getGraphicDesignFormatPreset,
+  GRAPHIC_DESIGN_FORMAT_PRESETS,
+  GraphicDesignFormatSelectionSchema,
   GraphicDesignSkillIdSchema,
   ImportSvgFromAssetInputSchema,
   parseDesignerAssetFilename,
+  resolveGraphicDesignFormat,
 } from "./index"
 
 describe("PartyKit bridge contracts", () => {
@@ -104,19 +108,64 @@ describe("Designer asset contracts", () => {
   it("accepts only curated graphic-design skills in turn context", () => {
     expect(
       DesignerTurnContextSchema.parse({
+        formatSelection: "youtube-thumbnail",
         kind: "designer-turn-context",
-        graphicDesignSkill: "logo-design",
+        graphicDesignSkill: "youtube-thumbnail",
         modelSelection: { modelId: DEFAULT_DESIGNER_MODEL_ID },
         version: 1,
       })
     ).toEqual({
+      formatSelection: "youtube-thumbnail",
       kind: "designer-turn-context",
-      graphicDesignSkill: "logo-design",
+      graphicDesignSkill: "youtube-thumbnail",
       modelSelection: { modelId: DEFAULT_DESIGNER_MODEL_ID },
       version: 1,
     })
     expect(GraphicDesignSkillIdSchema.safeParse("website-design").success).toBe(
       false
     )
+  })
+
+  it("exposes one validated source of truth for graphic formats", () => {
+    expect(GRAPHIC_DESIGN_FORMAT_PRESETS).toHaveLength(4)
+    expect(getGraphicDesignFormatPreset("youtube-thumbnail")).toMatchObject({
+      height: 720,
+      width: 1280,
+    })
+    expect(GraphicDesignFormatSelectionSchema.parse("auto")).toBe("auto")
+    expect(
+      GraphicDesignFormatSelectionSchema.safeParse("1920x1080").success
+    ).toBe(false)
+  })
+
+  it("resolves explicit, inferred, selected, and default formats", () => {
+    expect(
+      resolveGraphicDesignFormat("Make a YouTube thumbnail", "auto")
+    ).toMatchObject({
+      id: "youtube-thumbnail",
+      source: "inferred",
+      width: 1280,
+    })
+    expect(
+      resolveGraphicDesignFormat("Make it 1080 × 1920", "auto")
+    ).toMatchObject({
+      id: "social-story",
+      source: "explicit",
+    })
+    expect(
+      resolveGraphicDesignFormat("Make a story", "landscape-ad")
+    ).toMatchObject({
+      id: "landscape-ad",
+      source: "selected",
+    })
+    expect(resolveGraphicDesignFormat("Make a graphic", "auto")).toMatchObject({
+      id: "social-square",
+      source: "default",
+    })
+    expect(resolveGraphicDesignFormat("Make it 1920x1080", "auto")).toEqual({
+      height: 1080,
+      status: "unsupported-custom",
+      width: 1920,
+    })
   })
 })
