@@ -6,17 +6,18 @@ type DocumentRow = typeof designerDocument.$inferSelect
 type VersionRow = typeof designerDocumentVersion.$inferSelect
 
 type RawBigInt = bigint | number | string
+type RawTimestamp = Date | string
 
 export type RawDocumentRow = {
-  created_at: Date
+  created_at: RawTimestamp
   current_version_id: string | null
-  deleted_at: Date | null
+  deleted_at: RawTimestamp | null
   id: string
   owner_id: string
   revision: RawBigInt
   room_id: string
   title: string
-  updated_at: Date
+  updated_at: RawTimestamp
   view_state: DesignerDocumentViewState
 }
 
@@ -25,8 +26,8 @@ export type RawVersionRow = {
   byte_length: RawBigInt
   client_save_id: string
   codec: string
-  committed_at: Date | null
-  created_at: Date
+  committed_at: RawTimestamp | null
+  created_at: RawTimestamp
   document_id: string
   etag: string | null
   id: string
@@ -45,17 +46,28 @@ function safeInteger(value: RawBigInt, field: string) {
   return parsed
 }
 
+function dateValue(value: RawTimestamp, field: string) {
+  const parsed = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error(`${field} is not a valid timestamp.`)
+  }
+  return parsed
+}
+
 export function mapDocumentRow(row: RawDocumentRow): DocumentRow {
   return {
-    createdAt: row.created_at,
+    createdAt: dateValue(row.created_at, "designer_document.created_at"),
     currentVersionId: row.current_version_id,
-    deletedAt: row.deleted_at,
+    deletedAt:
+      row.deleted_at === null
+        ? null
+        : dateValue(row.deleted_at, "designer_document.deleted_at"),
     id: row.id,
     ownerId: row.owner_id,
     revision: safeInteger(row.revision, "designer_document.revision"),
     roomId: row.room_id,
     title: row.title,
-    updatedAt: row.updated_at,
+    updatedAt: dateValue(row.updated_at, "designer_document.updated_at"),
     viewState: row.view_state,
   }
 }
@@ -72,8 +84,14 @@ export function mapVersionRow(row: RawVersionRow): VersionRow {
     ),
     clientSaveId: row.client_save_id,
     codec: row.codec,
-    committedAt: row.committed_at,
-    createdAt: row.created_at,
+    committedAt:
+      row.committed_at === null
+        ? null
+        : dateValue(row.committed_at, "designer_document_version.committed_at"),
+    createdAt: dateValue(
+      row.created_at,
+      "designer_document_version.created_at"
+    ),
     documentId: row.document_id,
     etag: row.etag,
     id: row.id,

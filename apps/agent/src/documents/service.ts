@@ -35,7 +35,7 @@ type DocumentRow = typeof designerDocument.$inferSelect
 
 type LeaseRow = {
   client_id: string
-  expires_at: Date
+  expires_at: Date | string
   token_hash: string
 }
 
@@ -105,6 +105,15 @@ function tokenHash(token: string) {
 
 function createLeaseToken() {
   return randomBytes(32).toString("base64url")
+}
+
+function timestampMs(value: Date | string) {
+  const milliseconds =
+    value instanceof Date ? value.getTime() : new Date(value).getTime()
+  if (Number.isNaN(milliseconds)) {
+    throw new Error("Lease expiry is not a valid timestamp.")
+  }
+  return milliseconds
 }
 
 function logDocumentEvent(input: {
@@ -184,7 +193,7 @@ async function assertLease(
     !lease ||
     lease.client_id !== credential.clientId ||
     lease.token_hash !== tokenHash(credential.leaseToken) ||
-    lease.expires_at.getTime() <= Date.now()
+    timestampMs(lease.expires_at) <= Date.now()
   ) {
     throw leaseLost()
   }
@@ -409,7 +418,7 @@ export async function acquireDocumentLease(input: {
     `
     if (
       existing &&
-      existing.expires_at.getTime() > Date.now() &&
+      timestampMs(existing.expires_at) > Date.now() &&
       existing.client_id !== input.clientId &&
       input.action !== "takeover"
     ) {
