@@ -24,6 +24,7 @@ import {
 import {
   mapDocumentRow,
   mapVersionRow,
+  serializePostgresTimestamp,
   type RawDocumentRow,
   type RawVersionRow,
 } from "./row-mapping"
@@ -437,6 +438,10 @@ export async function acquireDocumentLease(input: {
 
     const token = createLeaseToken()
     const expiresAt = new Date(Date.now() + LEASE_DURATION_MS)
+    const expiresAtIso = serializePostgresTimestamp(
+      expiresAt,
+      "designer_document_edit_lease.expires_at"
+    )
     await sql`
       insert into designer_document_edit_lease (
         document_id, client_id, token_hash, acquired_at, heartbeat_at,
@@ -448,7 +453,7 @@ export async function acquireDocumentLease(input: {
         ${tokenHash(token)},
         now(),
         now(),
-        ${expiresAt}
+        ${expiresAtIso}::timestamptz
       )
       on conflict (document_id) do update set
         client_id = excluded.client_id,
@@ -465,7 +470,7 @@ export async function acquireDocumentLease(input: {
     })
     return {
       clientId: input.clientId,
-      expiresAt: expiresAt.toISOString(),
+      expiresAt: expiresAtIso,
       leaseToken: token,
     }
   })
@@ -480,14 +485,18 @@ export async function heartbeatDocumentLease(input: {
   return dbClient.begin(async (sql) => {
     await assertLease(sql, input.documentId, input.credential)
     const expiresAt = new Date(Date.now() + LEASE_DURATION_MS)
+    const expiresAtIso = serializePostgresTimestamp(
+      expiresAt,
+      "designer_document_edit_lease.expires_at"
+    )
     await sql`
       update designer_document_edit_lease
-      set heartbeat_at = now(), expires_at = ${expiresAt}
+      set heartbeat_at = now(), expires_at = ${expiresAtIso}::timestamptz
       where document_id = ${input.documentId}::uuid
     `
     return {
       clientId: input.credential.clientId,
-      expiresAt: expiresAt.toISOString(),
+      expiresAt: expiresAtIso,
       leaseToken: input.credential.leaseToken,
     }
   })
@@ -711,13 +720,17 @@ export async function commitDocumentVersion(input: {
 
     const revision = document.revision + 1
     const committedAt = new Date()
+    const committedAtIso = serializePostgresTimestamp(
+      committedAt,
+      "designer_document_version.committed_at"
+    )
     await sql`
       update designer_document_version
       set
         revision = ${revision},
         status = 'committed',
         etag = ${object.ETag ?? null},
-        committed_at = ${committedAt}
+        committed_at = ${committedAtIso}::timestamptz
       where id = ${version.id}::uuid
     `
     await sql`
@@ -725,7 +738,7 @@ export async function commitDocumentVersion(input: {
       set
         current_version_id = ${version.id}::uuid,
         revision = ${revision},
-        updated_at = ${committedAt}
+        updated_at = ${committedAtIso}::timestamptz
       where id = ${input.documentId}::uuid
     `
     logDocumentEvent({
@@ -735,7 +748,7 @@ export async function commitDocumentVersion(input: {
       resultClass: "committed",
     })
     return {
-      committedAt: committedAt.toISOString(),
+      committedAt: committedAtIso,
       documentId: input.documentId,
       revision,
       versionId: version.id,

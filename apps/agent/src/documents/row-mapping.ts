@@ -54,6 +54,13 @@ function dateValue(value: RawTimestamp, field: string) {
   return parsed
 }
 
+export function serializePostgresTimestamp(value: Date, field: string) {
+  if (Number.isNaN(value.getTime())) {
+    throw new Error(`${field} is not a valid timestamp.`)
+  }
+  return value.toISOString()
+}
+
 export function mapDocumentRow(row: RawDocumentRow): DocumentRow {
   return {
     createdAt: dateValue(row.created_at, "designer_document.created_at"),

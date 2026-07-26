@@ -6,6 +6,7 @@ import {
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
+  type PutObjectCommandInput,
   S3Client,
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
@@ -127,6 +128,31 @@ export function hexSha256ToBase64(value: string) {
   return Buffer.from(value, "hex").toString("base64")
 }
 
+export function buildR2UploadCommandInput(input: {
+  bucket: string
+  contentType: string
+  key: string
+  sha256: string
+}): PutObjectCommandInput {
+  const checksum = hexSha256ToBase64(input.sha256)
+  return {
+    Bucket: input.bucket,
+    ChecksumSHA256: checksum,
+    ContentType: input.contentType,
+    IfNoneMatch: "*",
+    Key: input.key,
+    Metadata: { sha256: input.sha256 },
+  }
+}
+
+export function buildR2UploadHeaders(contentType: string, sha256: string) {
+  return {
+    "content-type": contentType,
+    "if-none-match": "*",
+    "x-amz-meta-sha256": sha256,
+  }
+}
+
 export async function createR2UploadIntent(input: {
   byteLength: number
   contentType: string
@@ -134,29 +160,23 @@ export async function createR2UploadIntent(input: {
   sha256: string
 }) {
   const { bucket, client } = getR2Client()
-  const checksum = hexSha256ToBase64(input.sha256)
-  const command = new PutObjectCommand({
-    Bucket: bucket,
-    ChecksumSHA256: checksum,
-    ContentLength: input.byteLength,
-    ContentType: input.contentType,
-    IfNoneMatch: "*",
-    Key: input.key,
-    Metadata: { sha256: input.sha256 },
-  })
+  const command = new PutObjectCommand(
+    buildR2UploadCommandInput({
+      bucket,
+      contentType: input.contentType,
+      key: input.key,
+      sha256: input.sha256,
+    })
+  )
   const uploadUrl = await getSignedUrl(client, command, {
     expiresIn: UPLOAD_URL_TTL_SECONDS,
+    unhoistableHeaders: new Set(["x-amz-meta-sha256"]),
   })
   return {
     expiresAt: new Date(
       Date.now() + UPLOAD_URL_TTL_SECONDS * 1000
     ).toISOString(),
-    headers: {
-      "content-type": input.contentType,
-      "if-none-match": "*",
-      "x-amz-checksum-sha256": checksum,
-      "x-amz-meta-sha256": input.sha256,
-    },
+    headers: buildR2UploadHeaders(input.contentType, input.sha256),
     uploadUrl,
   }
 }
