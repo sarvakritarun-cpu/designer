@@ -17,13 +17,29 @@ function fixture(roomId = ROOM_ID) {
     getConnections: () => connections.values(),
     id: roomId,
   } as unknown as Party.Room
-  const server = new DesignerBridgeServer(room)
+  const createServer = () => new DesignerBridgeServer(room)
+  const server = createServer()
 
   function connection(id: string) {
+    let connectionState: Party.ConnectionState<unknown> = null
     const value = {
       close: vi.fn(),
       id,
       send: vi.fn(),
+      get state() {
+        return connectionState
+      },
+      setState: vi.fn((nextState: unknown) => {
+        connectionState =
+          typeof nextState === "function"
+            ? (
+                nextState as (
+                  state: Party.ConnectionState<unknown>
+                ) => Party.ConnectionState<unknown>
+              )(connectionState)
+            : (nextState as Party.ConnectionState<unknown>)
+        return connectionState
+      }),
     } as unknown as Party.Connection
     connections.set(id, value)
     return value
@@ -49,10 +65,16 @@ function fixture(roomId = ROOM_ID) {
     }) as unknown as Party.Request
   }
 
-  return { connect, connection, request, server }
+  return { connect, connection, createServer, request, server }
 }
 
 describe("PartyKit editor room", () => {
+  it("enables Durable Object hibernation", () => {
+    const { server } = fixture()
+
+    expect(server.options).toEqual({ hibernate: true })
+  })
+
   it("exposes a root health response without creating a room", async () => {
     const response = DesignerBridgeServer.onFetch(
       new Request("https://realtime.test/")
@@ -100,18 +122,69 @@ describe("PartyKit editor room", () => {
     })
   })
 
+  it("recovers the active editor connection after the room wakes", async () => {
+    const { connect, connection, createServer, request, server } = fixture()
+    const browser = connection("browser-1")
+    await connect(browser, "session-1")
+
+    const awakenedServer = createServer()
+    const summary = await awakenedServer.onRequest(request())
+    expect(summary.status).toBe(200)
+    await expect(summary.json()).resolves.toMatchObject({
+      sessionId: "session-1",
+      state: "connected",
+    })
+
+    const pending = awakenedServer.onRequest(
+      request({ id: "request-after-wake", method: "agent.list_pages" })
+    )
+    await vi.waitFor(() => {
+      expect(browser.send).toHaveBeenCalledWith(
+        JSON.stringify({
+          request: {
+            id: "request-after-wake",
+            method: "agent.list_pages",
+          },
+          type: "bridge.request",
+        })
+      )
+    })
+    await awakenedServer.onMessage(
+      JSON.stringify({
+        response: {
+          id: "request-after-wake",
+          ok: true,
+          result: { pages: [] },
+        },
+        type: "bridge.response",
+      }),
+      browser
+    )
+
+    const response = await pending
+    expect(response.status).toBe(200)
+    expect(server).not.toBe(awakenedServer)
+  })
+
   it("replaces the previous executor and rejects direct commands without the service secret", async () => {
-    const { connect, connection, request, server } = fixture()
+    const { connect, connection, createServer, request, server } = fixture()
     const first = connection("browser-1")
     const second = connection("browser-2")
     await connect(first, "session-1")
-    await connect(second, "session-2")
+    const awakenedServer = createServer()
+    await awakenedServer.onConnect(second, {
+      request: new Request(
+        `https://realtime.test/parties/main/${ROOM_ID}?sessionId=session-2&clientName=test&protocolVersion=0.2.0`,
+        { headers: { origin: "https://designer.test" } }
+      ),
+    } as unknown as Party.ConnectionContext)
 
     expect(first.close).toHaveBeenCalledWith(4000, "SESSION_REPLACED")
-    const response = await server.onRequest(
+    const response = await awakenedServer.onRequest(
       request({ id: "request-2", method: "agent.list_pages" }, "wrong")
     )
     expect(response.status).toBe(401)
+    expect(server).not.toBe(awakenedServer)
   })
 
   it("returns a structured disconnected response when no editor is connected", async () => {
