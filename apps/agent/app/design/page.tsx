@@ -1,5 +1,7 @@
 import { DesignerAppPage } from "@/DesignerAppPage"
+import { DocumentDashboardPage } from "@/documents/DocumentDashboardPage"
 import { requirePageAuth } from "@/lib/auth-server"
+import { getDocumentStorageMode } from "@/storage/r2"
 
 const e2eUser = {
   email: "designer-e2e@sarvakrit.test",
@@ -21,5 +23,9 @@ export default async function DesignPage({
 
   const session = await requirePageAuth()
 
-  return <DesignerAppPage user={session.user} />
+  return getDocumentStorageMode() === "indexeddb" ? (
+    <DesignerAppPage user={session.user} />
+  ) : (
+    <DocumentDashboardPage user={session.user} />
+  )
 }

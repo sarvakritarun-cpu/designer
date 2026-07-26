@@ -1,4 +1,5 @@
 import { del, get, put } from "@vercel/blob"
+import { createHash } from "node:crypto"
 import {
   AssetIdSchema,
   DesignerAssetRefSchema,
@@ -9,7 +10,21 @@ import {
   type DesignerVectorAssetRef,
 } from "@workspace/agent-contracts"
 import { z } from "zod"
+import { and, eq, isNull } from "drizzle-orm"
 
+import { designerAsset } from "@/db/auth-schema"
+import { db } from "@/db/client"
+import {
+  createR2UploadIntent,
+  createR2DownloadIntent,
+  deleteR2Object,
+  getAssetStorageMode,
+  getR2AssetContentKey,
+  getR2AssetQuarantineKey,
+  getR2AssetThumbnailKey,
+  getR2Object,
+  putR2Object,
+} from "@/storage/r2"
 import {
   ALLOWED_UPLOAD_CONTENT_TYPES,
   ASSET_RETENTION_DAYS,
@@ -212,7 +227,7 @@ function toPublicAsset(
     : toPublicRasterAsset(manifest)
 }
 
-export async function readAssetManifest(
+async function readBlobAssetManifest(
   assetIdInput: AssetId | string,
   ownerId?: string
 ): Promise<InternalAssetManifest | null> {
@@ -232,14 +247,14 @@ export async function readAssetManifest(
   )
 }
 
-export async function persistNormalizedAsset(input: {
+async function persistBlobNormalizedAsset(input: {
   assetId: AssetId
   bytes: Uint8Array
   name: string
   ownerId?: string
   source: DesignerAssetRef["source"]
 }) {
-  const existing = await readAssetManifest(input.assetId, input.ownerId)
+  const existing = await readBlobAssetManifest(input.assetId, input.ownerId)
   if (existing) {
     if (isVectorManifest(existing)) {
       throw new Error("The asset ID is already assigned to a vector asset.")
@@ -296,7 +311,7 @@ export async function persistNormalizedAsset(input: {
   return toPublicRasterAsset(manifest)
 }
 
-export async function persistVectorAsset(input: {
+async function persistBlobVectorAsset(input: {
   assetId: AssetId
   height: number
   name: string
@@ -306,7 +321,7 @@ export async function persistVectorAsset(input: {
   svg: string
   width: number
 }) {
-  const existing = await readAssetManifest(input.assetId, input.ownerId)
+  const existing = await readBlobAssetManifest(input.assetId, input.ownerId)
   if (existing) {
     if (!isVectorManifest(existing)) {
       throw new Error("The asset ID is already assigned to a raster asset.")
@@ -378,13 +393,13 @@ export async function persistVectorAsset(input: {
   return DesignerVectorAssetRefSchema.parse(manifest)
 }
 
-export async function finalizeUploadedAsset(input: {
+async function finalizeBlobUploadedAsset(input: {
   assetId: AssetId
   name: string
   ownerId: string
   pathname: string
 }) {
-  const existing = await readAssetManifest(input.assetId, input.ownerId)
+  const existing = await readBlobAssetManifest(input.assetId, input.ownerId)
   if (existing) {
     if (isVectorManifest(existing)) {
       throw new Error("The asset ID is already assigned to a vector asset.")
@@ -419,7 +434,7 @@ export async function finalizeUploadedAsset(input: {
   }
 
   const bytes = await readStreamWithLimit(blob.stream, MAX_ORIGINAL_IMAGE_BYTES)
-  const asset = await persistNormalizedAsset({
+  const asset = await persistBlobNormalizedAsset({
     assetId: input.assetId,
     bytes,
     name: input.name,
@@ -431,12 +446,12 @@ export async function finalizeUploadedAsset(input: {
   return asset
 }
 
-export async function getAssetContent(
+async function getBlobAssetContent(
   assetIdInput: AssetId | string,
   variant: "full" | "thumbnail",
   options: { ownerId?: string } = {}
 ) {
-  const manifest = await readAssetManifest(assetIdInput, options.ownerId)
+  const manifest = await readBlobAssetManifest(assetIdInput, options.ownerId)
   if (!manifest) {
     return null
   }
@@ -456,18 +471,20 @@ export async function getAssetContent(
   }
 
   return {
-    blob,
+    byteLength: blob.blob.size,
     contentType: variant === "thumbnail" ? "image/webp" : manifest.contentType,
+    etag: blob.blob.etag,
     manifest: toPublicAsset(manifest),
+    stream: blob.stream,
   }
 }
 
-export async function deleteAsset(
+async function deleteBlobAsset(
   assetIdInput: AssetId | string,
   options: { ownerId?: string } = {}
 ) {
   const assetId = AssetIdSchema.parse(assetIdInput)
-  const manifest = await readAssetManifest(assetId, options.ownerId)
+  const manifest = await readBlobAssetManifest(assetId, options.ownerId)
   if (options.ownerId && manifest?.ownerId !== options.ownerId) return
 
   await del(
@@ -479,4 +496,547 @@ export async function deleteAsset(
         ]
       : getAssetManifestPath(assetId, options.ownerId)
   )
+}
+
+const DURABLE_ASSET_EXPIRY = "2099-12-31T23:59:59.000Z"
+
+async function readR2AssetManifest(
+  assetIdInput: AssetId | string,
+  ownerId?: string
+): Promise<InternalAssetManifest | null> {
+  if (!ownerId) return null
+  const assetId = AssetIdSchema.parse(assetIdInput)
+  const [asset] = await db
+    .select()
+    .from(designerAsset)
+    .where(
+      and(
+        eq(designerAsset.id, assetId),
+        eq(designerAsset.ownerId, ownerId),
+        eq(designerAsset.status, "ready"),
+        isNull(designerAsset.deletedAt)
+      )
+    )
+    .limit(1)
+  if (
+    !asset ||
+    !asset.contentKey ||
+    !asset.thumbnailKey ||
+    !asset.contentType ||
+    !asset.byteLength ||
+    !asset.width ||
+    !asset.height ||
+    !asset.source
+  ) {
+    return null
+  }
+  if (asset.kind === "vector") {
+    return InternalVectorAssetManifestSchema.parse({
+      assetId,
+      byteLength: asset.byteLength,
+      contentType: "image/svg+xml",
+      createdAt: asset.createdAt.toISOString(),
+      expiresAt: DURABLE_ASSET_EXPIRY,
+      height: asset.height,
+      kind: "vector",
+      name: asset.name,
+      ownerId,
+      pathCount: asset.pathCount,
+      source: asset.source,
+      thumbnailPath: asset.thumbnailKey,
+      vectorPath: asset.contentKey,
+      width: asset.width,
+    })
+  }
+  return InternalRasterAssetManifestSchema.parse({
+    assetId,
+    byteLength: asset.byteLength,
+    contentType: "image/webp",
+    createdAt: asset.createdAt.toISOString(),
+    expiresAt: DURABLE_ASSET_EXPIRY,
+    height: asset.height,
+    imagePath: asset.contentKey,
+    name: asset.name,
+    ownerId,
+    source: asset.source,
+    thumbnailPath: asset.thumbnailKey,
+    width: asset.width,
+  })
+}
+
+async function persistR2NormalizedAsset(input: {
+  assetId: AssetId
+  bytes: Uint8Array
+  name: string
+  ownerId?: string
+  source: DesignerAssetRef["source"]
+}) {
+  if (!input.ownerId) {
+    throw new Error("Authenticated asset ownership is required.")
+  }
+  const existing = await readR2AssetManifest(input.assetId, input.ownerId)
+  if (existing) {
+    if (isVectorManifest(existing)) {
+      throw new Error("The asset ID is already assigned to a vector asset.")
+    }
+    return toPublicRasterAsset(existing)
+  }
+
+  const normalized = await normalizeImage(input.bytes)
+  const contentKey = getR2AssetContentKey(
+    input.ownerId,
+    input.assetId,
+    "raster"
+  )
+  const thumbnailKey = getR2AssetThumbnailKey(input.ownerId, input.assetId)
+  await Promise.all([
+    putR2Object({
+      body: normalized.data,
+      contentType: "image/webp",
+      key: contentKey,
+    }),
+    putR2Object({
+      body: normalized.thumbnail,
+      contentType: "image/webp",
+      key: thumbnailKey,
+    }),
+  ])
+  const [asset] = await db
+    .insert(designerAsset)
+    .values({
+      byteLength: normalized.data.byteLength,
+      contentKey,
+      contentType: "image/webp",
+      height: normalized.height,
+      id: input.assetId,
+      kind: "raster",
+      name: sanitizeAssetName(input.name),
+      ownerId: input.ownerId,
+      source: input.source,
+      status: "ready",
+      thumbnailKey,
+      updatedAt: new Date(),
+      width: normalized.width,
+    })
+    .onConflictDoUpdate({
+      target: designerAsset.id,
+      setWhere: and(
+        eq(designerAsset.ownerId, input.ownerId),
+        eq(designerAsset.status, "quarantine")
+      ),
+      set: {
+        byteLength: normalized.data.byteLength,
+        contentKey,
+        contentType: "image/webp",
+        deletedAt: null,
+        height: normalized.height,
+        kind: "raster",
+        name: sanitizeAssetName(input.name),
+        source: input.source,
+        status: "ready",
+        thumbnailKey,
+        updatedAt: new Date(),
+        width: normalized.width,
+      },
+    })
+    .returning()
+  if (!asset) throw new Error("Asset persistence returned no row.")
+  return DesignerAssetRefSchema.parse({
+    assetId: asset.id,
+    byteLength: asset.byteLength,
+    contentType: "image/webp",
+    createdAt: asset.createdAt.toISOString(),
+    expiresAt: DURABLE_ASSET_EXPIRY,
+    height: asset.height,
+    name: asset.name,
+    source: asset.source,
+    width: asset.width,
+  })
+}
+
+async function persistR2VectorAsset(input: {
+  assetId: AssetId
+  height: number
+  name: string
+  ownerId?: string
+  pathCount: number
+  source: DesignerVectorAssetRef["source"]
+  svg: string
+  width: number
+}) {
+  if (!input.ownerId) {
+    throw new Error("Authenticated asset ownership is required.")
+  }
+  const existing = await readR2AssetManifest(input.assetId, input.ownerId)
+  if (existing) {
+    if (!isVectorManifest(existing)) {
+      throw new Error("The asset ID is already assigned to a raster asset.")
+    }
+    return DesignerVectorAssetRefSchema.parse(existing)
+  }
+  const svgBytes = Buffer.from(input.svg, "utf8")
+  if (svgBytes.byteLength > MAX_VECTOR_ASSET_BYTES) {
+    throw new Error("The normalized vector exceeds the 1 MiB asset limit.")
+  }
+  const sharp = await getSharp()
+  const thumbnail = await sharp(svgBytes, {
+    density: 144,
+    failOn: "error",
+    limitInputPixels: MAX_IMAGE_PIXELS,
+  })
+    .resize({ fit: "inside", height: 640, width: 640 })
+    .webp({ effort: 4, quality: 84, smartSubsample: true })
+    .toBuffer()
+  const contentKey = getR2AssetContentKey(
+    input.ownerId,
+    input.assetId,
+    "vector"
+  )
+  const thumbnailKey = getR2AssetThumbnailKey(input.ownerId, input.assetId)
+  await Promise.all([
+    putR2Object({
+      body: svgBytes,
+      contentType: "image/svg+xml",
+      key: contentKey,
+    }),
+    putR2Object({
+      body: thumbnail,
+      contentType: "image/webp",
+      key: thumbnailKey,
+    }),
+  ])
+  const [asset] = await db
+    .insert(designerAsset)
+    .values({
+      byteLength: svgBytes.byteLength,
+      contentKey,
+      contentType: "image/svg+xml",
+      height: Math.round(input.height),
+      id: input.assetId,
+      kind: "vector",
+      name: sanitizeAssetName(input.name),
+      ownerId: input.ownerId,
+      pathCount: input.pathCount,
+      source: input.source,
+      status: "ready",
+      thumbnailKey,
+      updatedAt: new Date(),
+      width: Math.round(input.width),
+    })
+    .onConflictDoUpdate({
+      target: designerAsset.id,
+      setWhere: eq(designerAsset.ownerId, input.ownerId),
+      set: {
+        byteLength: svgBytes.byteLength,
+        contentKey,
+        contentType: "image/svg+xml",
+        deletedAt: null,
+        height: Math.round(input.height),
+        kind: "vector",
+        name: sanitizeAssetName(input.name),
+        pathCount: input.pathCount,
+        source: input.source,
+        status: "ready",
+        thumbnailKey,
+        updatedAt: new Date(),
+        width: Math.round(input.width),
+      },
+    })
+    .returning()
+  if (!asset) throw new Error("Asset persistence returned no row.")
+  return DesignerVectorAssetRefSchema.parse({
+    assetId: asset.id,
+    byteLength: asset.byteLength,
+    contentType: "image/svg+xml",
+    createdAt: asset.createdAt.toISOString(),
+    expiresAt: DURABLE_ASSET_EXPIRY,
+    height: asset.height,
+    kind: "vector",
+    name: asset.name,
+    pathCount: asset.pathCount,
+    source: asset.source,
+    width: asset.width,
+  })
+}
+
+export async function createDesignerAssetUploadIntent(input: {
+  assetId: AssetId
+  byteLength: number
+  contentType: (typeof ALLOWED_UPLOAD_CONTENT_TYPES)[number]
+  name: string
+  ownerId: string
+  sha256: string
+}) {
+  const quarantineKey = getR2AssetQuarantineKey(input.ownerId, input.assetId)
+  const [pending] = await db
+    .insert(designerAsset)
+    .values({
+      byteLength: input.byteLength,
+      contentType: input.contentType,
+      id: input.assetId,
+      kind: "raster",
+      name: sanitizeAssetName(input.name),
+      ownerId: input.ownerId,
+      quarantineKey,
+      source: { sha256: input.sha256, type: "upload" },
+      status: "quarantine",
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: designerAsset.id,
+      setWhere: and(
+        eq(designerAsset.ownerId, input.ownerId),
+        eq(designerAsset.status, "quarantine")
+      ),
+      set: {
+        byteLength: input.byteLength,
+        contentType: input.contentType,
+        name: sanitizeAssetName(input.name),
+        quarantineKey,
+        source: { sha256: input.sha256, type: "upload" },
+        status: "quarantine",
+        updatedAt: new Date(),
+      },
+    })
+    .returning({ ownerId: designerAsset.ownerId })
+  if (!pending || pending.ownerId !== input.ownerId) {
+    throw new Error("The asset ID is not available.")
+  }
+  return {
+    ...(await createR2UploadIntent({
+      byteLength: input.byteLength,
+      contentType: input.contentType,
+      key: quarantineKey,
+      sha256: input.sha256,
+    })),
+    pathname: quarantineKey,
+  }
+}
+
+async function finalizeR2UploadedAsset(input: {
+  assetId: AssetId
+  name: string
+  ownerId: string
+  pathname: string
+}) {
+  const [pending] = await db
+    .select()
+    .from(designerAsset)
+    .where(
+      and(
+        eq(designerAsset.id, input.assetId),
+        eq(designerAsset.ownerId, input.ownerId),
+        eq(designerAsset.status, "quarantine"),
+        isNull(designerAsset.deletedAt)
+      )
+    )
+    .limit(1)
+  const expectedKey = getR2AssetQuarantineKey(input.ownerId, input.assetId)
+  if (!pending || pending.quarantineKey !== expectedKey) {
+    throw new Error("The uploaded image could not be found.")
+  }
+  if (input.pathname !== expectedKey) {
+    throw new Error("The uploaded asset path is invalid.")
+  }
+  const object = await getR2Object(expectedKey)
+  if (!object.Body) throw new Error("The uploaded image could not be found.")
+  if (
+    object.ContentLength !== pending.byteLength ||
+    object.ContentType !== pending.contentType
+  ) {
+    throw new Error("The uploaded image metadata did not match the intent.")
+  }
+  const bytes = new Uint8Array(await object.Body.transformToByteArray())
+  if (bytes.byteLength > MAX_ORIGINAL_IMAGE_BYTES) {
+    throw new Error("Image exceeds the 10 MiB upload limit.")
+  }
+  const expectedSha256 =
+    pending.source &&
+    typeof pending.source.sha256 === "string" &&
+    /^[0-9a-f]{64}$/.test(pending.source.sha256)
+      ? pending.source.sha256
+      : null
+  if (
+    !expectedSha256 ||
+    createHash("sha256").update(bytes).digest("hex") !== expectedSha256
+  ) {
+    throw new Error("The uploaded image failed checksum verification.")
+  }
+  const asset = await persistR2NormalizedAsset({
+    assetId: input.assetId,
+    bytes,
+    name: input.name,
+    ownerId: input.ownerId,
+    source: { type: "upload" },
+  })
+  await deleteR2Object(expectedKey).catch(() => undefined)
+  return asset
+}
+
+async function getR2AssetContent(
+  assetIdInput: AssetId | string,
+  variant: "full" | "thumbnail",
+  options: { ownerId?: string } = {}
+) {
+  const manifest = await readR2AssetManifest(assetIdInput, options.ownerId)
+  if (!manifest) return null
+  const key =
+    variant === "thumbnail"
+      ? manifest.thumbnailPath
+      : isVectorManifest(manifest)
+        ? manifest.vectorPath
+        : manifest.imagePath
+  const object = await getR2Object(key)
+  if (!object.Body) return null
+  const bytes = new Uint8Array(await object.Body.transformToByteArray())
+  return {
+    byteLength: bytes.byteLength,
+    contentType: variant === "thumbnail" ? "image/webp" : manifest.contentType,
+    etag: object.ETag ?? "",
+    manifest: toPublicAsset(manifest),
+    stream: new Blob([bytes]).stream(),
+  }
+}
+
+async function deleteR2Asset(
+  assetIdInput: AssetId | string,
+  options: { ownerId?: string } = {}
+) {
+  if (!options.ownerId) return
+  const manifest = await readR2AssetManifest(assetIdInput, options.ownerId)
+  if (!manifest) return
+  await Promise.all([
+    deleteR2Object(
+      isVectorManifest(manifest) ? manifest.vectorPath : manifest.imagePath
+    ),
+    deleteR2Object(manifest.thumbnailPath),
+  ])
+  await db
+    .update(designerAsset)
+    .set({ deletedAt: new Date(), status: "deleted", updatedAt: new Date() })
+    .where(
+      and(
+        eq(designerAsset.id, AssetIdSchema.parse(assetIdInput)),
+        eq(designerAsset.ownerId, options.ownerId)
+      )
+    )
+}
+
+export async function readAssetManifest(
+  assetIdInput: AssetId | string,
+  ownerId?: string
+) {
+  const mode = getAssetStorageMode()
+  if (mode === "vercel") {
+    return readBlobAssetManifest(assetIdInput, ownerId)
+  }
+  const r2 = await readR2AssetManifest(assetIdInput, ownerId)
+  return (
+    r2 ??
+    (mode === "dual" ? readBlobAssetManifest(assetIdInput, ownerId) : null)
+  )
+}
+
+export async function persistNormalizedAsset(
+  input: Parameters<typeof persistBlobNormalizedAsset>[0]
+) {
+  const mode = getAssetStorageMode()
+  if (mode === "r2") return persistR2NormalizedAsset(input)
+  const blob = await persistBlobNormalizedAsset(input)
+  if (mode === "dual") {
+    void persistR2NormalizedAsset(input).catch(() => undefined)
+  }
+  return blob
+}
+
+export async function persistVectorAsset(
+  input: Parameters<typeof persistBlobVectorAsset>[0]
+) {
+  const mode = getAssetStorageMode()
+  if (mode === "r2") return persistR2VectorAsset(input)
+  const blob = await persistBlobVectorAsset(input)
+  if (mode === "dual") {
+    void persistR2VectorAsset(input).catch(() => undefined)
+  }
+  return blob
+}
+
+export async function finalizeUploadedAsset(
+  input: Parameters<typeof finalizeBlobUploadedAsset>[0]
+) {
+  const mode = getAssetStorageMode()
+  if (mode === "r2") return finalizeR2UploadedAsset(input)
+  const blob = await finalizeBlobUploadedAsset(input)
+  if (mode === "dual") {
+    const content = await getBlobAssetContent(input.assetId, "full", {
+      ownerId: input.ownerId,
+    })
+    if (content) {
+      const bytes = await readStreamWithLimit(
+        content.stream,
+        MAX_NORMALIZED_IMAGE_BYTES
+      )
+      void persistR2NormalizedAsset({
+        assetId: input.assetId,
+        bytes,
+        name: input.name,
+        ownerId: input.ownerId,
+        source: { type: "upload" },
+      }).catch(() => undefined)
+    }
+  }
+  return blob
+}
+
+export async function getAssetContent(
+  assetIdInput: AssetId | string,
+  variant: "full" | "thumbnail",
+  options: { ownerId?: string } = {}
+) {
+  const mode = getAssetStorageMode()
+  if (mode === "vercel") {
+    return getBlobAssetContent(assetIdInput, variant, options)
+  }
+  const r2 = await getR2AssetContent(assetIdInput, variant, options).catch(
+    () => null
+  )
+  return (
+    r2 ??
+    (mode === "dual"
+      ? getBlobAssetContent(assetIdInput, variant, options)
+      : null)
+  )
+}
+
+export async function getAssetDownloadIntent(
+  assetIdInput: AssetId | string,
+  variant: "full" | "thumbnail",
+  options: { ownerId?: string } = {}
+) {
+  const mode = getAssetStorageMode()
+  if (mode === "vercel") return null
+  const manifest = await readR2AssetManifest(assetIdInput, options.ownerId)
+  if (!manifest) return null
+  const key =
+    variant === "thumbnail"
+      ? manifest.thumbnailPath
+      : isVectorManifest(manifest)
+        ? manifest.vectorPath
+        : manifest.imagePath
+  return {
+    ...(await createR2DownloadIntent(key)),
+    manifest: toPublicAsset(manifest),
+  }
+}
+
+export async function deleteAsset(
+  assetIdInput: AssetId | string,
+  options: { ownerId?: string } = {}
+) {
+  const mode = getAssetStorageMode()
+  if (mode === "r2") return deleteR2Asset(assetIdInput, options)
+  await deleteBlobAsset(assetIdInput, options)
+  if (mode === "dual") {
+    await deleteR2Asset(assetIdInput, options).catch(() => undefined)
+  }
 }

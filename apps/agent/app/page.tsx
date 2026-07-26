@@ -2,9 +2,17 @@ import { getSessionCookie } from "better-auth/cookies"
 import { headers } from "next/headers"
 
 import { MarketingPage } from "@/marketing/MarketingPage"
+import { DocumentDashboardPage } from "@/documents/DocumentDashboardPage"
+import { getSessionOrNull } from "@/lib/auth-server"
+import { getDocumentStorageMode } from "@/storage/r2"
 
 export default async function Page() {
-  const isAuthenticated = Boolean(getSessionCookie(await headers()))
+  const requestHeaders = await headers()
+  const isAuthenticated = Boolean(getSessionCookie(requestHeaders))
+  const session = isAuthenticated ? await getSessionOrNull() : null
+  if (session && getDocumentStorageMode() !== "indexeddb") {
+    return <DocumentDashboardPage user={session.user} />
+  }
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",

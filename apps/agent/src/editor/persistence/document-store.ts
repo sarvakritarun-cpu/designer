@@ -1,10 +1,11 @@
 import type { DownloadedFontCache } from "@open-pencil/core/text"
 
 export const DOCUMENT_DB_NAME = "designer-editor"
-export const DOCUMENT_DB_VERSION = 3
+export const DOCUMENT_DB_VERSION = 4
 export const DOCUMENT_STORE_NAME = "documents"
 export const FONT_ASSET_STORE_NAME = "font-assets"
 export const BRIDGE_CONFIG_STORE_NAME = "bridge-config"
+export const CLOUD_MIRROR_STORE_NAME = "cloud-mirrors"
 
 const FONT_CACHE_MAX_BYTES = 64 * 1024 * 1024
 const FONT_CACHE_MAX_ENTRIES = 128
@@ -50,7 +51,14 @@ export interface SaveDocumentOptions {
 
 export interface DocumentStore {
   loadGenerations(): Promise<DocumentGenerations>
+  loadCloudMirror(documentId: string): Promise<unknown | null>
   getOrCreateBridgeRoomId(): Promise<string>
+  setBridgeRoomId(roomId: string): Promise<void>
+  saveCloudMirror(
+    documentId: string,
+    roomId: string,
+    document: Omit<StoredDocumentV1, "slot">
+  ): Promise<void>
   save(
     document: Omit<StoredDocumentV1, "slot">,
     options?: SaveDocumentOptions
@@ -107,6 +115,11 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains(BRIDGE_CONFIG_STORE_NAME)) {
         database.createObjectStore(BRIDGE_CONFIG_STORE_NAME, {
           keyPath: "key",
+        })
+      }
+      if (!database.objectStoreNames.contains(CLOUD_MIRROR_STORE_NAME)) {
+        database.createObjectStore(CLOUD_MIRROR_STORE_NAME, {
+          keyPath: "documentId",
         })
       }
     })
@@ -177,6 +190,19 @@ export class IndexedDbDocumentStore
     }
   }
 
+  async loadCloudMirror(documentId: string): Promise<unknown | null> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(
+      CLOUD_MIRROR_STORE_NAME,
+      "readonly"
+    )
+    const value = await requestResult(
+      transaction.objectStore(CLOUD_MIRROR_STORE_NAME).get(documentId)
+    )
+    await transactionComplete(transaction)
+    return value ?? null
+  }
+
   async getOrCreateBridgeRoomId(): Promise<string> {
     const database = await this.getDatabase()
     const transaction = database.transaction(
@@ -199,6 +225,34 @@ export class IndexedDbDocumentStore
     }
     await transactionComplete(transaction)
     return roomId
+  }
+
+  async setBridgeRoomId(roomId: string): Promise<void> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(
+      BRIDGE_CONFIG_STORE_NAME,
+      "readwrite"
+    )
+    transaction
+      .objectStore(BRIDGE_CONFIG_STORE_NAME)
+      .put({ key: "current", roomId })
+    await transactionComplete(transaction)
+  }
+
+  async saveCloudMirror(
+    documentId: string,
+    roomId: string,
+    document: Omit<StoredDocumentV1, "slot">
+  ): Promise<void> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(
+      CLOUD_MIRROR_STORE_NAME,
+      "readwrite"
+    )
+    transaction
+      .objectStore(CLOUD_MIRROR_STORE_NAME)
+      .put({ ...document, documentId, roomId })
+    await transactionComplete(transaction)
   }
 
   async save(
@@ -228,6 +282,15 @@ export class IndexedDbDocumentStore
     transaction.objectStore(DOCUMENT_STORE_NAME).clear()
     transaction.objectStore(BRIDGE_CONFIG_STORE_NAME).clear()
     await transactionComplete(transaction)
+  }
+
+  async deleteDatabase(): Promise<void> {
+    if (this.databasePromise) {
+      const database = await this.databasePromise
+      database.close()
+      this.databasePromise = null
+    }
+    await deleteLegacyDocumentDatabase()
   }
 
   async read(family: string, style: string): Promise<ArrayBuffer | null> {
@@ -317,4 +380,22 @@ export function isStoredDocument(value: unknown): value is StoredDocumentV1 {
 export function documentArrayBuffer(document: StoredDocumentV1): ArrayBuffer {
   const { buffer, byteLength, byteOffset } = document.data
   return buffer.slice(byteOffset, byteOffset + byteLength) as ArrayBuffer
+}
+
+export function deleteLegacyDocumentDatabase(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DOCUMENT_DB_NAME)
+    request.addEventListener("success", () => resolve(), { once: true })
+    request.addEventListener(
+      "error",
+      () =>
+        reject(request.error ?? new Error("Unable to delete local database")),
+      { once: true }
+    )
+    request.addEventListener(
+      "blocked",
+      () => reject(new Error("Close other Designer tabs and try again.")),
+      { once: true }
+    )
+  })
 }

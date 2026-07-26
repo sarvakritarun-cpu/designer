@@ -87,6 +87,27 @@ describe("IndexedDbDocumentStore", () => {
     expect(replacement).not.toBe(first)
   })
 
+  it("keeps separate cloud mirrors for dual-write rollout", async () => {
+    const store = new IndexedDbDocumentStore()
+    await store.saveCloudMirror(
+      "e01eec89-7569-4828-8f57-6e41174debbb",
+      "1a984e61-0ff9-4bab-ae3a-ec037bbce904",
+      document("First cloud design", 1)
+    )
+    await store.saveCloudMirror(
+      "a8d68540-8819-4148-ad65-c1be28267ebf",
+      "9a039879-6953-4fe0-9ccf-ceb0c41c3864",
+      document("Second cloud design", 2)
+    )
+
+    await expect(
+      store.loadCloudMirror("e01eec89-7569-4828-8f57-6e41174debbb")
+    ).resolves.toMatchObject({ title: "First cloud design" })
+    await expect(
+      store.loadCloudMirror("a8d68540-8819-4148-ad65-c1be28267ebf")
+    ).resolves.toMatchObject({ title: "Second cloud design" })
+  })
+
   it("persists downloaded font data across store instances", async () => {
     const store = new IndexedDbDocumentStore()
     const bytes = Uint8Array.from([1, 2, 3, 4]).buffer

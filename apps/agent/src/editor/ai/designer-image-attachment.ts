@@ -1,5 +1,6 @@
 import { upload } from "@vercel/blob/client"
 import {
+  DesignerAssetUploadIntentResponseSchema,
   FinalizeDesignerAssetResponseSchema,
   createAssetId,
   encodeDesignerAssetFilename,
@@ -7,6 +8,8 @@ import {
   type DesignerAssetRef,
 } from "@workspace/agent-contracts"
 import type { AttachmentAdapter, CompleteAttachment } from "@assistant-ui/react"
+
+import { sha256Hex } from "@/editor/cloud/document-client"
 
 const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -28,6 +31,54 @@ async function blobToDataUrl(blob: Blob) {
     reader.onload = () => resolve(String(reader.result))
     reader.readAsDataURL(blob)
   })
+}
+
+async function blobBytes(blob: Blob) {
+  return await new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error("Could not read the image."))
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer))
+    reader.readAsArrayBuffer(blob)
+  })
+}
+
+async function uploadAssetToR2(input: { assetId: string; file: File }) {
+  const bytes = await blobBytes(input.file)
+  const intentResponse = await fetch("/api/assets/upload-intent", {
+    body: JSON.stringify({
+      assetId: input.assetId,
+      byteLength: bytes.byteLength,
+      contentType: input.file.type,
+      name: input.file.name,
+      sha256: await sha256Hex(bytes),
+    }),
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  })
+  if (intentResponse.status === 404) return null
+  if (!intentResponse.ok) {
+    throw new Error(
+      await readResponseError(
+        intentResponse,
+        "The image upload could not start."
+      )
+    )
+  }
+
+  const intent = DesignerAssetUploadIntentResponseSchema.parse(
+    await intentResponse.json()
+  )
+  const uploadResponse = await fetch(intent.uploadUrl, {
+    body: bytes.slice().buffer,
+    credentials: "omit",
+    headers: intent.headers,
+    method: "PUT",
+  })
+  if (!uploadResponse.ok && uploadResponse.status !== 412) {
+    throw new Error("The image could not be uploaded.")
+  }
+  return intent.pathname
 }
 
 export class DesignerImageAttachmentAdapter implements AttachmentAdapter {
@@ -66,18 +117,22 @@ export class DesignerImageAttachmentAdapter implements AttachmentAdapter {
     }
 
     try {
-      const pathname = `designer-assets/users/${encodeURIComponent(this.options.ownerId)}/${assetId}/quarantine/source`
-      const uploaded = await upload(pathname, file, {
-        access: "private",
-        clientPayload: JSON.stringify({ assetId }),
-        handleUploadUrl: "/api/assets/upload",
-      })
+      let pathname = await uploadAssetToR2({ assetId, file })
+      if (!pathname) {
+        pathname = `designer-assets/users/${encodeURIComponent(this.options.ownerId)}/${assetId}/quarantine/source`
+        const uploaded = await upload(pathname, file, {
+          access: "private",
+          clientPayload: JSON.stringify({ assetId }),
+          handleUploadUrl: "/api/assets/upload",
+        })
+        pathname = uploaded.pathname
+      }
 
       const response = await fetch("/api/assets/finalize", {
         body: JSON.stringify({
           assetId,
           name: file.name,
-          pathname: uploaded.pathname,
+          pathname,
         }),
         headers: { "content-type": "application/json" },
         method: "POST",

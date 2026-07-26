@@ -28,6 +28,17 @@ export async function requireAuthenticatedRequest(
   const session = await getSessionFromHeaders(request.headers)
   if (session) return session
 
+  if (new URL(request.url).pathname.startsWith("/api/documents")) {
+    return Response.json(
+      {
+        error: {
+          code: "UNAUTHENTICATED",
+          message: "Authentication is required.",
+        },
+      },
+      { status: 401 }
+    )
+  }
   return Response.json(
     { error: "Authentication is required." },
     { status: 401 }
