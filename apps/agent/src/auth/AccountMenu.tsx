@@ -13,6 +13,7 @@ import {
 import { AgentConnectionStatus } from "@/agent/AgentConnectionStatus"
 import { authClient } from "@/lib/auth-client"
 import { useAgentBridgeStatus } from "@/agent/context"
+import { createMcpUrl } from "@/agent/mcp-session"
 
 import { useAuthenticatedUser } from "./AuthenticatedUserContext"
 
@@ -35,8 +36,8 @@ export function AccountMenu() {
   }
 
   async function handleCopyMcpUrl() {
-    if (!bridge?.mcpUrl) return
-    await navigator.clipboard.writeText(bridge.mcpUrl)
+    const mcpUrl = bridge?.mcpUrl ?? createMcpUrl(window.location.origin)
+    await navigator.clipboard.writeText(mcpUrl)
     setCopied(true)
     window.setTimeout(() => setCopied(false), 2_000)
   }
@@ -72,18 +73,10 @@ export function AccountMenu() {
           data-testid="account-menu"
           sideOffset={8}
         >
-          <DropdownMenuItem
-            disabled={!bridge?.mcpUrl}
-            onClick={() => void handleCopyMcpUrl()}
-          >
+          <DropdownMenuItem onClick={() => void handleCopyMcpUrl()}>
             {copied ? <Check /> : <Copy />}
             {copied ? "MCP URL copied" : "Copy MCP URL"}
           </DropdownMenuItem>
-          {bridge?.roomIsEphemeral && (
-            <p className="px-2 py-1.5 text-xs text-editor-text-muted">
-              This URL expires when this tab closes.
-            </p>
-          )}
           <DropdownMenuItem
             disabled={pending}
             onClick={handleSignOut}

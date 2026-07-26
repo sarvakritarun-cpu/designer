@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url"
 
 const BROKEN_TRAILER = ",module.exports=c})();"
 const FIXED_TRAILER = "})();"
-const EXPECTED_TOOL_COUNT = 37
+const EXPECTED_TOOL_COUNT = 41
 const adapterPath = resolve(import.meta.dirname, "../.xmcp/adapter/index.js")
 const packagePath = resolve(import.meta.dirname, "../.xmcp/package.json")
 const packageContents = `${JSON.stringify({ private: true, type: "commonjs" }, null, 2)}\n`

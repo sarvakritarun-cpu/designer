@@ -6,6 +6,10 @@ import {
 } from "@workspace/agent-mcp"
 import * as ping from "../../../mcp-tools/ping"
 import * as server_info from "../../../mcp-tools/server_info"
+import * as get_active_design from "../../../mcp-tools/get_active_design"
+import * as list_open_designs from "../../../mcp-tools/list_open_designs"
+import * as select_active_design from "../../../mcp-tools/select_active_design"
+import * as clear_active_design_selection from "../../../mcp-tools/clear_active_design_selection"
 import * as describe_scene from "../../../mcp-tools/describe_scene"
 import * as describe_selection from "../../../mcp-tools/describe_selection"
 import * as get_image from "../../../mcp-tools/get_image"
@@ -45,6 +49,10 @@ import * as analyze_spacing from "../../../mcp-tools/analyze_spacing"
 const modules = [
   ping,
   server_info,
+  get_active_design,
+  list_open_designs,
+  select_active_design,
+  clear_active_design_selection,
   describe_scene,
   describe_selection,
   get_image,
@@ -84,7 +92,7 @@ const modules = [
 
 describe("xMCP tool modules", () => {
   it("exposes one module for every catalog tool with matching metadata", () => {
-    expect(modules).toHaveLength(37)
+    expect(modules).toHaveLength(41)
     expect(modules.map((module) => module.metadata.name).sort()).toEqual(
       [...AGENT_MCP_TOOL_NAMES].sort()
     )

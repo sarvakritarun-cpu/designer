@@ -2,7 +2,7 @@
 
 `@workspace/agent-mcp` is the MCP server and browser bridge package used by Designer for external agent runtimes (Codex, Claude, Cursor).
 
-The package provides the shared 37-tool catalog plus stdio and local HTTP
+The package provides the shared 41-tool catalog plus stdio and local HTTP
 compatibility launchers. Production HTTP is served by xMCP from the Designer
 Next.js deployment. The selected browser transport is either the room-scoped
 PartyKit WebSocket bridge or the temporary PostgreSQL/SSE rollback bridge.
@@ -79,7 +79,7 @@ with a room-bearing URL copied from the editor:
 
 Production endpoints:
 
-- MCP: `https://designer.sarvakrit.com/mcp?room=<uuid-v4>`
+- MCP: `https://designer.sarvakrit.com/mcp`
 - PartyKit: `https://realtime.designer.sarvakrit.com/parties/main/<uuid-v4>`
 - Health: `https://designer.sarvakrit.com/health`
 

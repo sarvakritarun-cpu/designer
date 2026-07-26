@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter"
+import { oauthProvider } from "@better-auth/oauth-provider"
 import { nextCookies } from "better-auth/next-js"
+import { jwt } from "better-auth/plugins"
 
 import { db } from "@/db/client"
 import { schema } from "@/db/auth-schema"
@@ -12,6 +14,7 @@ import {
   getAuthTrustedOrigins,
   getGoogleClientId,
   getGoogleClientSecret,
+  getMcpPublicUrl,
 } from "./auth-env"
 import { authEmailHtml, sendAuthEmail } from "./auth-email"
 
@@ -22,6 +25,7 @@ export const auth = betterAuth({
     encryptOAuthTokens: true,
   },
   baseURL: getAuthBaseUrl(),
+  disabledPaths: ["/token"],
   database: drizzleAdapter(db, {
     camelCase: true,
     provider: "pg",
@@ -61,7 +65,40 @@ export const auth = betterAuth({
       })
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    jwt(),
+    oauthProvider({
+      accessTokenExpiresIn: 60 * 60,
+      allowDynamicClientRegistration: true,
+      allowPublicClientPrelogin: true,
+      allowUnauthenticatedClientRegistration: true,
+      clientRegistrationAllowedScopes: [
+        "openid",
+        "offline_access",
+        "designer:read",
+        "designer:write",
+      ],
+      clientRegistrationDefaultScopes: [
+        "openid",
+        "offline_access",
+        "designer:read",
+        "designer:write",
+      ],
+      consentPage: "/oauth/consent",
+      grantTypes: ["authorization_code", "refresh_token"],
+      loginPage: "/sign-in",
+      refreshTokenExpiresIn: 60 * 60 * 24 * 30,
+      scopeExpirations: {
+        "designer:write": 60 * 15,
+      },
+      silenceWarnings: {
+        oauthAuthServerConfig: true,
+      },
+      scopes: ["openid", "offline_access", "designer:read", "designer:write"],
+      validAudiences: [getMcpPublicUrl()],
+    }),
+    nextCookies(),
+  ],
   rateLimit: {
     enabled: true,
     storage: "database",

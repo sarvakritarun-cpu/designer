@@ -2,13 +2,22 @@ import { z } from "zod"
 
 export * from "./documents"
 
-export const AGENT_BRIDGE_PROTOCOL_VERSION = "0.2.0"
+export const AGENT_BRIDGE_PROTOCOL_VERSION = "0.3.0"
+export const LEGACY_AGENT_BRIDGE_PROTOCOL_VERSION = "0.2.0"
 
 export const BridgeErrorCode = {
   Busy: "BRIDGE_BUSY",
   BridgeDisconnected: "BRIDGE_DISCONNECTED",
   InvalidRequest: "INVALID_REQUEST",
   MethodNotFound: "METHOD_NOT_FOUND",
+  MultipleActiveEditors: "MULTIPLE_ACTIVE_EDITORS",
+  NoActiveEditor: "NO_ACTIVE_EDITOR",
+  EditorNotConnected: "EDITOR_NOT_CONNECTED",
+  SelectedEditorDisconnected: "SELECTED_EDITOR_DISCONNECTED",
+  TargetDisconnected: "TARGET_DISCONNECTED",
+  LeaseLost: "LEASE_LOST",
+  InsufficientScope: "INSUFFICIENT_SCOPE",
+  LegacyMcpUrlExpired: "LEGACY_MCP_URL_EXPIRED",
   PermissionDenied: "PERMISSION_DENIED",
   RoomRequired: "ROOM_REQUIRED",
   Timeout: "TIMEOUT",
@@ -68,11 +77,138 @@ export const BridgeSessionSummarySchema = z
   })
   .strict()
 
+export const BridgeTargetSchema = z
+  .object({
+    browserSessionId: z.string().min(1).max(200),
+    clientId: z.uuidv4(),
+    documentId: z.uuidv4(),
+  })
+  .strict()
+
+export const ActiveEditorSelectionSourceSchema = z.enum([
+  "legacy",
+  "explicit",
+  "focused",
+  "last-active",
+  "sole",
+])
+
+export const ActiveEditorSummarySchema = z
+  .object({
+    browserSessionId: z.string().min(1).max(200),
+    clientId: z.uuidv4(),
+    connectedAt: z.number().int().positive(),
+    documentId: z.uuidv4(),
+    focused: z.boolean(),
+    lastInteractionAt: z.number().int().nonnegative(),
+    selected: z.boolean().default(false),
+    title: z.string().min(1).max(240),
+    visible: z.boolean(),
+  })
+  .strict()
+
+export const ActiveEditorResolutionSchema = z
+  .object({
+    editor: ActiveEditorSummarySchema,
+    selectionSource: ActiveEditorSelectionSourceSchema,
+    target: BridgeTargetSchema,
+  })
+  .strict()
+
+export const BridgeRouterSummarySchema = z
+  .object({
+    active: ActiveEditorResolutionSchema.nullable(),
+    ambiguous: z.boolean(),
+    editors: z.array(ActiveEditorSummarySchema).max(100),
+  })
+  .strict()
+
+export const BridgeRouterRequestSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      legacyDocumentId: z.uuidv4().optional(),
+      routingKey: z.string().min(16).max(200),
+      type: z.literal("router.resolve"),
+    })
+    .strict(),
+  z
+    .object({
+      legacyDocumentId: z.uuidv4().optional(),
+      routingKey: z.string().min(16).max(200),
+      type: z.literal("router.summary"),
+    })
+    .strict(),
+  z
+    .object({
+      documentId: z.uuidv4(),
+      legacyDocumentId: z.uuidv4().optional(),
+      routingKey: z.string().min(16).max(200),
+      type: z.literal("router.select"),
+    })
+    .strict(),
+  z
+    .object({
+      legacyDocumentId: z.uuidv4().optional(),
+      routingKey: z.string().min(16).max(200),
+      type: z.literal("router.clear-selection"),
+    })
+    .strict(),
+  z
+    .object({
+      request: BridgeRequestSchema,
+      target: BridgeTargetSchema,
+      type: z.literal("router.dispatch"),
+    })
+    .strict(),
+  z
+    .object({
+      clientId: z.uuidv4().optional(),
+      documentId: z.uuidv4(),
+      type: z.literal("router.revoke"),
+    })
+    .strict(),
+])
+
+export const CreateAgentBridgeTicketRequestSchema = z
+  .object({
+    browserSessionId: z.string().min(1).max(200),
+    clientId: z.uuidv4(),
+    documentId: z.uuidv4(),
+    leaseToken: z.string().min(32).max(256),
+  })
+  .strict()
+
+export const CreateAgentBridgeTicketResponseSchema = z
+  .object({
+    bridgeRoomId: BridgeRoomIdSchema,
+    expiresAt: z.iso.datetime(),
+    protocolVersion: z.literal(AGENT_BRIDGE_PROTOCOL_VERSION),
+    ticket: z.string().min(32),
+  })
+  .strict()
+
+export const BridgeTicketClaimsSchema = z
+  .object({
+    aud: z.literal("designer-partykit"),
+    bridgeRoomId: BridgeRoomIdSchema,
+    browserSessionId: z.string().min(1).max(200),
+    clientId: z.uuidv4(),
+    documentId: z.uuidv4(),
+    exp: z.number().int().positive(),
+    iat: z.number().int().positive(),
+    iss: z.literal("designer-agent"),
+    jti: z.string().min(16).max(200),
+    sub: z.string().min(1).max(200),
+    title: z.string().min(1).max(240),
+  })
+  .strict()
+
 export const BridgeReadyMessageSchema = z
   .object({
+    bridgeRoomId: BridgeRoomIdSchema,
+    browserSessionId: z.string().min(1).max(200),
+    documentId: z.uuidv4(),
     protocolVersion: z.literal(AGENT_BRIDGE_PROTOCOL_VERSION),
-    roomId: BridgeRoomIdSchema,
-    sessionId: z.string().min(1),
     type: z.literal("bridge.ready"),
   })
   .strict()
@@ -80,13 +216,14 @@ export const BridgeReadyMessageSchema = z
 export const BridgeRequestMessageSchema = z
   .object({
     request: BridgeRequestSchema,
+    target: BridgeTargetSchema,
     type: z.literal("bridge.request"),
   })
   .strict()
 
 export const BridgeReplacedMessageSchema = z
   .object({
-    reason: z.literal("SESSION_REPLACED"),
+    reason: z.literal("DOCUMENT_SESSION_REPLACED"),
     type: z.literal("bridge.replaced"),
   })
   .strict()
@@ -104,7 +241,59 @@ export const BridgeResponseMessageSchema = z
   })
   .strict()
 
+export const BridgeAuthenticateMessageSchema = z
+  .object({
+    ticket: z.string().min(32),
+    type: z.literal("bridge.authenticate"),
+  })
+  .strict()
+
+export const BridgePresenceMessageSchema = z
+  .object({
+    focused: z.boolean(),
+    lastInteractionAt: z.number().int().nonnegative(),
+    title: z.string().min(1).max(240).optional(),
+    type: z.literal("bridge.presence"),
+    visible: z.boolean(),
+  })
+  .strict()
+
 export const BridgeClientMessageSchema = z.discriminatedUnion("type", [
+  BridgeAuthenticateMessageSchema,
+  BridgePresenceMessageSchema,
+  BridgeResponseMessageSchema,
+])
+
+export const LegacyBridgeReadyMessageSchema = z
+  .object({
+    protocolVersion: z.literal(LEGACY_AGENT_BRIDGE_PROTOCOL_VERSION),
+    roomId: BridgeRoomIdSchema,
+    sessionId: z.string().min(1),
+    type: z.literal("bridge.ready"),
+  })
+  .strict()
+
+export const LegacyBridgeRequestMessageSchema = z
+  .object({
+    request: BridgeRequestSchema,
+    type: z.literal("bridge.request"),
+  })
+  .strict()
+
+export const LegacyBridgeReplacedMessageSchema = z
+  .object({
+    reason: z.literal("SESSION_REPLACED"),
+    type: z.literal("bridge.replaced"),
+  })
+  .strict()
+
+export const LegacyBridgeServerMessageSchema = z.discriminatedUnion("type", [
+  LegacyBridgeReadyMessageSchema,
+  LegacyBridgeRequestMessageSchema,
+  LegacyBridgeReplacedMessageSchema,
+])
+
+export const LegacyBridgeClientMessageSchema = z.discriminatedUnion("type", [
   BridgeResponseMessageSchema,
 ])
 
@@ -114,6 +303,23 @@ export type BridgeResponse = z.infer<typeof BridgeResponseSchema>
 export type BridgeSuccessResponse = z.infer<typeof BridgeSuccessResponseSchema>
 export type BridgeErrorResponse = z.infer<typeof BridgeErrorResponseSchema>
 export type BridgeRoomId = z.infer<typeof BridgeRoomIdSchema>
+export type BridgeTarget = z.infer<typeof BridgeTargetSchema>
+export type ActiveEditorSelectionSource = z.infer<
+  typeof ActiveEditorSelectionSourceSchema
+>
+export type ActiveEditorSummary = z.infer<typeof ActiveEditorSummarySchema>
+export type ActiveEditorResolution = z.infer<
+  typeof ActiveEditorResolutionSchema
+>
+export type BridgeRouterSummary = z.infer<typeof BridgeRouterSummarySchema>
+export type BridgeRouterRequest = z.infer<typeof BridgeRouterRequestSchema>
+export type CreateAgentBridgeTicketRequest = z.infer<
+  typeof CreateAgentBridgeTicketRequestSchema
+>
+export type CreateAgentBridgeTicketResponse = z.infer<
+  typeof CreateAgentBridgeTicketResponseSchema
+>
+export type BridgeTicketClaims = z.infer<typeof BridgeTicketClaimsSchema>
 export type BridgeSessionSummary = z.infer<typeof BridgeSessionSummarySchema>
 export type BridgeServerMessage = z.infer<typeof BridgeServerMessageSchema>
 export type BridgeClientMessage = z.infer<typeof BridgeClientMessageSchema>

@@ -5,6 +5,9 @@ import type { Editor } from "@open-pencil/core/editor"
 import {
   AGENT_BRIDGE_PROTOCOL_VERSION,
   BridgeServerMessageSchema,
+  CreateAgentBridgeTicketResponseSchema,
+  LEGACY_AGENT_BRIDGE_PROTOCOL_VERSION,
+  LegacyBridgeServerMessageSchema,
   type BridgeResponse,
 } from "@workspace/agent-contracts"
 import PartySocket from "partysocket"
@@ -38,17 +41,24 @@ export type AgentBridgeState = {
 
 export type AgentBridgeOptions = {
   clientName?: string
+  documentId?: string | null
   enabled?: boolean
+  leaseCredential?: {
+    clientId: string
+    leaseToken: string
+  } | null
   partykitHost?: string | null
   protocolVersion?: string
   reconnect?: boolean
+  routingMode?: "document" | "user"
   roomId?: string | null
   sessionId?: string
+  title?: string
   transport?: "partykit" | "postgres"
   url?: string | null
 }
 
-const DEFAULT_PROTOCOL_VERSION = AGENT_BRIDGE_PROTOCOL_VERSION
+const DEFAULT_PROTOCOL_VERSION = LEGACY_AGENT_BRIDGE_PROTOCOL_VERSION
 const DEFAULT_RECONNECT_DELAYS = [250, 500, 1_000, 2_000, 5_000] as const
 const MAX_CACHED_RESPONSES = 256
 
@@ -474,7 +484,7 @@ function useLegacyAgentBridge(
   return state.sessionId === sessionId ? state : { ...state, sessionId }
 }
 
-function usePartyKitAgentBridge(
+function useLegacyPartyKitAgentBridge(
   editor: Editor,
   options: AgentBridgeOptions = {}
 ): AgentBridgeState {
@@ -603,7 +613,7 @@ function usePartyKitAgentBridge(
         )
         return
       }
-      const parsed = BridgeServerMessageSchema.safeParse(payload)
+      const parsed = LegacyBridgeServerMessageSchema.safeParse(payload)
       if (!parsed.success) {
         setState(
           toErrorState(
@@ -693,6 +703,392 @@ function usePartyKitAgentBridge(
   return state
 }
 
+function useUserPartyKitAgentBridge(
+  editor: Editor,
+  options: AgentBridgeOptions = {}
+): AgentBridgeState {
+  const leaseClientId = options.leaseCredential?.clientId
+  const leaseToken = options.leaseCredential?.leaseToken
+  const browserSessionId = useMemo(
+    () => options.sessionId ?? createSessionId(),
+    [options.sessionId]
+  )
+  const [state, setState] = useState<AgentBridgeState>({
+    connectedAt: null,
+    error: null,
+    sessionId: browserSessionId,
+    status: "disabled",
+  })
+
+  useEffect(() => {
+    const enabled = options.enabled ?? true
+    const host = options.partykitHost?.trim()
+    const documentId = options.documentId?.trim()
+    const credential =
+      leaseClientId && leaseToken
+        ? { clientId: leaseClientId, leaseToken }
+        : null
+    const clientName = options.clientName ?? "open-pencil-react"
+    const title =
+      options.title?.trim() || editor.state.documentName || "Untitled"
+
+    if (!enabled) {
+      setState({
+        connectedAt: null,
+        error: null,
+        sessionId: browserSessionId,
+        status: "disabled",
+      })
+      return undefined
+    }
+    if (!host || !documentId || !credential) {
+      setState(
+        toErrorState(
+          !host
+            ? "PartyKit host is not configured."
+            : !documentId
+              ? "Cloud document is not configured."
+              : "An active writer lease is required.",
+          browserSessionId
+        )
+      )
+      return undefined
+    }
+    const activeCredential = credential
+    const activeDocumentId = documentId
+    const activeHost = host
+
+    let stopped = false
+    let accepted = false
+    let socket: PartySocket | null = null
+    let roomId: string | null = null
+    let reauthorizeTimer: ReturnType<typeof setInterval> | null = null
+    let presenceTimer: ReturnType<typeof setInterval> | null = null
+    let lastInteractionAt = document.hasFocus() ? Date.now() : 0
+    let lastPresenceSentAt = 0
+    const responseCache = new Map<string, BridgeResponse>()
+    const inFlightResponses = new Map<string, Promise<BridgeResponse>>()
+
+    const presence = () => ({
+      focused: document.hasFocus(),
+      lastInteractionAt,
+      title,
+      type: "bridge.presence" as const,
+      visible: document.visibilityState === "visible",
+    })
+
+    const sendPresence = (force = false) => {
+      if (
+        stopped ||
+        !accepted ||
+        !socket ||
+        socket.readyState !== WebSocket.OPEN
+      ) {
+        return
+      }
+      const now = Date.now()
+      if (!force && now - lastPresenceSentAt < 250) return
+      lastPresenceSentAt = now
+      socket.send(JSON.stringify(presence()))
+    }
+
+    const noteInteraction = () => {
+      lastInteractionAt = Date.now()
+      sendPresence()
+    }
+
+    const sendResponse = (response: BridgeResponse) => {
+      if (
+        stopped ||
+        !accepted ||
+        !socket ||
+        socket.readyState !== WebSocket.OPEN
+      ) {
+        return
+      }
+      socket.send(JSON.stringify({ response, type: "bridge.response" }))
+    }
+
+    const handleRequest = (
+      target: {
+        browserSessionId: string
+        clientId: string
+        documentId: string
+      },
+      request: { id: string; method: string; params?: unknown }
+    ) => {
+      if (
+        target.browserSessionId !== browserSessionId ||
+        target.clientId !== activeCredential.clientId ||
+        target.documentId !== activeDocumentId
+      ) {
+        return
+      }
+      const cached = responseCache.get(request.id)
+      if (cached) {
+        sendResponse(cached)
+        return
+      }
+      const inFlight = inFlightResponses.get(request.id)
+      if (inFlight) {
+        void inFlight.then(sendResponse)
+        return
+      }
+
+      const execution = Promise.resolve()
+        .then(() => handleAgentRequest(editor, request))
+        .catch((error) =>
+          createAgentBridgeErrorResponse(
+            request.id,
+            "HANDLER_FAILED",
+            error instanceof Error ? error.message : String(error)
+          )
+        )
+      inFlightResponses.set(request.id, execution)
+      void execution.then((response) => {
+        inFlightResponses.delete(request.id)
+        responseCache.delete(request.id)
+        responseCache.set(request.id, response)
+        while (responseCache.size > MAX_CACHED_RESPONSES) {
+          const oldest = responseCache.keys().next().value
+          if (typeof oldest !== "string") break
+          responseCache.delete(oldest)
+        }
+        sendResponse(response)
+      })
+    }
+
+    async function fetchTicket() {
+      const response = await fetch("/api/agent-bridge/ticket", {
+        body: JSON.stringify({
+          browserSessionId,
+          clientId: activeCredential.clientId,
+          documentId: activeDocumentId,
+          leaseToken: activeCredential.leaseToken,
+        }),
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      })
+      if (!response.ok) {
+        throw new Error(
+          response.status === 409
+            ? "The editor lease is no longer active."
+            : "Unable to authenticate the realtime editor bridge."
+        )
+      }
+      return CreateAgentBridgeTicketResponseSchema.parse(await response.json())
+    }
+
+    async function authenticate() {
+      try {
+        const ticket = await fetchTicket()
+        if (stopped) return
+        if (roomId && roomId !== ticket.bridgeRoomId) {
+          socket?.close(4002, "ROOM_CHANGED")
+          throw new Error("The authenticated bridge room changed.")
+        }
+        roomId = ticket.bridgeRoomId
+        if (!socket) {
+          socket = new PartySocket({
+            host: activeHost,
+            id: browserSessionId,
+            party: "main",
+            query: {
+              browserSessionId,
+              clientName,
+              protocolVersion: AGENT_BRIDGE_PROTOCOL_VERSION,
+            },
+            room: roomId,
+          })
+          bindSocket()
+          return
+        }
+        if (socket.readyState === WebSocket.OPEN) {
+          socket.send(
+            JSON.stringify({
+              ticket: ticket.ticket,
+              type: "bridge.authenticate",
+            })
+          )
+        }
+      } catch (error) {
+        if (stopped) return
+        setState(
+          toErrorState(
+            error instanceof Error ? error.message : String(error),
+            browserSessionId
+          )
+        )
+      }
+    }
+
+    function bindSocket() {
+      if (!socket) return
+      socket.addEventListener("open", () => {
+        if (stopped) return
+        accepted = false
+        setState({
+          connectedAt: null,
+          error: null,
+          sessionId: browserSessionId,
+          status: "authenticating",
+        })
+        void fetchTicket()
+          .then((ticket) => {
+            if (stopped || !socket || socket.readyState !== WebSocket.OPEN) {
+              return
+            }
+            socket.send(
+              JSON.stringify({
+                ticket: ticket.ticket,
+                type: "bridge.authenticate",
+              })
+            )
+          })
+          .catch((error) => {
+            if (!stopped) {
+              setState(
+                toErrorState(
+                  error instanceof Error ? error.message : String(error),
+                  browserSessionId
+                )
+              )
+            }
+          })
+      })
+      socket.addEventListener("message", (event) => {
+        if (stopped || typeof event.data !== "string") return
+        let payload: unknown
+        try {
+          payload = JSON.parse(event.data) as unknown
+        } catch {
+          setState(
+            toErrorState(
+              "PartyKit returned invalid bridge JSON.",
+              browserSessionId
+            )
+          )
+          return
+        }
+        const parsed = BridgeServerMessageSchema.safeParse(payload)
+        if (!parsed.success) {
+          setState(
+            toErrorState(
+              "PartyKit returned an invalid bridge message.",
+              browserSessionId
+            )
+          )
+          return
+        }
+        if (parsed.data.type === "bridge.ready") {
+          if (
+            parsed.data.bridgeRoomId !== roomId ||
+            parsed.data.browserSessionId !== browserSessionId ||
+            parsed.data.documentId !== activeDocumentId
+          ) {
+            socket?.close(4002, "INVALID_READY")
+            setState(
+              toErrorState(
+                "PartyKit acknowledged the wrong editor.",
+                browserSessionId
+              )
+            )
+            return
+          }
+          accepted = true
+          setState({
+            connectedAt: Date.now(),
+            error: null,
+            sessionId: browserSessionId,
+            status: "connected",
+          })
+          sendPresence(true)
+          return
+        }
+        if (parsed.data.type === "bridge.replaced") {
+          accepted = false
+          socket?.close(4000, "DOCUMENT_SESSION_REPLACED")
+          setState({
+            connectedAt: null,
+            error: "This document bridge was replaced by a newer writer.",
+            sessionId: browserSessionId,
+            status: "replaced",
+          })
+          return
+        }
+        handleRequest(parsed.data.target, parsed.data.request)
+      })
+      socket.addEventListener("close", (event) => {
+        if (stopped || event.code === 4000) return
+        accepted = false
+        setState({
+          connectedAt: null,
+          error: null,
+          sessionId: browserSessionId,
+          status: "reconnecting",
+        })
+      })
+      socket.addEventListener("error", () => {
+        if (stopped) return
+        accepted = false
+        setState({
+          connectedAt: null,
+          error: "PartyKit connection failed. Retrying…",
+          sessionId: browserSessionId,
+          status: "reconnecting",
+        })
+      })
+    }
+
+    const onFocus = () => noteInteraction()
+    const onBlur = () => sendPresence(true)
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") lastInteractionAt = Date.now()
+      sendPresence(true)
+    }
+    window.addEventListener("focus", onFocus)
+    window.addEventListener("blur", onBlur)
+    document.addEventListener("visibilitychange", onVisibility)
+    window.addEventListener("pointerdown", noteInteraction, { passive: true })
+    window.addEventListener("keydown", noteInteraction)
+    presenceTimer = setInterval(() => sendPresence(true), 15_000)
+    reauthorizeTimer = setInterval(() => void authenticate(), 4 * 60_000)
+    setState({
+      connectedAt: null,
+      error: null,
+      sessionId: browserSessionId,
+      status: "authenticating",
+    })
+    void authenticate()
+
+    return () => {
+      stopped = true
+      accepted = false
+      if (presenceTimer) clearInterval(presenceTimer)
+      if (reauthorizeTimer) clearInterval(reauthorizeTimer)
+      window.removeEventListener("focus", onFocus)
+      window.removeEventListener("blur", onBlur)
+      document.removeEventListener("visibilitychange", onVisibility)
+      window.removeEventListener("pointerdown", noteInteraction)
+      window.removeEventListener("keydown", noteInteraction)
+      socket?.close()
+    }
+  }, [
+    browserSessionId,
+    editor,
+    options.clientName,
+    options.documentId,
+    options.enabled,
+    leaseClientId,
+    leaseToken,
+    options.partykitHost,
+    options.title,
+  ])
+
+  return state
+}
+
 export function useAgentBridge(
   editor: Editor,
   options: AgentBridgeOptions = {}
@@ -702,10 +1098,23 @@ export function useAgentBridge(
     ...options,
     enabled: (options.enabled ?? true) && transport === "postgres",
   })
-  const partyKitState = usePartyKitAgentBridge(editor, {
+  const legacyPartyKitState = useLegacyPartyKitAgentBridge(editor, {
     ...options,
-    enabled: (options.enabled ?? true) && transport === "partykit",
+    enabled:
+      (options.enabled ?? true) &&
+      transport === "partykit" &&
+      (options.routingMode ?? "document") === "document",
+  })
+  const userPartyKitState = useUserPartyKitAgentBridge(editor, {
+    ...options,
+    enabled:
+      (options.enabled ?? true) &&
+      transport === "partykit" &&
+      options.routingMode === "user",
   })
 
-  return transport === "partykit" ? partyKitState : legacyState
+  if (transport !== "partykit") return legacyState
+  return options.routingMode === "user"
+    ? userPartyKitState
+    : legacyPartyKitState
 }

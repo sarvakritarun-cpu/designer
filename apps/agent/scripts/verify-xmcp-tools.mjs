@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
-const EXPECTED_TOOL_COUNT = 37
+const EXPECTED_TOOL_COUNT = 41
 const root = resolve(import.meta.dirname, "..")
 const toolsDirectory = resolve(root, "mcp-tools")
 const generatedToolsPath = resolve(root, ".xmcp/tools.js")

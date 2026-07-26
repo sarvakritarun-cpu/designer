@@ -152,6 +152,7 @@ describe("agent MCP Phase 1 server", () => {
         requestTimeoutMs: 1000,
       })
     ).toEqual({
+      activeDocument: null,
       activeSessionId: null,
       bridgeAuthConfigured: false,
       bridgeConnected: false,
@@ -160,6 +161,7 @@ describe("agent MCP Phase 1 server", () => {
       bridgeLastSeenAt: null,
       bridgePort: 9999,
       bridgeRoomId: null,
+      bridgeRouting: "document-room",
       bridgeTransport: "postgres",
       protocolVersion: AGENT_MCP_PROTOCOL_VERSION,
       requestTimeoutMs: 1000,
@@ -191,6 +193,7 @@ describe("agent MCP Phase 1 server", () => {
         sessions
       )
     ).toEqual({
+      activeDocument: null,
       activeSessionId: "session_1",
       bridgeAuthConfigured: false,
       bridgeConnected: true,
@@ -199,6 +202,7 @@ describe("agent MCP Phase 1 server", () => {
       bridgeLastSeenAt: 150,
       bridgePort: 9999,
       bridgeRoomId: null,
+      bridgeRouting: "document-room",
       bridgeTransport: "postgres",
       protocolVersion: AGENT_MCP_PROTOCOL_VERSION,
       requestTimeoutMs: 1000,
