@@ -30,9 +30,32 @@ type PendingRequest = {
 
 type ActiveEditor = {
   connectedAt: number
-  connectionId: string
   lastSeenAt: number
   sessionId: string
+}
+
+type EditorConnectionState = ActiveEditor & {
+  active: boolean
+  kind: "editor"
+}
+
+type ActiveEditorConnection = {
+  connection: Party.Connection<EditorConnectionState>
+  state: EditorConnectionState
+}
+
+function isEditorConnectionState(
+  state: unknown
+): state is EditorConnectionState {
+  if (typeof state !== "object" || state === null) return false
+  const value = state as Record<string, unknown>
+  return (
+    value.kind === "editor" &&
+    typeof value.active === "boolean" &&
+    typeof value.connectedAt === "number" &&
+    typeof value.lastSeenAt === "number" &&
+    typeof value.sessionId === "string"
+  )
 }
 
 function json(body: unknown, status = 200) {
@@ -76,9 +99,8 @@ class RequestError extends Error {
 }
 
 export default class DesignerBridgeServer implements Party.Server {
-  readonly options = { hibernate: false }
+  readonly options = { hibernate: true }
 
-  private active: ActiveEditor | null = null
   private readonly pending = new Map<string, PendingRequest>()
 
   constructor(readonly room: Party.Room) {}
@@ -124,6 +146,10 @@ export default class DesignerBridgeServer implements Party.Server {
     return request
   }
 
+  getConnectionTags() {
+    return ["editor"]
+  }
+
   async onConnect(
     connection: Party.Connection,
     context: Party.ConnectionContext
@@ -144,16 +170,20 @@ export default class DesignerBridgeServer implements Party.Server {
       return
     }
 
-    const previous = this.active
-    if (previous && previous.connectionId !== connection.id) {
-      const previousConnection = this.room.getConnection(previous.connectionId)
-      previousConnection?.send(
+    const previous = this.getActiveEditor()
+    if (previous && previous.connection.id !== connection.id) {
+      previous.connection.setState({
+        ...previous.state,
+        active: false,
+        lastSeenAt: Date.now(),
+      })
+      previous.connection.send(
         JSON.stringify({
           reason: "SESSION_REPLACED",
           type: "bridge.replaced",
         })
       )
-      previousConnection?.close(4000, "SESSION_REPLACED")
+      previous.connection.close(4000, "SESSION_REPLACED")
       this.failPending(
         BridgeErrorCode.BridgeDisconnected,
         "The active editor connection was replaced.",
@@ -162,13 +192,16 @@ export default class DesignerBridgeServer implements Party.Server {
     }
 
     const now = Date.now()
-    this.active = {
+    connection.setState({
+      active: true,
       connectedAt:
-        previous?.sessionId === sessionId ? previous.connectedAt : now,
-      connectionId: connection.id,
+        previous?.state.sessionId === sessionId
+          ? previous.state.connectedAt
+          : now,
+      kind: "editor",
       lastSeenAt: now,
       sessionId,
-    }
+    } satisfies EditorConnectionState)
     connection.send(
       JSON.stringify({
         protocolVersion: AGENT_BRIDGE_PROTOCOL_VERSION,
@@ -181,10 +214,8 @@ export default class DesignerBridgeServer implements Party.Server {
   }
 
   async onMessage(message: string | ArrayBuffer, sender: Party.Connection) {
-    if (
-      typeof message !== "string" ||
-      this.active?.connectionId !== sender.id
-    ) {
+    const active = this.getActiveEditor()
+    if (typeof message !== "string" || active?.connection.id !== sender.id) {
       return
     }
 
@@ -206,9 +237,12 @@ export default class DesignerBridgeServer implements Party.Server {
       return
     }
 
-    this.active.lastSeenAt = Date.now()
+    sender.setState({
+      ...active.state,
+      lastSeenAt: Date.now(),
+    } satisfies EditorConnectionState)
     const pending = this.pending.get(parsed.data.response.id)
-    if (!pending || pending.sessionId !== this.active.sessionId) return
+    if (!pending || pending.sessionId !== active.state.sessionId) return
 
     pending.finish({ response: parsed.data.response, status: 200 })
   }
@@ -301,10 +335,8 @@ export default class DesignerBridgeServer implements Party.Server {
   }
 
   private dispatch(request: BridgeRequest, signal: Party.Request["signal"]) {
-    const active = this.active
-    const connection = active
-      ? this.room.getConnection(active.connectionId)
-      : undefined
+    const active = this.getActiveEditor()
+    const connection = active?.connection
 
     if (!active || !connection) {
       return json(
@@ -378,7 +410,7 @@ export default class DesignerBridgeServer implements Party.Server {
 
       this.pending.set(request.id, {
         finish,
-        sessionId: active.sessionId,
+        sessionId: active.state.sessionId,
         startedAt,
       })
       signal.addEventListener("abort", cancel, { once: true })
@@ -402,10 +434,8 @@ export default class DesignerBridgeServer implements Party.Server {
   }
 
   private summary() {
-    const active = this.active
-    const connection = active
-      ? this.room.getConnection(active.connectionId)
-      : undefined
+    const active = this.getActiveEditor()
+    const connection = active?.connection
     if (!active || !connection) {
       return {
         connectedAt: null,
@@ -415,11 +445,30 @@ export default class DesignerBridgeServer implements Party.Server {
       }
     }
     return {
-      connectedAt: active.connectedAt,
-      lastSeenAt: active.lastSeenAt,
-      sessionId: active.sessionId,
+      connectedAt: active.state.connectedAt,
+      lastSeenAt: active.state.lastSeenAt,
+      sessionId: active.state.sessionId,
       state: "connected" as const,
     }
+  }
+
+  private getActiveEditor(): ActiveEditorConnection | null {
+    let active: ActiveEditorConnection | null = null
+    for (const connection of this.room.getConnections<EditorConnectionState>(
+      "editor"
+    )) {
+      const state = connection.state
+      if (!isEditorConnectionState(state) || !state.active) continue
+      if (
+        !active ||
+        state.connectedAt > active.state.connectedAt ||
+        (state.connectedAt === active.state.connectedAt &&
+          connection.id > active.connection.id)
+      ) {
+        active = { connection, state }
+      }
+    }
+    return active
   }
 
   private failPending(code: string, message: string, status: number) {
@@ -432,8 +481,8 @@ export default class DesignerBridgeServer implements Party.Server {
   }
 
   private async clearConnection(connection: Party.Connection) {
-    if (this.active?.connectionId !== connection.id) return
-    this.active = null
+    const state = connection.state
+    if (!isEditorConnectionState(state) || !state.active) return
     this.failPending(
       BridgeErrorCode.BridgeDisconnected,
       "The active editor connection closed.",
