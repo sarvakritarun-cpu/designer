@@ -11,7 +11,9 @@ import {
   DEFAULT_DESIGNER_MODEL_ID,
   DesignerModelIdSchema,
   type DesignerModelId,
+  type GraphicDesignFormatSelection,
   type GraphicDesignSkillId,
+  GraphicDesignFormatSelectionSchema,
 } from "@workspace/agent-contracts"
 import { describeAgentScene, useEditor } from "@workspace/open-pencil-react"
 
@@ -29,6 +31,7 @@ import { useDesignerEveRuntime } from "./use-designer-eve-runtime"
 import type { DesignerTokenUsage } from "./use-designer-eve-runtime"
 
 const MODEL_STORAGE_KEY = "designer.ai.model"
+const FORMAT_STORAGE_KEY = "designer.ai.format"
 const SELECTABLE_DESIGNER_MODEL_IDS = new Set<DesignerModelId>(
   DESIGNER_MODEL_CATALOG.filter((model) => model.isSelectable).map(
     (model) => model.id
@@ -60,6 +63,27 @@ function readStoredDesignerModelId(): DesignerModelId {
 function persistDesignerModelId(modelId: DesignerModelId) {
   try {
     window.localStorage.setItem(MODEL_STORAGE_KEY, modelId)
+  } catch {
+    // The selector remains usable when browser storage is unavailable.
+  }
+}
+
+function readStoredDesignerFormat(): GraphicDesignFormatSelection {
+  if (typeof window === "undefined") return "auto"
+
+  try {
+    const parsed = GraphicDesignFormatSelectionSchema.safeParse(
+      window.localStorage.getItem(FORMAT_STORAGE_KEY)
+    )
+    return parsed.success ? parsed.data : "auto"
+  } catch {
+    return "auto"
+  }
+}
+
+function persistDesignerFormat(format: GraphicDesignFormatSelection) {
+  try {
+    window.localStorage.setItem(FORMAT_STORAGE_KEY, format)
   } catch {
     // The selector remains usable when browser storage is unavailable.
   }
@@ -109,6 +133,8 @@ export function DesignerAssistant() {
   const [approvalErrorVersion, setApprovalErrorVersion] = useState(0)
   const [selectedSkillId, setSelectedSkillId] =
     useState<GraphicDesignSkillId | null>(null)
+  const [selectedFormat, setSelectedFormat] =
+    useState<GraphicDesignFormatSelection>(readStoredDesignerFormat)
   const [selectedModelId, setSelectedModelId] = useState<DesignerModelId>(
     readStoredDesignerModelId
   )
@@ -135,6 +161,13 @@ export function DesignerAssistant() {
     setSelectedModelId(modelId)
     persistDesignerModelId(modelId)
   }, [])
+  const handleFormatChange = useCallback(
+    (format: GraphicDesignFormatSelection) => {
+      setSelectedFormat(format)
+      persistDesignerFormat(format)
+    },
+    []
+  )
 
   const attachmentAdapter = useMemo(
     () => new DesignerImageAttachmentAdapter({ ownerId: user.id }),
@@ -153,12 +186,13 @@ export function DesignerAssistant() {
           ),
           sceneVersion: editor.state.sceneVersion,
         },
+        formatSelection: selectedFormat,
         kind: "designer-turn-context" as const,
         ...(selectedSkillId ? { graphicDesignSkill: selectedSkillId } : {}),
         modelSelection: { modelId: selectedModelId },
         version: 1 as const,
       }),
-      [editor, selectedModelId, selectedSkillId]
+      [editor, selectedFormat, selectedModelId, selectedSkillId]
     ),
     host: EVE_AGENT_HOST,
     isSendDisabled: !canSendToDesignerAgent(bridge?.status),
@@ -186,7 +220,9 @@ export function DesignerAssistant() {
         <DesignerAssistantSurface
           approvalErrorVersion={approvalErrorVersion}
           error={error}
+          onFormatChange={handleFormatChange}
           onModelChange={handleModelChange}
+          selectedFormat={selectedFormat}
           selectedModelId={selectedModelId}
           tokenUsage={tokenUsage}
         />

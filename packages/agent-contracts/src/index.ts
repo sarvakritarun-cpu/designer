@@ -210,7 +210,174 @@ export type DesignerStoredAssetRef = z.infer<
   typeof DesignerStoredAssetRefSchema
 >
 
+export const GRAPHIC_DESIGN_FORMAT_IDS = [
+  "youtube-thumbnail",
+  "social-square",
+  "social-story",
+  "landscape-ad",
+] as const
+
+export const GraphicDesignFormatIdSchema = z.enum(GRAPHIC_DESIGN_FORMAT_IDS)
+
+export type GraphicDesignFormatId = z.infer<typeof GraphicDesignFormatIdSchema>
+
+export const GraphicDesignFormatSelectionSchema = z.union([
+  z.literal("auto"),
+  GraphicDesignFormatIdSchema,
+])
+
+export type GraphicDesignFormatSelection = z.infer<
+  typeof GraphicDesignFormatSelectionSchema
+>
+
+export const GRAPHIC_DESIGN_FORMAT_PRESETS = [
+  {
+    aliases: ["youtube", "video thumbnail", "16:9", "1280x720"],
+    aspectRatio: "16:9",
+    height: 720,
+    id: GraphicDesignFormatIdSchema.enum["youtube-thumbnail"],
+    label: "YouTube thumbnail",
+    shortLabel: "YouTube",
+    width: 1280,
+  },
+  {
+    aliases: ["instagram post", "square post", "1:1", "1080x1080"],
+    aspectRatio: "1:1",
+    height: 1080,
+    id: GraphicDesignFormatIdSchema.enum["social-square"],
+    label: "Square social post",
+    shortLabel: "Square",
+    width: 1080,
+  },
+  {
+    aliases: [
+      "instagram story",
+      "reel cover",
+      "vertical story",
+      "9:16",
+      "1080x1920",
+    ],
+    aspectRatio: "9:16",
+    height: 1920,
+    id: GraphicDesignFormatIdSchema.enum["social-story"],
+    label: "Story / reel graphic",
+    shortLabel: "Story",
+    width: 1080,
+  },
+  {
+    aliases: ["landscape ad", "social ad", "1.91:1", "1200x628"],
+    aspectRatio: "300:157",
+    height: 628,
+    id: GraphicDesignFormatIdSchema.enum["landscape-ad"],
+    label: "Landscape ad",
+    shortLabel: "Ad",
+    width: 1200,
+  },
+] as const satisfies readonly {
+  aliases: readonly string[]
+  aspectRatio: string
+  height: number
+  id: GraphicDesignFormatId
+  label: string
+  shortLabel: string
+  width: number
+}[]
+
+export function getGraphicDesignFormatPreset(id: GraphicDesignFormatId) {
+  return GRAPHIC_DESIGN_FORMAT_PRESETS.find((preset) => preset.id === id)
+}
+
+export const DesignerFormatResolutionSchema = z.discriminatedUnion("status", [
+  z.object({
+    height: z.number().int().positive(),
+    id: GraphicDesignFormatIdSchema,
+    source: z.enum(["selected", "explicit", "inferred", "default"]),
+    status: z.literal("resolved"),
+    width: z.number().int().positive(),
+  }),
+  z.object({
+    height: z.number().int().positive(),
+    status: z.literal("unsupported-custom"),
+    width: z.number().int().positive(),
+  }),
+])
+
+export type DesignerFormatResolution = z.infer<
+  typeof DesignerFormatResolutionSchema
+>
+
+const EXPLICIT_DIMENSION_PATTERN = /\b(\d{2,4})\s*(?:x|×)\s*(\d{2,4})\b/i
+
+export function resolveGraphicDesignFormat(
+  prompt: string,
+  selection: GraphicDesignFormatSelection
+): DesignerFormatResolution {
+  if (selection !== "auto") {
+    const preset = getGraphicDesignFormatPreset(selection)
+    if (!preset) {
+      throw new Error(`Unknown graphic design format: ${selection}`)
+    }
+    return {
+      height: preset.height,
+      id: preset.id,
+      source: "selected",
+      status: "resolved",
+      width: preset.width,
+    }
+  }
+
+  const normalizedPrompt = prompt.toLowerCase()
+  const explicitDimensions = normalizedPrompt.match(EXPLICIT_DIMENSION_PATTERN)
+  if (explicitDimensions) {
+    const width = Number(explicitDimensions[1])
+    const height = Number(explicitDimensions[2])
+    const preset = GRAPHIC_DESIGN_FORMAT_PRESETS.find(
+      (candidate) => candidate.width === width && candidate.height === height
+    )
+    if (!preset) {
+      return { height, status: "unsupported-custom", width }
+    }
+    return {
+      height: preset.height,
+      id: preset.id,
+      source: "explicit",
+      status: "resolved",
+      width: preset.width,
+    }
+  }
+
+  const inferredId: GraphicDesignFormatId | undefined =
+    /\b(?:story|reel cover|reels cover|vertical social)\b/.test(
+      normalizedPrompt
+    )
+      ? "social-story"
+      : /\b(?:youtube|video thumbnail|episode thumbnail)\b/.test(
+            normalizedPrompt
+          )
+        ? "youtube-thumbnail"
+        : /\b(?:landscape ad|digital ad|social ad|campaign ad|advert)\b/.test(
+              normalizedPrompt
+            )
+          ? "landscape-ad"
+          : /\b(?:instagram|social post|square post)\b/.test(normalizedPrompt)
+            ? "social-square"
+            : undefined
+  const preset = getGraphicDesignFormatPreset(inferredId ?? "social-square")
+  if (!preset) {
+    throw new Error("Default graphic design format is unavailable.")
+  }
+
+  return {
+    height: preset.height,
+    id: preset.id,
+    source: inferredId ? "inferred" : "default",
+    status: "resolved",
+    width: preset.width,
+  }
+}
+
 export const GraphicDesignSkillIdSchema = z.enum([
+  "youtube-thumbnail",
   "logo-design",
   "social-post",
   "marketing-creative",
@@ -287,6 +454,8 @@ export const DesignerTurnContextSchema = z.object({
   version: z.literal(1),
   canvasSnapshot: DesignerCanvasSnapshotSchema.optional(),
   designerAssets: z.array(DesignerAssetRefSchema).max(3).optional(),
+  formatResolution: DesignerFormatResolutionSchema.optional(),
+  formatSelection: GraphicDesignFormatSelectionSchema.optional(),
   graphicDesignSkill: GraphicDesignSkillIdSchema.optional(),
   modelSelection: DesignerModelSelectionSchema,
 })

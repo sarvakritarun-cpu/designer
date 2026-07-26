@@ -1,3 +1,5 @@
+"use client"
+
 import * as React from "react"
 
 export type Theme = "dark" | "light" | "system"
@@ -73,21 +75,9 @@ export function ThemeProvider({
   disableTransitionOnChange = true,
   ...props
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(() => {
-    if (!canUseDOM()) {
-      return defaultTheme
-    }
-
-    const storedTheme = localStorage.getItem(storageKey)
-    if (isTheme(storedTheme)) {
-      return storedTheme
-    }
-
-    return defaultTheme
-  })
-  const [systemTheme, setSystemTheme] = React.useState<ResolvedTheme>(() =>
-    getSystemTheme()
-  )
+  const [theme, setThemeState] = React.useState<Theme>(defaultTheme)
+  const [systemTheme, setSystemTheme] = React.useState<ResolvedTheme>("light")
+  const [mounted, setMounted] = React.useState(false)
   const resolvedTheme = theme === "system" ? systemTheme : theme
 
   const setTheme = React.useCallback(
@@ -118,8 +108,21 @@ export function ThemeProvider({
   )
 
   React.useEffect(() => {
-    applyTheme(resolvedTheme)
-  }, [resolvedTheme, applyTheme])
+    const frame = requestAnimationFrame(() => {
+      const storedTheme = localStorage.getItem(storageKey)
+      setThemeState(isTheme(storedTheme) ? storedTheme : defaultTheme)
+      setSystemTheme(getSystemTheme())
+      setMounted(true)
+    })
+
+    return () => cancelAnimationFrame(frame)
+  }, [defaultTheme, storageKey])
+
+  React.useEffect(() => {
+    if (mounted) {
+      applyTheme(resolvedTheme)
+    }
+  }, [applyTheme, mounted, resolvedTheme])
 
   React.useEffect(() => {
     const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)

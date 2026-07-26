@@ -61,6 +61,7 @@ import type { LucideIcon } from "lucide-react"
 import {
   DESIGNER_MODEL_CATALOG,
   type DesignerModelId,
+  type GraphicDesignFormatSelection,
   type GraphicDesignSkillId,
 } from "@workspace/agent-contracts"
 import remarkGfm from "remark-gfm"
@@ -84,6 +85,7 @@ import {
 } from "./tool-activity"
 import { getToolProgressLabel } from "./tool-status"
 import { DesignerContextDisplay } from "./DesignerContextDisplay"
+import { DesignerFormatSelector } from "./DesignerFormatSelector"
 import { DesignerModelSelector } from "./DesignerModelSelector"
 import type { DesignerTokenUsage } from "./use-designer-eve-runtime"
 
@@ -101,6 +103,7 @@ const DESIGNER_SKILL_ICONS: Record<GraphicDesignSkillId, LucideIcon> = {
   "logo-design": PenTool,
   "marketing-creative": Megaphone,
   "social-post": LayoutTemplate,
+  "youtube-thumbnail": Sparkles,
 }
 
 function attachmentPreviewSource(attachment: Attachment) {
@@ -888,11 +891,15 @@ function OpenSkillPickerButton() {
 }
 
 function Composer({
+  onFormatChange,
   onModelChange,
+  selectedFormat,
   selectedModelId,
   tokenUsage,
 }: {
+  onFormatChange: (format: GraphicDesignFormatSelection) => void
   onModelChange: (modelId: DesignerModelId) => void
+  selectedFormat: GraphicDesignFormatSelection
   selectedModelId: DesignerModelId
   tokenUsage: DesignerTokenUsage | undefined
 }) {
@@ -938,6 +945,11 @@ function Composer({
             onValueChange={onModelChange}
             value={selectedModelId}
           />
+          <DesignerFormatSelector
+            disabled={running}
+            onValueChange={onFormatChange}
+            value={selectedFormat}
+          />
         </div>
         <div className="absolute right-2 bottom-2 flex items-center gap-1">
           <DesignerContextDisplay
@@ -971,13 +983,17 @@ function Composer({
 export function DesignerThread({
   approvalErrorVersion,
   error,
+  onFormatChange,
   onModelChange,
+  selectedFormat,
   selectedModelId,
   tokenUsage,
 }: {
   approvalErrorVersion: number
   error: Error | null
+  onFormatChange: (format: GraphicDesignFormatSelection) => void
   onModelChange: (modelId: DesignerModelId) => void
+  selectedFormat: GraphicDesignFormatSelection
   selectedModelId: DesignerModelId
   tokenUsage: DesignerTokenUsage | undefined
 }) {
@@ -1006,7 +1022,9 @@ export function DesignerThread({
           </ThreadPrimitive.ScrollToBottom>
         </ThreadPrimitive.Viewport>
         <Composer
+          onFormatChange={onFormatChange}
           onModelChange={onModelChange}
+          selectedFormat={selectedFormat}
           selectedModelId={selectedModelId}
           tokenUsage={tokenUsage}
         />

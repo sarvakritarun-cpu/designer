@@ -5,7 +5,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react"
 import { AssistantModalPrimitive, useAui } from "@assistant-ui/react"
-import type { DesignerModelId } from "@workspace/agent-contracts"
+import type {
+  DesignerModelId,
+  GraphicDesignFormatSelection,
+} from "@workspace/agent-contracts"
 import { ChevronsDown, Maximize2, Minimize2, Sparkles, X } from "lucide-react"
 
 import { DesignerThread } from "./DesignerThread"
@@ -110,20 +113,24 @@ function AssistantPanel({
   approvalErrorVersion,
   error,
   mode,
+  onFormatChange,
   onModelChange,
   onClose,
   onToggleMode,
   panelRef,
+  selectedFormat,
   selectedModelId,
   tokenUsage,
 }: {
   approvalErrorVersion: number
   error: Error | null
   mode: AssistantSurfaceMode
+  onFormatChange: (format: GraphicDesignFormatSelection) => void
   onModelChange: (modelId: DesignerModelId) => void
   onClose: () => void
   onToggleMode: () => void
   panelRef?: React.RefObject<HTMLDivElement | null>
+  selectedFormat: GraphicDesignFormatSelection
   selectedModelId: DesignerModelId
   tokenUsage: DesignerTokenUsage | undefined
 }) {
@@ -140,7 +147,9 @@ function AssistantPanel({
       <DesignerThread
         approvalErrorVersion={approvalErrorVersion}
         error={error}
+        onFormatChange={onFormatChange}
         onModelChange={onModelChange}
+        selectedFormat={selectedFormat}
         selectedModelId={selectedModelId}
         tokenUsage={tokenUsage}
       />
@@ -151,13 +160,17 @@ function AssistantPanel({
 export function DesignerAssistantSurface({
   approvalErrorVersion,
   error,
+  onFormatChange,
   onModelChange,
+  selectedFormat,
   selectedModelId,
   tokenUsage,
 }: {
   approvalErrorVersion: number
   error: Error | null
+  onFormatChange: (format: GraphicDesignFormatSelection) => void
   onModelChange: (modelId: DesignerModelId) => void
+  selectedFormat: GraphicDesignFormatSelection
   selectedModelId: DesignerModelId
   tokenUsage: DesignerTokenUsage | undefined
 }) {
@@ -283,10 +296,12 @@ export function DesignerAssistantSurface({
               approvalErrorVersion={approvalErrorVersion}
               error={error}
               mode="modal"
+              onFormatChange={onFormatChange}
               onModelChange={onModelChange}
               onClose={() => setModalOpen(false)}
               onToggleMode={expandToDock}
               panelRef={modalPanelRef}
+              selectedFormat={selectedFormat}
               selectedModelId={selectedModelId}
               tokenUsage={tokenUsage}
             />
@@ -326,9 +341,11 @@ export function DesignerAssistantSurface({
             approvalErrorVersion={approvalErrorVersion}
             error={error}
             mode="dock"
+            onFormatChange={onFormatChange}
             onModelChange={onModelChange}
             onClose={closeDock}
             onToggleMode={collapseToModal}
+            selectedFormat={selectedFormat}
             selectedModelId={selectedModelId}
             tokenUsage={tokenUsage}
           />

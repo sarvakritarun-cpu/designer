@@ -12,13 +12,21 @@ describe("auth proxy", () => {
     expect(response.status).toBe(401)
   })
 
-  it("redirects protected pages without a session cookie", async () => {
+  it("serves the public landing page without a session cookie", async () => {
     const response = await proxy(new NextRequest("https://designer.test/"))
+
+    expect(response.status).toBe(200)
+  })
+
+  it("redirects the protected designer without a session cookie", async () => {
+    const response = await proxy(
+      new NextRequest("https://designer.test/design?test")
+    )
 
     expect(response.status).toBeGreaterThanOrEqual(300)
     expect(response.status).toBeLessThan(400)
     expect(response.headers.get("location")).toBe(
-      "https://designer.test/sign-in?callbackURL=%2F"
+      "https://designer.test/sign-in?callbackURL=%2Fdesign%3Ftest"
     )
   })
 

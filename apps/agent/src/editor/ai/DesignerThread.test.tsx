@@ -19,6 +19,7 @@ import {
 } from "@assistant-ui/react"
 import {
   DEFAULT_DESIGNER_MODEL_ID,
+  type GraphicDesignFormatSelection,
   type GraphicDesignSkillId,
 } from "@workspace/agent-contracts"
 import type {
@@ -75,6 +76,8 @@ function DesignerThreadTestProvider() {
   })
   const [selectedSkillId, setSelectedSkillId] =
     useState<GraphicDesignSkillId | null>(null)
+  const [selectedFormat, setSelectedFormat] =
+    useState<GraphicDesignFormatSelection>("auto")
 
   return (
     <AssistantRuntimeProvider aui={aui} runtime={runtime}>
@@ -85,7 +88,9 @@ function DesignerThreadTestProvider() {
         <DesignerThread
           approvalErrorVersion={0}
           error={null}
+          onFormatChange={setSelectedFormat}
           onModelChange={() => undefined}
+          selectedFormat={selectedFormat}
           selectedModelId={DEFAULT_DESIGNER_MODEL_ID}
           tokenUsage={undefined}
         />
@@ -123,17 +128,35 @@ function DesignerSkillSuggestionTestProvider() {
 }
 
 describe("Designer skill discovery", () => {
+  it("chooses a visible production format", async () => {
+    render(<DesignerThreadTestProvider />)
+
+    fireEvent.click(
+      screen.getByRole("combobox", { name: "Choose graphic format" })
+    )
+    fireEvent.click(
+      await screen.findByRole("option", { name: /YouTube thumbnail/ })
+    )
+
+    expect(
+      screen.getByRole("combobox", { name: "Choose graphic format" })
+        .textContent
+    ).toContain("YouTube thumbnail")
+  })
+
   it("selects a suggested skill and fills the composer", async () => {
     render(<DesignerSkillSuggestionTestProvider />)
 
-    fireEvent.click(screen.getByText("Logo design"))
+    fireEvent.click(screen.getByText("YouTube thumbnail"))
 
     await waitFor(() =>
       expect(
-        screen.getByDisplayValue("Create a distinctive logo for my brand")
+        screen.getByDisplayValue("Create a scroll-stopping YouTube thumbnail")
       ).toBeTruthy()
     )
-    expect(screen.getByTestId("selected-skill").textContent).toBe("logo-design")
+    expect(screen.getByTestId("selected-skill").textContent).toBe(
+      "youtube-thumbnail"
+    )
   })
 
   it("selects a skill from the Assistant UI slash-command popover", async () => {
@@ -142,10 +165,10 @@ describe("Designer skill discovery", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Choose a design skill" })
     )
-    fireEvent.click(await screen.findByText("Marketing creative"))
+    fireEvent.click(await screen.findByText("Ad creative"))
 
     expect(
-      screen.getByRole("button", { name: "Clear Marketing creative skill" })
+      screen.getByRole("button", { name: "Clear Ad creative skill" })
     ).toBeTruthy()
   })
 
@@ -173,7 +196,9 @@ describe("Designer skill discovery", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Clear Logo design skill" })
+        screen.getByRole("button", {
+          name: "Clear YouTube thumbnail skill",
+        })
       ).toBeTruthy()
     )
     expect(screen.queryByRole("listbox", { name: "Design skills" })).toBeNull()
@@ -186,7 +211,7 @@ describe("Designer skill discovery", () => {
       screen.getByRole("button", { name: "Choose a design skill" })
     )
     const marketingOption = await screen.findByRole("option", {
-      name: /Marketing creative/,
+      name: /Ad creative/,
     })
     fireEvent.mouseMove(marketingOption)
 

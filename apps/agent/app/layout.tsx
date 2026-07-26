@@ -1,24 +1,40 @@
 import type { ReactNode } from "react"
 import type { Metadata, Viewport } from "next"
+import localFont from "next/font/local"
 
 import "@workspace/ui/globals.css"
 
-const metadataBase = process.env.VERCEL_URL
-  ? new URL(`https://${process.env.VERCEL_URL}`)
-  : new URL("http://127.0.0.1:3001")
+const marketingFont = localFont({
+  display: "swap",
+  fallback: ["Arial", "sans-serif"],
+  preload: true,
+  src: "./fonts/inter-latin-variable.woff2",
+  variable: "--font-marketing-family",
+  weight: "100 900",
+})
+
+const metadataBase = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+  : process.env.VERCEL_URL
+    ? new URL(`https://${process.env.VERCEL_URL}`)
+    : process.env.NODE_ENV === "production"
+      ? new URL("https://designer.sarvakrit.com")
+      : new URL("http://127.0.0.1:3001")
 
 export const metadata: Metadata = {
   metadataBase,
-  title: "Sarvakrit Designer | AI Canvas Editor",
+  title:
+    "Sarvakrit Designer — AI Graphic Designer for Thumbnails, Social Posts & Ads",
   applicationName: "Sarvakrit Designer",
   authors: [{ name: "Sarvakrit" }],
   description:
-    "An AI-assisted canvas editor for creating and refining designs with precise visual controls and local-first persistence.",
+    "Create editable YouTube thumbnails, social media posts, story graphics, and digital ads with your AI graphic designer.",
   keywords: [
-    "AI design editor",
-    "canvas editor",
-    "vector design",
-    "visual editor",
+    "AI graphic designer",
+    "YouTube thumbnail maker",
+    "social media post designer",
+    "digital ad creator",
+    "editable graphics",
     "Sarvakrit Designer",
   ],
   robots: "index, follow",
@@ -34,17 +50,24 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Sarvakrit",
-    title: "Sarvakrit Designer | AI Canvas Editor",
+    title: "Your AI graphic designer",
     description:
-      "Create and refine designs with an AI-assisted canvas, precise visual controls, and local-first persistence.",
-    images: [{ url: "/logo.png", alt: "Sarvakrit Designer logo" }],
+      "Turn a simple prompt into an editable thumbnail, social post, story, or ad.",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "Sarvakrit Designer — your AI graphic designer",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
-    title: "Sarvakrit Designer | AI Canvas Editor",
+    card: "summary_large_image",
+    title: "Your AI graphic designer",
     description:
-      "Create and refine designs with an AI-assisted canvas, precise visual controls, and local-first persistence.",
-    images: [{ url: "/logo.png", alt: "Sarvakrit Designer logo" }],
+      "Turn a simple prompt into an editable thumbnail, social post, story, or ad.",
+    images: ["/og.png"],
   },
 }
 
@@ -82,7 +105,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body>{children}</body>
+      <body className={marketingFont.variable}>{children}</body>
     </html>
   )
 }

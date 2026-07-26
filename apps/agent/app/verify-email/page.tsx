@@ -1,6 +1,12 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 
 import { AuthShell } from "@/auth/AuthShell"
+
+export const metadata: Metadata = {
+  title: "Verify email | Sarvakrit Designer",
+  robots: { follow: false, index: false },
+}
 
 export default function VerifyEmailPage() {
   return (

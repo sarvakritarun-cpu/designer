@@ -21,15 +21,24 @@ const PUBLIC_FILE_PATTERN =
 
 function isPublicPath(pathname: string) {
   return (
+    pathname === "/" ||
     PUBLIC_PATH_PREFIXES.some(
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-    ) || PUBLIC_FILE_PATTERN.test(pathname)
+    ) ||
+    PUBLIC_FILE_PATTERN.test(pathname)
   )
 }
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   if (isPublicPath(pathname)) {
+    return NextResponse.next()
+  }
+  if (
+    process.env.DESIGNER_E2E_BYPASS_AUTH === "1" &&
+    pathname === "/design" &&
+    request.nextUrl.searchParams.has("test")
+  ) {
     return NextResponse.next()
   }
 

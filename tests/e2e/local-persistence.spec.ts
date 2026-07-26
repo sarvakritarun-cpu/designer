@@ -10,7 +10,7 @@ declare global {
 }
 
 async function waitForEditor(page: Page) {
-  await page.goto("/?test")
+  await page.goto("/design?test")
   await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
     "data-ready",
     "true"
@@ -110,7 +110,7 @@ test("blocks a second editor tab until the first tab closes", async ({
 }) => {
   await waitForEditor(page)
   const secondPage = await context.newPage()
-  await secondPage.goto("/?test")
+  await secondPage.goto("/design?test")
   await expect(
     secondPage.getByRole("heading", { name: "Design open in another tab" })
   ).toBeVisible()

@@ -23,6 +23,7 @@ import {
   type DesignerTurnContext,
   getDesignerAssetContentPath,
   parseDesignerAssetFilename,
+  resolveGraphicDesignFormat,
 } from "@workspace/agent-contracts"
 import { useEveAgent, type EveMessageData } from "eve/react"
 import type { InputResponse } from "eve/client"
@@ -182,6 +183,9 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
   getDesignerTurnContextRef.current = getDesignerTurnContext
 
   const buildDesignerTurnContext = (message: AppendMessage) => {
+    const visiblePrompt = stripDesignerSkillDirectives(
+      getAppendMessageText(message)
+    )
     const directiveSkillId = getDesignerSkillIdFromText(
       getAppendMessageText(message)
     )
@@ -193,6 +197,10 @@ export function useDesignerEveRuntime(options: DesignerEveRuntimeOptions = {}) {
     return createDesignerTurnContext({
       ...baseContext,
       designerAssets: attachmentAdapter?.getAssetRefs(message.attachments),
+      formatResolution: resolveGraphicDesignFormat(
+        visiblePrompt,
+        baseContext.formatSelection ?? "auto"
+      ),
       ...(directiveSkillId ? { graphicDesignSkill: directiveSkillId } : {}),
     })
   }

@@ -15,7 +15,7 @@ type TextAlignmentSnapshot = {
 }
 
 async function waitForEditor(page: Page) {
-  await page.goto("/?test")
+  await page.goto("/design?test")
   await expect(page.getByTestId("open-pencil-canvas")).toHaveAttribute(
     "data-ready",
     "true"
