@@ -21,11 +21,17 @@ import {
   headR2Object,
 } from "@/storage/r2"
 
+import {
+  mapDocumentRow,
+  mapVersionRow,
+  type RawDocumentRow,
+  type RawVersionRow,
+} from "./row-mapping"
+
 const LEASE_DURATION_MS = 45_000
 const PENDING_UPLOAD_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 type DocumentRow = typeof designerDocument.$inferSelect
-type VersionRow = typeof designerDocumentVersion.$inferSelect
 
 type LeaseRow = {
   client_id: string
@@ -235,12 +241,13 @@ export async function createDocument(input: {
           and fingerprint = ${input.legacyFingerprint}
       `
       if (existing) {
-        const [document] = await sql<DocumentRow[]>`
+        const [rawDocument] = await sql<RawDocumentRow[]>`
           select * from designer_document
           where id = ${existing.document_id}::uuid
             and owner_id = ${input.ownerId}
         `
-        if (document) {
+        if (rawDocument) {
+          const document = mapDocumentRow(rawDocument)
           logDocumentEvent({
             documentId: document.id,
             event: "document.legacy_import",
@@ -254,7 +261,7 @@ export async function createDocument(input: {
 
     const id = randomUUID()
     const roomId = input.legacyRoomId ?? randomUUID()
-    const [document] = await sql<DocumentRow[]>`
+    const [rawDocument] = await sql<RawDocumentRow[]>`
       insert into designer_document (id, owner_id, title, room_id)
       values (
         ${id}::uuid,
@@ -264,7 +271,8 @@ export async function createDocument(input: {
       )
       returning *
     `
-    if (!document) throw new Error("Document creation returned no row.")
+    if (!rawDocument) throw new Error("Document creation returned no row.")
+    const document = mapDocumentRow(rawDocument)
 
     if (input.legacyFingerprint) {
       const [mapping] = await sql<{ document_id: string }[]>`
@@ -292,15 +300,15 @@ export async function createDocument(input: {
         if (!existingMapping) {
           throw new Error("Legacy import mapping could not be resolved.")
         }
-        const [existingDocument] = await sql<DocumentRow[]>`
+        const [rawExistingDocument] = await sql<RawDocumentRow[]>`
           select * from designer_document
           where id = ${existingMapping.document_id}::uuid
             and owner_id = ${input.ownerId}
         `
-        if (!existingDocument) {
+        if (!rawExistingDocument) {
           throw new Error("Legacy import document could not be resolved.")
         }
-        return toDetail(existingDocument)
+        return toDetail(mapDocumentRow(rawExistingDocument))
       }
     }
     logDocumentEvent({
@@ -496,7 +504,7 @@ export async function createSaveIntent(input: {
   request: CreateDesignerSaveIntentRequest
 }) {
   const result = await dbClient.begin(async (sql) => {
-    const [document] = await sql<DocumentRow[]>`
+    const [rawDocument] = await sql<RawDocumentRow[]>`
       select *
       from designer_document
       where id = ${input.documentId}::uuid
@@ -504,26 +512,27 @@ export async function createSaveIntent(input: {
         and deleted_at is null
       for update
     `
-    if (!document) throw notFound()
+    if (!rawDocument) throw notFound()
+    const document = mapDocumentRow(rawDocument)
     await assertLease(sql, input.documentId, input.request)
     if (document.revision !== input.request.baseRevision) {
       throw revisionConflict()
     }
 
-    const [existing] = await sql<VersionRow[]>`
+    const [rawExisting] = await sql<RawVersionRow[]>`
       select *
       from designer_document_version
       where document_id = ${input.documentId}::uuid
         and client_save_id = ${input.request.clientSaveId}::uuid
     `
-    if (existing) {
+    if (rawExisting) {
       logDocumentEvent({
         documentId: input.documentId,
         event: "document.save_intent",
         ownerId: input.ownerId,
         resultClass: "idempotent",
       })
-      return existing
+      return mapVersionRow(rawExisting)
     }
 
     const versionId = randomUUID()
@@ -532,7 +541,7 @@ export async function createSaveIntent(input: {
       input.documentId,
       versionId
     )
-    const [created] = await sql<VersionRow[]>`
+    const [rawCreated] = await sql<RawVersionRow[]>`
       insert into designer_document_version (
         id, document_id, client_save_id, base_revision, status, r2_key,
         byte_length, sha256, codec, source
@@ -551,7 +560,8 @@ export async function createSaveIntent(input: {
       )
       returning *
     `
-    if (!created) throw new Error("Save intent creation returned no row.")
+    if (!rawCreated) throw new Error("Save intent creation returned no row.")
+    const created = mapVersionRow(rawCreated)
     logDocumentEvent({
       documentId: input.documentId,
       event: "document.save_intent",
@@ -651,7 +661,7 @@ export async function commitDocumentVersion(input: {
   }
 
   return dbClient.begin(async (sql) => {
-    const [document] = await sql<DocumentRow[]>`
+    const [rawDocument] = await sql<RawDocumentRow[]>`
       select *
       from designer_document
       where id = ${input.documentId}::uuid
@@ -659,15 +669,17 @@ export async function commitDocumentVersion(input: {
         and deleted_at is null
       for update
     `
-    if (!document) throw notFound()
-    const [version] = await sql<VersionRow[]>`
+    if (!rawDocument) throw notFound()
+    const document = mapDocumentRow(rawDocument)
+    const [rawVersion] = await sql<RawVersionRow[]>`
       select *
       from designer_document_version
       where id = ${input.versionId}::uuid
         and document_id = ${input.documentId}::uuid
       for update
     `
-    if (!version) throw notFound()
+    if (!rawVersion) throw notFound()
+    const version = mapVersionRow(rawVersion)
     if (version.status === "committed" && version.revision) {
       logDocumentEvent({
         documentId: input.documentId,
