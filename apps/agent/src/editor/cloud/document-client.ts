@@ -141,6 +141,15 @@ export async function acquireCloudDocumentLease(
   )
 }
 
+export function leaseCredentialPayload(
+  credential: DesignerDocumentLeaseCredential
+): DesignerDocumentLeaseCredential {
+  return {
+    clientId: credential.clientId,
+    leaseToken: credential.leaseToken,
+  }
+}
+
 export async function heartbeatCloudDocumentLease(
   documentId: string,
   credential: DesignerDocumentLeaseCredential
@@ -149,7 +158,7 @@ export async function heartbeatCloudDocumentLease(
     await apiJson(
       `/api/documents/${encodeURIComponent(documentId)}/lease/heartbeat`,
       {
-        body: JSON.stringify(credential),
+        body: JSON.stringify(leaseCredentialPayload(credential)),
         method: "POST",
       }
     )
@@ -161,7 +170,7 @@ export async function releaseCloudDocumentLease(
   credential: DesignerDocumentLeaseCredential
 ) {
   await apiJson(`/api/documents/${encodeURIComponent(documentId)}/lease`, {
-    body: JSON.stringify(credential),
+    body: JSON.stringify(leaseCredentialPayload(credential)),
     method: "DELETE",
   })
 }
@@ -215,7 +224,7 @@ export async function saveCloudDocumentSnapshot(input: {
       `/api/documents/${encodeURIComponent(input.documentId)}/save-intents`,
       {
         body: JSON.stringify({
-          ...input.credential,
+          ...leaseCredentialPayload(input.credential),
           baseRevision: input.baseRevision,
           byteLength: input.data.byteLength,
           clientSaveId: input.clientSaveId,
@@ -248,7 +257,7 @@ export async function saveCloudDocumentSnapshot(input: {
       `/api/documents/${encodeURIComponent(input.documentId)}/versions/${encodeURIComponent(intent.versionId)}/commit`,
       {
         body: JSON.stringify({
-          ...input.credential,
+          ...leaseCredentialPayload(input.credential),
           etag: upload.headers.get("etag") ?? undefined,
         }),
         method: "POST",
@@ -274,7 +283,7 @@ export async function restoreCloudDocumentVersion(input: {
       `/api/documents/${encodeURIComponent(input.documentId)}/versions/${encodeURIComponent(input.versionId)}/restore`,
       {
         body: JSON.stringify({
-          ...input.credential,
+          ...leaseCredentialPayload(input.credential),
           baseRevision: input.baseRevision,
         }),
         method: "POST",
