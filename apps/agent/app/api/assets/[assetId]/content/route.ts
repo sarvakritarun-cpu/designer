@@ -2,7 +2,10 @@ import { AssetIdSchema } from "@workspace/agent-contracts"
 
 import { rejectDisallowedAssetRequest } from "@agent/lib/assets/origin"
 import { createAssetContentResponse } from "@agent/lib/assets/response"
-import { getAssetContent } from "@agent/lib/assets/store"
+import {
+  getAssetContent,
+  getAssetDownloadIntent,
+} from "@agent/lib/assets/store"
 import { isAuthResponse, requireAuthenticatedRequest } from "@/lib/auth-server"
 
 export const runtime = "nodejs"
@@ -25,6 +28,13 @@ export async function GET(
   const url = new URL(request.url)
   const variant =
     url.searchParams.get("variant") === "thumbnail" ? "thumbnail" : "full"
+  const download = await getAssetDownloadIntent(parsedId.data, variant, {
+    ownerId: authResult.user.id,
+  })
+  if (download) {
+    return Response.redirect(download.downloadUrl, 307)
+  }
+
   const result = await getAssetContent(parsedId.data, variant, {
     ownerId: authResult.user.id,
   })
@@ -34,8 +44,8 @@ export async function GET(
 
   return createAssetContentResponse({
     contentType: result.contentType,
-    declaredSize: result.blob.blob.size,
-    etag: result.blob.blob.etag,
-    stream: result.blob.stream,
+    declaredSize: result.byteLength,
+    etag: result.etag,
+    stream: result.stream,
   })
 }

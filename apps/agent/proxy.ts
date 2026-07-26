@@ -48,6 +48,17 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith("/api/")) {
+    if (pathname.startsWith("/api/documents")) {
+      return Response.json(
+        {
+          error: {
+            code: "UNAUTHENTICATED",
+            message: "Authentication is required.",
+          },
+        },
+        { status: 401 }
+      )
+    }
     return Response.json(
       { error: "Authentication is required." },
       { status: 401 }

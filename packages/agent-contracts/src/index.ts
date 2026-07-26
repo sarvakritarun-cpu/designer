@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+export * from "./documents"
+
 export const AGENT_BRIDGE_PROTOCOL_VERSION = "0.2.0"
 
 export const BridgeErrorCode = {
@@ -461,6 +463,25 @@ export const DesignerTurnContextSchema = z.object({
 })
 
 export type DesignerTurnContext = z.infer<typeof DesignerTurnContextSchema>
+
+export const DesignerAssetUploadIntentRequestSchema = z.object({
+  assetId: AssetIdSchema,
+  byteLength: z
+    .number()
+    .int()
+    .positive()
+    .max(10 * 1024 * 1024),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  name: z.string().min(1).max(240),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+})
+
+export const DesignerAssetUploadIntentResponseSchema = z.object({
+  expiresAt: z.iso.datetime(),
+  headers: z.record(z.string(), z.string()),
+  pathname: z.string().min(1).max(1024),
+  uploadUrl: z.url(),
+})
 
 export const FinalizeDesignerAssetRequestSchema = z.object({
   assetId: AssetIdSchema,

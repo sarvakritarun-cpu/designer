@@ -1,6 +1,7 @@
 import { del, list } from "@vercel/blob"
 
-import { ASSET_RETENTION_DAYS } from "@agent/lib/assets/constants"
+import { runR2StorageCleanup } from "@/documents/cleanup"
+import { getAssetStorageMode, getDocumentStorageMode } from "@/storage/r2"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -15,33 +16,52 @@ export async function GET(request: Request) {
   }
 
   const now = Date.now()
-  const assetRetentionMs = ASSET_RETENTION_DAYS * 24 * 60 * 60 * 1000
   const expiredPathnames: string[] = []
-  let cursor: string | undefined
+  const assetMode = getAssetStorageMode()
+  const documentMode = getDocumentStorageMode()
 
-  do {
-    const page = await list({
-      ...(cursor ? { cursor } : {}),
-      limit: Math.min(1000, MAX_DELETIONS_PER_RUN),
-      prefix: "designer-assets/",
-    })
+  if (assetMode !== "r2") {
+    let cursor: string | undefined
+    do {
+      const page = await list({
+        ...(cursor ? { cursor } : {}),
+        limit: Math.min(1000, MAX_DELETIONS_PER_RUN),
+        prefix: "designer-assets/",
+      })
 
-    for (const blob of page.blobs) {
-      const retentionMs = blob.pathname.includes("/quarantine/")
-        ? QUARANTINE_RETENTION_MS
-        : assetRetentionMs
-      if (now - blob.uploadedAt.getTime() > retentionMs) {
-        expiredPathnames.push(blob.pathname)
-        if (expiredPathnames.length >= MAX_DELETIONS_PER_RUN) break
+      for (const blob of page.blobs) {
+        if (
+          blob.pathname.includes("/quarantine/") &&
+          now - blob.uploadedAt.getTime() > QUARANTINE_RETENTION_MS
+        ) {
+          expiredPathnames.push(blob.pathname)
+          if (expiredPathnames.length >= MAX_DELETIONS_PER_RUN) break
+        }
       }
-    }
 
-    cursor = page.hasMore ? page.cursor : undefined
-  } while (cursor && expiredPathnames.length < MAX_DELETIONS_PER_RUN)
+      cursor = page.hasMore ? page.cursor : undefined
+    } while (cursor && expiredPathnames.length < MAX_DELETIONS_PER_RUN)
+  }
 
   if (expiredPathnames.length) {
     await del(expiredPathnames)
   }
 
-  return Response.json({ deleted: expiredPathnames.length })
+  const r2 =
+    assetMode !== "vercel" || documentMode !== "indexeddb"
+      ? await runR2StorageCleanup()
+      : null
+
+  console.info(
+    JSON.stringify({
+      blobQuarantineObjects: expiredPathnames.length,
+      event: "storage.cleanup",
+      r2,
+      resultClass: "completed",
+    })
+  )
+  return Response.json({
+    blobQuarantineObjects: expiredPathnames.length,
+    r2,
+  })
 }

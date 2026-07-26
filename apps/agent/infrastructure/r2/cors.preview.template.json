@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {
+      "id": "designer-browser-presigned-requests",
+      "allowed": {
+        "origins": [
+          "REPLACE_WITH_EXACT_HTTPS_PREVIEW_ORIGIN",
+          "http://localhost:3001",
+          "http://127.0.0.1:3001"
+        ],
+        "methods": ["GET", "PUT", "HEAD"],
+        "headers": [
+          "content-type",
+          "if-none-match",
+          "x-amz-checksum-sha256",
+          "x-amz-meta-sha256"
+        ]
+      },
+      "exposeHeaders": ["etag", "content-length", "x-amz-checksum-sha256"],
+      "maxAgeSeconds": 3600
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
@@ -155,8 +156,208 @@ export const agentMcpRateLimit = pgTable(
   ]
 )
 
+export const designerDocument = pgTable(
+  "designer_document",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull().default("Untitled"),
+    roomId: uuid("room_id").notNull().defaultRandom(),
+    currentVersionId: uuid("current_version_id"),
+    revision: bigint("revision", { mode: "number" }).notNull().default(0),
+    viewState: jsonb("view_state")
+      .$type<{
+        activePageId: string
+        activePageIndex: number
+        panX: number
+        panY: number
+        zoom: number
+      }>()
+      .notNull()
+      .default({
+        activePageId: "",
+        activePageIndex: 0,
+        panX: 0,
+        panY: 0,
+        zoom: 1,
+      }),
+    createdAt: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    deletedAt: timestamp("deleted_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    uniqueIndex("designer_document_room_uidx").on(table.roomId),
+    index("designer_document_owner_updated_idx").on(
+      table.ownerId,
+      table.updatedAt
+    ),
+    index("designer_document_deleted_idx").on(table.deletedAt),
+  ]
+)
+
+export const designerDocumentVersion = pgTable(
+  "designer_document_version",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => designerDocument.id, { onDelete: "cascade" }),
+    revision: bigint("revision", { mode: "number" }),
+    clientSaveId: uuid("client_save_id").notNull(),
+    baseRevision: bigint("base_revision", { mode: "number" }).notNull(),
+    status: text("status").notNull(),
+    r2Key: text("r2_key").notNull(),
+    byteLength: bigint("byte_length", { mode: "number" }).notNull(),
+    sha256: text("sha256").notNull(),
+    etag: text("etag"),
+    codec: text("codec").notNull(),
+    source: text("source").notNull(),
+    createdAt: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    committedAt: timestamp("committed_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    uniqueIndex("designer_document_version_client_uidx").on(
+      table.documentId,
+      table.clientSaveId
+    ),
+    uniqueIndex("designer_document_version_revision_uidx").on(
+      table.documentId,
+      table.revision
+    ),
+    uniqueIndex("designer_document_version_r2_key_uidx").on(table.r2Key),
+    index("designer_document_version_status_created_idx").on(
+      table.status,
+      table.createdAt
+    ),
+  ]
+)
+
+export const designerDocumentEditLease = pgTable(
+  "designer_document_edit_lease",
+  {
+    documentId: uuid("document_id")
+      .primaryKey()
+      .references(() => designerDocument.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    acquiredAt: timestamp("acquired_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    heartbeatAt: timestamp("heartbeat_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", {
+      mode: "date",
+      withTimezone: true,
+    }).notNull(),
+  },
+  (table) => [index("designer_document_lease_expiry_idx").on(table.expiresAt)]
+)
+
+export const designerDocumentImport = pgTable(
+  "designer_document_import",
+  {
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fingerprint: text("fingerprint").notNull(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => designerDocument.id, { onDelete: "cascade" }),
+    importedAt: timestamp("imported_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.ownerId, table.fingerprint] }),
+    uniqueIndex("designer_document_import_document_uidx").on(table.documentId),
+  ]
+)
+
+export const designerAsset = pgTable(
+  "designer_asset",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    status: text("status").notNull(),
+    name: text("name").notNull(),
+    contentType: text("content_type"),
+    byteLength: bigint("byte_length", { mode: "number" }),
+    width: integer("width"),
+    height: integer("height"),
+    pathCount: integer("path_count"),
+    quarantineKey: text("quarantine_key"),
+    contentKey: text("content_key"),
+    thumbnailKey: text("thumbnail_key"),
+    source: jsonb("source").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    deletedAt: timestamp("deleted_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    index("designer_asset_owner_created_idx").on(
+      table.ownerId,
+      table.createdAt
+    ),
+    index("designer_asset_status_updated_idx").on(
+      table.status,
+      table.updatedAt
+    ),
+  ]
+)
+
 export const userRelations = relations(user, ({ many }) => ({
   accounts: many(account),
+  assets: many(designerAsset),
+  documents: many(designerDocument),
   sessions: many(session),
 }))
 
@@ -174,11 +375,44 @@ export const accountRelations = relations(account, ({ one }) => ({
   }),
 }))
 
+export const designerDocumentRelations = relations(
+  designerDocument,
+  ({ many, one }) => ({
+    owner: one(user, {
+      fields: [designerDocument.ownerId],
+      references: [user.id],
+    }),
+    versions: many(designerDocumentVersion),
+  })
+)
+
+export const designerDocumentVersionRelations = relations(
+  designerDocumentVersion,
+  ({ one }) => ({
+    document: one(designerDocument, {
+      fields: [designerDocumentVersion.documentId],
+      references: [designerDocument.id],
+    }),
+  })
+)
+
+export const designerAssetRelations = relations(designerAsset, ({ one }) => ({
+  owner: one(user, {
+    fields: [designerAsset.ownerId],
+    references: [user.id],
+  }),
+}))
+
 export const schema = {
   account,
   agentBridgeRequest,
   agentBridgeSession,
   agentMcpRateLimit,
+  designerAsset,
+  designerDocument,
+  designerDocumentEditLease,
+  designerDocumentImport,
+  designerDocumentVersion,
   rateLimit,
   session,
   user,

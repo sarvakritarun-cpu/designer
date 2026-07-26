@@ -125,6 +125,25 @@ BLOB_READ_WRITE_TOKEN=<Vercel Blob token>
 CRON_SECRET=<asset cleanup bearer secret>
 ```
 
+Cloud document storage uses private R2 buckets and server-only credentials:
+
+```text
+DOCUMENT_STORAGE_MODE=indexeddb|dual|r2
+ASSET_STORAGE_MODE=vercel|dual|r2
+R2_ACCOUNT_ID=<Cloudflare account ID>
+R2_ACCESS_KEY_ID=<R2 S3 access key>
+R2_SECRET_ACCESS_KEY=<R2 S3 secret>
+R2_BUCKET_NAME=designer-storage-production
+R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+```
+
+Use `designer-storage-preview` for preview deployments. R2 credentials must
+never use a `NEXT_PUBLIC_` name. During rollout, `dual` keeps the legacy copy
+available while R2 is verified; after cutover, `r2` makes Postgres and R2
+authoritative. The daily authenticated cleanup cron expires uncommitted
+uploads, compacts document history, and permanently removes documents after
+30 days in trash.
+
 Use separate Gateway keys and budgets for preview and production. Vercel
 deployments can alternatively use Vercel OIDC when `AI_GATEWAY_API_KEY` is not
 set; local development and the smoke command require the API key. Do not expose
