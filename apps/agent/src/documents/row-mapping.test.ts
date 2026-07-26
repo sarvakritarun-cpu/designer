@@ -63,17 +63,40 @@ describe("raw document row mapping", () => {
     })
   })
 
-  it("normalizes bigint version fields returned by raw postgres queries", () => {
-    const createdAt = new Date("2026-07-26T17:30:00.000Z")
+  it("normalizes timestamp strings returned by transaction queries", () => {
+    const mapped = mapDocumentRow({
+      created_at: "2026-07-26T17:30:00.000Z",
+      current_version_id: null,
+      deleted_at: "2026-07-27T17:30:00.000Z",
+      id: "1127ebf2-2c87-4478-9614-4f533caf9669",
+      owner_id: "owner",
+      revision: "0",
+      room_id: "bd67d250-01bf-43d5-9e73-d9a4a2e32646",
+      title: "Untitled",
+      updated_at: "2026-07-26T17:31:00.000Z",
+      view_state: {
+        activePageId: "",
+        activePageIndex: 0,
+        panX: 0,
+        panY: 0,
+        zoom: 1,
+      },
+    })
 
+    expect(mapped.createdAt).toEqual(new Date("2026-07-26T17:30:00.000Z"))
+    expect(mapped.updatedAt).toEqual(new Date("2026-07-26T17:31:00.000Z"))
+    expect(mapped.deletedAt).toEqual(new Date("2026-07-27T17:30:00.000Z"))
+  })
+
+  it("normalizes bigint version fields returned by raw postgres queries", () => {
     expect(
       mapVersionRow({
         base_revision: "4",
         byte_length: 1024n,
         client_save_id: "2c527f8f-903d-4cd8-b3d8-da564e5e6928",
         codec: "open-pencil-fig",
-        committed_at: null,
-        created_at: createdAt,
+        committed_at: "2026-07-26T17:31:00.000Z",
+        created_at: "2026-07-26T17:30:00.000Z",
         document_id: "1127ebf2-2c87-4478-9614-4f533caf9669",
         etag: null,
         id: "2b6f75c4-54aa-4ec3-a33d-7c04561388cf",
@@ -86,8 +109,8 @@ describe("raw document row mapping", () => {
     ).toMatchObject({
       baseRevision: 4,
       byteLength: 1024,
-      committedAt: null,
-      createdAt,
+      committedAt: new Date("2026-07-26T17:31:00.000Z"),
+      createdAt: new Date("2026-07-26T17:30:00.000Z"),
       revision: null,
     })
   })
