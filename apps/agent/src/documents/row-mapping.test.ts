@@ -1,7 +1,11 @@
 import { DesignerDocumentDetailSchema } from "@workspace/agent-contracts"
 import { describe, expect, it } from "vitest"
 
-import { mapDocumentRow, mapVersionRow } from "./row-mapping"
+import {
+  mapDocumentRow,
+  mapVersionRow,
+  serializePostgresTimestamp,
+} from "./row-mapping"
 
 describe("raw document row mapping", () => {
   it("maps postgres snake_case document rows to the API model", () => {
@@ -113,5 +117,18 @@ describe("raw document row mapping", () => {
       createdAt: new Date("2026-07-26T17:30:00.000Z"),
       revision: null,
     })
+  })
+
+  it("serializes Date parameters for raw postgres transaction queries", () => {
+    expect(
+      serializePostgresTimestamp(
+        new Date("2026-07-26T17:30:00.000Z"),
+        "test.timestamp"
+      )
+    ).toBe("2026-07-26T17:30:00.000Z")
+
+    expect(() =>
+      serializePostgresTimestamp(new Date("invalid"), "test.timestamp")
+    ).toThrow("test.timestamp is not a valid timestamp.")
   })
 })

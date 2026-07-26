@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  buildR2UploadCommandInput,
+  buildR2UploadHeaders,
   getAssetStorageMode,
   getDocumentStorageMode,
   getDocumentVersionObjectKey,
@@ -49,5 +51,52 @@ describe("R2 storage configuration", () => {
     expect(hexSha256ToBase64("00".repeat(32))).toBe(
       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     )
+  })
+
+  it("does not sign browser-controlled content length into upload URLs", () => {
+    expect(
+      buildR2UploadCommandInput({
+        bucket: "designer-storage-production",
+        contentType: "application/octet-stream",
+        key: "users/user/documents/document/versions/version.fig",
+        sha256: "00".repeat(32),
+      })
+    ).toMatchObject({
+      Bucket: "designer-storage-production",
+      ChecksumSHA256: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      ContentType: "application/octet-stream",
+      IfNoneMatch: "*",
+      Key: "users/user/documents/document/versions/version.fig",
+      Metadata: { sha256: "00".repeat(32) },
+    })
+    expect(
+      buildR2UploadCommandInput({
+        bucket: "designer-storage-production",
+        contentType: "application/octet-stream",
+        key: "key",
+        sha256: "00".repeat(32),
+      })
+    ).not.toHaveProperty("ContentLength")
+  })
+
+  it("keeps checksum metadata in the presigned command instead of client headers", () => {
+    const input = buildR2UploadCommandInput({
+      bucket: "designer-storage-production",
+      contentType: "application/octet-stream",
+      key: "key",
+      sha256: "00".repeat(32),
+    })
+
+    expect(input.ChecksumSHA256).toBe(
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    )
+    expect(input.Metadata).toEqual({ sha256: "00".repeat(32) })
+    expect(
+      buildR2UploadHeaders("application/octet-stream", "00".repeat(32))
+    ).toEqual({
+      "content-type": "application/octet-stream",
+      "if-none-match": "*",
+      "x-amz-meta-sha256": "00".repeat(32),
+    })
   })
 })
