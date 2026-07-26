@@ -9,7 +9,6 @@ import { OpenPencilProvider, type Editor } from "@workspace/open-pencil-react"
 import type {
   DesignerDocumentDetail,
   DesignerDocumentLeaseCredential,
-  DesignerDocumentVersionId,
 } from "@workspace/agent-contracts"
 import { AgentBridgeProvider } from "@/agent/AgentBridgeProvider"
 import { AccountMenu } from "@/auth/AccountMenu"
@@ -22,37 +21,17 @@ import {
   CloudDocumentError,
   getCloudDocument,
   heartbeatCloudDocumentLease,
-  listCloudDocumentVersions,
   loadCloudDocumentSnapshot,
   releaseCloudDocumentLease,
-  restoreCloudDocumentVersion,
   updateCloudDocument,
 } from "./document-client"
-import {
-  type CloudSaveState,
-  useCloudDocumentPersistence,
-} from "./use-cloud-document-persistence"
+import { useCloudDocumentPersistence } from "./use-cloud-document-persistence"
 
 const LEASE_HEARTBEAT_MS = 15_000
 
 type ReadyState = {
   document: DesignerDocumentDetail
   editor: Editor
-}
-
-function saveLabel(state: CloudSaveState) {
-  switch (state) {
-    case "saved":
-      return "Saved"
-    case "saving":
-      return "Saving…"
-    case "offline":
-      return "Offline — changes are not saved"
-    case "lease-lost":
-      return "Read only — editing moved to another session"
-    default:
-      return "Save failed — retrying"
-  }
 }
 
 async function createEditorSession(documentId: string): Promise<ReadyState> {
@@ -79,86 +58,6 @@ async function createEditorSession(documentId: string): Promise<ReadyState> {
   }
 }
 
-function VersionHistory(input: {
-  credential: DesignerDocumentLeaseCredential
-  documentId: string
-  onClose(): void
-  revision: number
-}) {
-  const [versions, setVersions] = useState<
-    Awaited<ReturnType<typeof listCloudDocumentVersions>>
-  >([])
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    void listCloudDocumentVersions(input.documentId)
-      .then(setVersions)
-      .catch((reason) =>
-        setError(reason instanceof Error ? reason.message : "Unable to load")
-      )
-  }, [input.documentId])
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-      <section className="max-h-[70vh] w-full max-w-lg overflow-auto rounded-2xl border border-white/10 bg-zinc-950 p-5 text-zinc-100 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Version history</h2>
-          <button
-            className="rounded-lg px-3 py-1 text-sm hover:bg-white/10"
-            onClick={input.onClose}
-            type="button"
-          >
-            Close
-          </button>
-        </div>
-        {error && <p className="text-sm text-red-300">{error}</p>}
-        <div className="space-y-2">
-          {versions.map((version) => (
-            <div
-              className="flex items-center justify-between rounded-xl border border-white/10 p-3"
-              key={version.id}
-            >
-              <div>
-                <p className="text-sm font-medium">
-                  Revision {version.revision}
-                </p>
-                <p className="text-xs text-zinc-400">
-                  {new Date(version.committedAt).toLocaleString()} ·{" "}
-                  {version.source}
-                </p>
-              </div>
-              {version.revision !== input.revision && (
-                <button
-                  className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black"
-                  onClick={() => {
-                    void restoreCloudDocumentVersion({
-                      baseRevision: input.revision,
-                      credential: input.credential,
-                      documentId: input.documentId,
-                      versionId: version.id as DesignerDocumentVersionId,
-                    })
-                      .then(() => window.location.reload())
-                      .catch((reason) =>
-                        setError(
-                          reason instanceof Error
-                            ? reason.message
-                            : "Restore failed"
-                        )
-                      )
-                  }}
-                  type="button"
-                >
-                  Restore
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
-  )
-}
-
 function ReadyEditor({
   dualWriteLegacy,
   initial,
@@ -173,7 +72,6 @@ function ReadyEditor({
     useState<DesignerDocumentLeaseCredential | null>(null)
   const [leasePending, setLeasePending] = useState(true)
   const [leaseConflict, setLeaseConflict] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -204,7 +102,7 @@ function ReadyEditor({
     }
   }, [clientId, document.id])
 
-  const persistence = useCloudDocumentPersistence({
+  useCloudDocumentPersistence({
     credential,
     documentId: document.id,
     documentTitle: title,
@@ -303,24 +201,6 @@ function ReadyEditor({
       ) : (
         editor
       )}
-      <div className="fixed top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-zinc-950/90 px-3 py-1.5 text-xs text-zinc-300 shadow-lg backdrop-blur">
-        <span>
-          {editable
-            ? saveLabel(persistence.saveState)
-            : leasePending
-              ? "Connecting…"
-              : "Read only"}
-        </span>
-        {editable && (
-          <button
-            className="text-zinc-400 hover:text-white"
-            onClick={() => setHistoryOpen(true)}
-            type="button"
-          >
-            History
-          </button>
-        )}
-      </div>
       {leaseConflict && !leasePending && (
         <div className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-3 rounded-2xl border border-amber-400/20 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 shadow-xl">
           <span>This design is open in another tab or device.</span>
@@ -332,14 +212,6 @@ function ReadyEditor({
             Take over editing
           </button>
         </div>
-      )}
-      {historyOpen && credential && (
-        <VersionHistory
-          credential={credential}
-          documentId={document.id}
-          onClose={() => setHistoryOpen(false)}
-          revision={persistence.revisionRef.current}
-        />
       )}
     </>
   )

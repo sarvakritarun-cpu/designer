@@ -30,13 +30,15 @@ function DocumentCard({
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <article className="group overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition hover:border-zinc-600">
+    <article className="group overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel shadow-editor-panel transition-colors hover:border-editor-text-muted/40">
       <button
-        className="block aspect-[16/10] w-full bg-[radial-gradient(circle_at_30%_20%,rgba(251,191,36,0.14),transparent_35%),linear-gradient(145deg,#18181b,#09090b)]"
+        className="block aspect-[16/10] w-full bg-editor-surface transition-colors hover:bg-editor-control-hover"
         onClick={() => router.push(`/design/${document.id}`)}
         type="button"
       >
-        <span className="text-sm text-zinc-500">Open design</span>
+        <span className="text-ui-title text-editor-text-muted">
+          Open design
+        </span>
       </button>
       <div className="flex items-center justify-between p-4">
         <button
@@ -44,26 +46,26 @@ function DocumentCard({
           onClick={() => router.push(`/design/${document.id}`)}
           type="button"
         >
-          <h2 className="truncate font-medium text-zinc-100">
+          <h2 className="truncate text-ui-title font-medium text-editor-text">
             {document.title}
           </h2>
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-ui-meta text-editor-text-muted">
             Updated {new Date(document.updatedAt).toLocaleString()}
           </p>
         </button>
         <div className="relative">
           <button
             aria-label={`Actions for ${document.title}`}
-            className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="rounded-editor-control p-2 text-editor-text-muted transition-colors hover:bg-editor-control-hover hover:text-editor-text"
             onClick={() => setMenuOpen((value) => !value)}
             type="button"
           >
             <MoreHorizontal className="size-4" />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 z-10 mt-1 w-36 rounded-xl border border-zinc-700 bg-zinc-900 p-1 shadow-xl">
+            <div className="absolute right-0 z-10 mt-1 w-36 rounded-editor-section border border-editor-border bg-editor-panel p-1 text-editor-text shadow-editor-popover">
               <button
-                className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-800"
+                className="w-full rounded-editor-control px-3 py-2 text-left text-ui-title hover:bg-editor-control-hover"
                 onClick={() => {
                   const title = window.prompt("Rename design", document.title)
                   setMenuOpen(false)
@@ -77,7 +79,7 @@ function DocumentCard({
                 Rename
               </button>
               <button
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-300 hover:bg-red-950"
+                className="flex w-full items-center gap-2 rounded-editor-control px-3 py-2 text-left text-ui-title text-destructive hover:bg-destructive/10"
                 onClick={() => {
                   setMenuOpen(false)
                   if (!window.confirm(`Move “${document.title}” to trash?`)) {
@@ -155,10 +157,10 @@ function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
   }, [])
 
   return (
-    <main className="min-h-dvh bg-zinc-950 text-zinc-100">
-      <header className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
+    <main className="min-h-dvh bg-editor-canvas text-editor-text">
+      <header className="flex items-center justify-between border-b border-editor-border bg-editor-panel px-6 py-4">
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-amber-300 uppercase">
+          <p className="text-ui-meta font-medium tracking-[0.2em] text-editor-text-muted uppercase">
             Sarvakrit Designer
           </p>
           <h1 className="mt-1 text-xl font-semibold">Your designs</h1>
@@ -168,11 +170,11 @@ function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
       <div className="mx-auto max-w-7xl px-6 py-8">
         <LegacyDocumentImporter onImported={() => void refresh()} />
         <div className="mb-8 flex items-center justify-between">
-          <p className="text-sm text-zinc-400">
+          <p className="text-ui-title text-editor-text-muted">
             Cloud designs for {user.email}
           </p>
           <button
-            className="flex items-center gap-2 rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-200"
+            className="flex items-center gap-2 rounded-editor-control bg-editor-text px-4 py-2.5 text-ui-title font-semibold text-editor-panel transition-opacity hover:opacity-85"
             onClick={() => {
               void createCloudDocument().then((document) =>
                 router.push(`/design/${document.id}`)
@@ -185,12 +187,14 @@ function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
           </button>
         </div>
         {error && (
-          <div className="mb-6 rounded-xl border border-red-400/20 bg-red-950/20 p-4 text-sm text-red-200">
+          <div className="mb-6 rounded-editor-section border border-destructive/30 bg-destructive/10 p-4 text-ui-title text-destructive">
             {error}
           </div>
         )}
         {loading ? (
-          <p className="text-sm text-zinc-500">Loading designs…</p>
+          <p className="text-ui-title text-editor-text-muted">
+            Loading designs…
+          </p>
         ) : documents.length ? (
           <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {documents.map((document) => (
@@ -202,16 +206,16 @@ function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
             ))}
           </section>
         ) : (
-          <section className="rounded-3xl border border-dashed border-zinc-700 px-6 py-20 text-center">
+          <section className="rounded-editor-panel border border-dashed border-editor-border bg-editor-panel/45 px-6 py-20 text-center">
             <h2 className="text-lg font-medium">Create your first design</h2>
-            <p className="mt-2 text-sm text-zinc-500">
+            <p className="mt-2 text-ui-title text-editor-text-muted">
               Your work will be versioned and stored privately in R2.
             </p>
           </section>
         )}
         {nextCursor && (
           <button
-            className="mt-6 rounded-xl border border-zinc-700 px-4 py-2 text-sm hover:bg-zinc-900"
+            className="mt-6 rounded-editor-control border border-editor-border bg-editor-panel px-4 py-2 text-ui-title hover:bg-editor-control-hover"
             onClick={() => {
               void listCloudDocuments({ cursor: nextCursor }).then((page) => {
                 setDocuments((current) => [
@@ -231,16 +235,18 @@ function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
         )}
         {trash.length > 0 && (
           <section className="mt-12">
-            <h2 className="mb-3 text-sm font-medium text-zinc-400">Trash</h2>
+            <h2 className="mb-3 text-ui-title font-medium text-editor-text-muted">
+              Trash
+            </h2>
             <div className="space-y-2">
               {trash.map((document) => (
                 <div
-                  className="flex items-center justify-between rounded-xl border border-zinc-800 px-4 py-3"
+                  className="flex items-center justify-between rounded-editor-section border border-editor-border bg-editor-panel px-4 py-3"
                   key={document.id}
                 >
-                  <span className="text-sm">{document.title}</span>
+                  <span className="text-ui-title">{document.title}</span>
                   <button
-                    className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+                    className="flex items-center gap-2 rounded-editor-control px-3 py-1.5 text-ui-meta text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
                     onClick={() =>
                       void restoreCloudDocument(document.id).then(refresh)
                     }
@@ -254,7 +260,7 @@ function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
             </div>
             {trashNextCursor && (
               <button
-                className="mt-3 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs hover:bg-zinc-900"
+                className="mt-3 rounded-editor-control border border-editor-border bg-editor-panel px-3 py-1.5 text-ui-meta hover:bg-editor-control-hover"
                 onClick={() => {
                   void listCloudDocuments({
                     cursor: trashNextCursor,
