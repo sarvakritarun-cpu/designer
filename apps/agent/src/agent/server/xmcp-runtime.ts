@@ -6,10 +6,12 @@ import {
 } from "@workspace/agent-mcp"
 
 import { PostgresBridgeCoordinator } from "./postgres-bridge"
+import { ensureDesignerBridgeProfile } from "./bridge-profile"
 import { getMcpRequestContext } from "./mcp-request-context"
 import {
   MissingRoomBridgeCoordinator,
   PartyKitBridgeCoordinator,
+  UserPartyKitBridgeCoordinator,
   readPartyKitBridgeConfig,
 } from "./partykit-bridge"
 
@@ -19,18 +21,60 @@ function bridgeTransport() {
     : "postgres"
 }
 
+function bridgeRouting() {
+  return process.env.AGENT_BRIDGE_ROUTING_MODE === "user" ? "user" : "document"
+}
+
+function toolError(code: string, message: string) {
+  const structuredContent = { error: { code, message }, ok: false }
+  return {
+    content: [
+      {
+        text: JSON.stringify(structuredContent, null, 2),
+        type: "text" as const,
+      },
+    ],
+    isError: true,
+    structuredContent,
+  }
+}
+
 export function createXmcpToolModule(name: AgentMcpToolName) {
   const definition = getAgentMcpToolDefinition(name)
   return {
     handler: async (args: Record<string, unknown> = {}) => {
       const startedAt = Date.now()
       const transport = bridgeTransport()
-      const { roomId } = getMcpRequestContext()
+      const context = getMcpRequestContext()
+      if (
+        process.env.MCP_AUTH_MODE === "oauth" &&
+        !context.scopes.includes(definition.requiredScope)
+      ) {
+        return toolError(
+          "INSUFFICIENT_SCOPE",
+          `This tool requires the ${definition.requiredScope} scope.`
+        )
+      }
+      const userRouting =
+        transport === "partykit" &&
+        bridgeRouting() === "user" &&
+        Boolean(context.userId && context.routingKey)
+      const bridgeRoomId =
+        userRouting && context.userId
+          ? await ensureDesignerBridgeProfile(context.userId)
+          : context.roomId
       const coordinator =
         transport === "partykit"
-          ? roomId
-            ? new PartyKitBridgeCoordinator(roomId)
-            : new MissingRoomBridgeCoordinator()
+          ? userRouting && context.userId && context.routingKey && bridgeRoomId
+            ? new UserPartyKitBridgeCoordinator({
+                legacyDocumentId: context.legacyDocumentId,
+                ownerId: context.userId,
+                roomId: bridgeRoomId,
+                routingKey: context.routingKey,
+              })
+            : bridgeRoomId
+              ? new PartyKitBridgeCoordinator(bridgeRoomId)
+              : new MissingRoomBridgeCoordinator()
           : new PostgresBridgeCoordinator()
       if (name === "server_info" && "refresh" in coordinator) {
         await coordinator.refresh()
@@ -47,10 +91,14 @@ export function createXmcpToolModule(name: AgentMcpToolName) {
                 : undefined)),
       })
       const runtimeDefinition = createAgentMcpToolCatalog({
-        bridgeAuthConfigured: true,
-        bridgeRoomId: roomId,
+        bridgeAuthConfigured: process.env.MCP_AUTH_MODE === "oauth",
+        bridgeRoomId: userRouting ? null : bridgeRoomId,
+        bridgeRouting: userRouting
+          ? "authenticated-active-editor"
+          : "document-room",
         bridgeTransport: transport,
         config,
+        ...("refreshRouter" in coordinator ? { router: coordinator } : {}),
         sessions: coordinator,
       }).find((candidate) => candidate.name === name)
       if (!runtimeDefinition) throw new Error(`Unknown Agent MCP tool: ${name}`)

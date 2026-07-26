@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import { getAgentMcpBridgeUrl } from "./mcp-session"
 import {
+  createMcpUrl,
   createRoomMcpUrl,
+  getAgentBridgeRoutingMode,
   getAgentBridgeTransport,
   getPartyKitHost,
 } from "./mcp-session"
@@ -62,5 +64,13 @@ describe("PartyKit bridge configuration", () => {
     ).toBe(
       "https://designer.sarvakrit.com/mcp?room=9dc029ce-d777-4cc4-ac72-e732fff3798a"
     )
+  })
+
+  it("creates the permanent authenticated MCP URL", () => {
+    expect(createMcpUrl("https://designer.sarvakrit.com")).toBe(
+      "https://designer.sarvakrit.com/mcp"
+    )
+    expect(getAgentBridgeRoutingMode("user")).toBe("user")
+    expect(getAgentBridgeRoutingMode(undefined)).toBe("document")
   })
 })

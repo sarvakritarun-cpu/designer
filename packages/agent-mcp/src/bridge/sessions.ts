@@ -1,3 +1,8 @@
+import type {
+  ActiveEditorResolution,
+  BridgeRouterSummary,
+} from "@workspace/agent-contracts"
+
 import type { BridgeRequest, BridgeResponse } from "./protocol"
 
 export type BridgeSessionState = "connected" | "disconnected"
@@ -19,6 +24,14 @@ export const EmptyBridgeSessionSummary = {
 export interface BridgeSessionCoordinator {
   getSummary(): BridgeSessionSummary
   sendToActive(request: BridgeRequest): Promise<BridgeResponse> | null
+}
+
+export interface ActiveEditorRouter {
+  clearSelection(): Promise<ActiveEditorResolution>
+  getRouterSummary(): BridgeRouterSummary
+  refreshRouter(): Promise<BridgeRouterSummary>
+  resolveActive(): Promise<ActiveEditorResolution>
+  select(documentId: string): Promise<ActiveEditorResolution>
 }
 
 export type BridgeSessionClose = (code: number, reason: string) => void

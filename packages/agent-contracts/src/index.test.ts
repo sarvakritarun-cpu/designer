@@ -26,12 +26,13 @@ describe("PartyKit bridge contracts", () => {
     expect(BridgeRoomIdSchema.parse(roomId)).toBe(roomId)
     expect(
       BridgeServerMessageSchema.parse({
+        bridgeRoomId: roomId,
+        browserSessionId: "browser-session-1",
+        documentId: "550e8400-e29b-41d4-a716-446655440000",
         protocolVersion: AGENT_BRIDGE_PROTOCOL_VERSION,
-        roomId,
-        sessionId: "session-1",
         type: "bridge.ready",
       })
-    ).toMatchObject({ roomId, type: "bridge.ready" })
+    ).toMatchObject({ bridgeRoomId: roomId, type: "bridge.ready" })
     expect(BridgeRoomIdSchema.safeParse("public").success).toBe(false)
   })
 

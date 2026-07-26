@@ -11,6 +11,7 @@ export { BridgeErrorCode } from "./bridge/errors"
 export type { BridgeErrorCodeValue } from "./bridge/errors"
 export {
   EmptyBridgeSessionSummary,
+  type ActiveEditorRouter,
   type BridgeSessionCoordinator,
   type BridgeSessionSummary,
 } from "./bridge/sessions"

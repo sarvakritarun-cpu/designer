@@ -5,6 +5,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
 import {
+  ActiveEditorResolutionSchema,
+  BridgeRouterSummarySchema,
   ImportSvgFromAssetInputSchema,
   SetImageFillFromAssetInputSchema,
 } from "@workspace/agent-contracts"
@@ -18,6 +20,7 @@ import { BridgeErrorCode } from "./bridge/errors"
 import { ServerInfoSchema, type ServerInfo } from "./bridge/protocol"
 import {
   EmptyBridgeSessionSummary,
+  type ActiveEditorRouter,
   type BridgeSessionCoordinator,
 } from "./bridge/sessions"
 import {
@@ -29,6 +32,12 @@ import {
 } from "./design-quality"
 
 export const PHASE_1_TOOL_NAMES = ["ping", "server_info"] as const
+export const ACTIVE_EDITOR_TOOL_NAMES = [
+  "get_active_design",
+  "list_open_designs",
+  "select_active_design",
+  "clear_active_design_selection",
+] as const
 export const PHASE_3_TOOL_NAMES = [
   "describe_scene",
   "describe_selection",
@@ -70,6 +79,7 @@ export const PHASE_8_TOOL_NAMES = [
 ] as const
 export const AGENT_MCP_TOOL_NAMES = [
   ...PHASE_1_TOOL_NAMES,
+  ...ACTIVE_EDITOR_TOOL_NAMES,
   ...PHASE_3_TOOL_NAMES,
   ...PHASE_4_TOOL_NAMES,
   ...PHASE_5_TOOL_NAMES,
@@ -91,7 +101,9 @@ export type AgentMcpServerOptions = {
   bridgeAuthConfigured?: boolean
   bridgeRoomId?: string | null
   bridgeTransport?: "partykit" | "postgres"
+  bridgeRouting?: "document-room" | "authenticated-active-editor"
   config?: AgentMcpConfig
+  router?: ActiveEditorRouter
   sessions?: BridgeSessionCoordinator
 }
 
@@ -110,6 +122,7 @@ export type AgentMcpToolDefinition = {
   inputSchema?: AgentMcpToolSchema
   name: AgentMcpToolName
   outputSchema?: AgentMcpToolSchema
+  requiredScope: "designer:read" | "designer:write"
 }
 
 export type PingResult = {
@@ -186,6 +199,49 @@ function errorToolResult(code: string, message: string) {
     error: { code, message },
     ok: false,
   })
+}
+
+function routingErrorResult(error: unknown) {
+  const coded = error as { code?: unknown; message?: unknown }
+  return errorToolResult(
+    typeof coded?.code === "string"
+      ? coded.code
+      : BridgeErrorCode.BridgeDisconnected,
+    typeof coded?.message === "string"
+      ? coded.message
+      : "Active editor routing failed."
+  )
+}
+
+const READ_SCOPE_TOOLS = new Set<AgentMcpToolName>([
+  "ping",
+  "server_info",
+  "get_active_design",
+  "list_open_designs",
+  "select_active_design",
+  "clear_active_design_selection",
+  "describe_scene",
+  "describe_selection",
+  "get_image",
+  "get_node",
+  "list_pages",
+  "validate_design",
+  "render_design",
+  "render",
+  "fetch_icons",
+  "search_icons",
+  "list_fonts",
+  "list_available_fonts",
+  "export_image",
+  "analyze_colors",
+  "analyze_typography",
+  "analyze_spacing",
+])
+
+function requiredScopeForTool(
+  name: AgentMcpToolName
+): "designer:read" | "designer:write" {
+  return READ_SCOPE_TOOLS.has(name) ? "designer:read" : "designer:write"
 }
 
 function designQualityFailure(report: DesignQualityReport) {
@@ -280,10 +336,15 @@ export function getServerInfo(
   bridgeAuthConfigured = false,
   bridgeMetadata: {
     roomId?: string | null
+    routing?: "document-room" | "authenticated-active-editor"
     transport?: "partykit" | "postgres"
   } = {}
 ): ServerInfo {
   const sessionSummary = sessions?.getSummary() ?? EmptyBridgeSessionSummary
+  const activeRouter =
+    sessions && "getRouterSummary" in sessions
+      ? (sessions as unknown as ActiveEditorRouter)
+      : null
 
   return ServerInfoSchema.parse({
     activeSessionId: sessionSummary.sessionId,
@@ -294,7 +355,20 @@ export function getServerInfo(
     bridgeLastSeenAt: sessionSummary.lastSeenAt,
     bridgePort: config.bridgePort,
     bridgeRoomId: bridgeMetadata.roomId ?? null,
+    bridgeRouting: bridgeMetadata.routing ?? "document-room",
     bridgeTransport: bridgeMetadata.transport ?? "postgres",
+    activeDocument: activeRouter
+      ? (() => {
+          const active = activeRouter.getRouterSummary().active
+          return active
+            ? {
+                documentId: active.editor.documentId,
+                selectionSource: active.selectionSource,
+                title: active.editor.title,
+              }
+            : null
+        })()
+      : null,
     protocolVersion: AGENT_MCP_PROTOCOL_VERSION,
     requestTimeoutMs: config.requestTimeoutMs,
     serverName: AGENT_MCP_SERVER_NAME,
@@ -314,6 +388,7 @@ export function createAgentMcpToolCatalog(
 ): AgentMcpToolDefinition[] {
   const config = options.config ?? readAgentMcpConfig()
   const sessions = options.sessions
+  const router = options.router
   const tools: AgentMcpToolDefinition[] = []
   const server = {
     registerTool(
@@ -346,6 +421,7 @@ export function createAgentMcpToolCatalog(
         inputSchema: toSchemaShape(definition.inputSchema),
         name: name as AgentMcpToolName,
         outputSchema: toSchemaShape(definition.outputSchema),
+        requiredScope: requiredScopeForTool(name as AgentMcpToolName),
       })
     },
   }
@@ -369,6 +445,19 @@ export function createAgentMcpToolCatalog(
       description:
         "Return server metadata and current editor bridge connection status.",
       outputSchema: {
+        activeDocument: z
+          .object({
+            documentId: z.string().uuid(),
+            selectionSource: z.enum([
+              "legacy",
+              "explicit",
+              "focused",
+              "last-active",
+              "sole",
+            ]),
+            title: z.string(),
+          })
+          .nullable(),
         activeSessionId: z.string().nullable(),
         bridgeAuthConfigured: z.boolean(),
         bridgeConnected: z.boolean(),
@@ -377,6 +466,7 @@ export function createAgentMcpToolCatalog(
         bridgeLastSeenAt: z.number().nullable(),
         bridgePort: z.number(),
         bridgeRoomId: z.string().uuid().nullable(),
+        bridgeRouting: z.enum(["document-room", "authenticated-active-editor"]),
         bridgeTransport: z.enum(["partykit", "postgres"]),
         protocolVersion: z.string(),
         requestTimeoutMs: z.number(),
@@ -387,9 +477,118 @@ export function createAgentMcpToolCatalog(
       toToolResult(
         getServerInfo(config, sessions, options.bridgeAuthConfigured ?? false, {
           roomId: options.bridgeRoomId,
+          routing: options.bridgeRouting,
           transport: options.bridgeTransport,
         })
       )
+  )
+
+  const activeEditorToolOutputSchema = {
+    editor: ActiveEditorResolutionSchema.shape.editor.optional(),
+    error: z.object({ code: z.string(), message: z.string() }).optional(),
+    ok: z.boolean(),
+    selectionSource:
+      ActiveEditorResolutionSchema.shape.selectionSource.optional(),
+    target: ActiveEditorResolutionSchema.shape.target.optional(),
+  }
+
+  server.registerTool(
+    "get_active_design",
+    {
+      description:
+        "Resolve the editable design that this MCP session will currently target.",
+      outputSchema: activeEditorToolOutputSchema,
+    },
+    async () => {
+      if (!router) {
+        return errorToolResult(
+          BridgeErrorCode.BridgeDisconnected,
+          "Authenticated active-editor routing is not enabled."
+        )
+      }
+      try {
+        const active = await router.resolveActive()
+        return toToolResult({ ok: true, ...active })
+      } catch (error) {
+        return routingErrorResult(error)
+      }
+    }
+  )
+
+  server.registerTool(
+    "list_open_designs",
+    {
+      description:
+        "List editable browser designs connected for the authenticated user.",
+      outputSchema: {
+        active: BridgeRouterSummarySchema.shape.active.optional(),
+        ambiguous: z.boolean().optional(),
+        editors: BridgeRouterSummarySchema.shape.editors.optional(),
+        error: z.object({ code: z.string(), message: z.string() }).optional(),
+        ok: z.boolean(),
+      },
+    },
+    async () => {
+      if (!router) {
+        return errorToolResult(
+          BridgeErrorCode.BridgeDisconnected,
+          "Authenticated active-editor routing is not enabled."
+        )
+      }
+      try {
+        const summary = await router.refreshRouter()
+        return toToolResult({ ok: true, ...summary })
+      } catch (error) {
+        return routingErrorResult(error)
+      }
+    }
+  )
+
+  server.registerTool(
+    "select_active_design",
+    {
+      description:
+        "Pin an open editable design as the target for the current MCP session.",
+      inputSchema: { documentId: z.string().uuid() },
+      outputSchema: activeEditorToolOutputSchema,
+    },
+    async ({ documentId }) => {
+      if (!router) {
+        return errorToolResult(
+          BridgeErrorCode.BridgeDisconnected,
+          "Authenticated active-editor routing is not enabled."
+        )
+      }
+      try {
+        const active = await router.select(String(documentId))
+        return toToolResult({ ok: true, ...active })
+      } catch (error) {
+        return routingErrorResult(error)
+      }
+    }
+  )
+
+  server.registerTool(
+    "clear_active_design_selection",
+    {
+      description:
+        "Clear the MCP-session design pin and return routing to browser activity.",
+      outputSchema: activeEditorToolOutputSchema,
+    },
+    async () => {
+      if (!router) {
+        return errorToolResult(
+          BridgeErrorCode.BridgeDisconnected,
+          "Authenticated active-editor routing is not enabled."
+        )
+      }
+      try {
+        const active = await router.clearSelection()
+        return toToolResult({ ok: true, ...active })
+      } catch (error) {
+        return routingErrorResult(error)
+      }
+    }
   )
 
   const readToolOutputSchema = {

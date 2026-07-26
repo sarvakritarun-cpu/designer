@@ -17,7 +17,23 @@ describe("auth environment", () => {
       "GOOGLE_CLIENT_SECRET",
       "RESEND_API_KEY",
       "AUTH_EMAIL_FROM",
+      "MCP_PUBLIC_URL",
+      "PARTYKIT_TICKET_SIGNING_KEY_CURRENT",
     ])
+  })
+
+  it("requires matched OAuth and PartyKit settings for user routing", () => {
+    expect(
+      getMissingProductionAuthEnv({
+        AGENT_BRIDGE_ROUTING_MODE: "user",
+      })
+    ).toEqual(
+      expect.arrayContaining([
+        "LEGACY_ROOM_URLS_EXPIRE_AT",
+        "PARTYKIT_BRIDGE_SECRET",
+        "PARTYKIT_HOST",
+      ])
+    )
   })
 
   it("accepts Vercel's unpooled database URL as the direct connection", () => {

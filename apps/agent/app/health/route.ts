@@ -19,12 +19,20 @@ export async function GET() {
           connectedAt: null,
           lastSeenAt: null,
           sessionId: null,
-          state: "room-scoped",
+          state:
+            process.env.AGENT_BRIDGE_ROUTING_MODE === "user"
+              ? "user-scoped"
+              : "room-scoped",
         }
   return Response.json(
     {
       bridge,
       bridgeTransport: transport,
+      bridgeRouting:
+        process.env.AGENT_BRIDGE_ROUTING_MODE === "user"
+          ? "authenticated-active-editor"
+          : "document-room",
+      mcpAuthMode: process.env.MCP_AUTH_MODE === "oauth" ? "oauth" : "legacy",
       ok: true,
       protocolVersion: AGENT_MCP_PROTOCOL_VERSION,
       serverName: AGENT_MCP_SERVER_NAME,

@@ -20,6 +20,7 @@ import {
   getDocumentVersionObjectKey,
   headR2Object,
 } from "@/storage/r2"
+import { revokeUserEditorConnection } from "@/agent/server/partykit-bridge"
 
 import {
   mapDocumentRow,
@@ -402,7 +403,7 @@ export async function acquireDocumentLease(input: {
   ownerId: string
 }) {
   await ownedDocument(input.ownerId, input.documentId)
-  return dbClient.begin(async (sql) => {
+  const result = await dbClient.begin(async (sql) => {
     await sql`
       select id
       from designer_document
@@ -472,8 +473,24 @@ export async function acquireDocumentLease(input: {
       clientId: input.clientId,
       expiresAt: expiresAtIso,
       leaseToken: token,
+      replacedClientId:
+        existing?.client_id && existing.client_id !== input.clientId
+          ? existing.client_id
+          : null,
     }
   })
+  if (result.replacedClientId) {
+    await revokeUserEditorConnection({
+      clientId: result.replacedClientId,
+      documentId: input.documentId,
+      ownerId: input.ownerId,
+    }).catch(() => false)
+  }
+  return {
+    clientId: result.clientId,
+    expiresAt: result.expiresAt,
+    leaseToken: result.leaseToken,
+  }
 }
 
 export async function heartbeatDocumentLease(input: {
@@ -508,12 +525,19 @@ export async function releaseDocumentLease(input: {
   ownerId: string
 }) {
   await ownedDocument(input.ownerId, input.documentId)
-  await dbClient`
+  const deleted = await dbClient`
     delete from designer_document_edit_lease
     where document_id = ${input.documentId}::uuid
       and client_id = ${input.credential.clientId}::uuid
       and token_hash = ${tokenHash(input.credential.leaseToken)}
   `
+  if (deleted.count > 0) {
+    await revokeUserEditorConnection({
+      clientId: input.credential.clientId,
+      documentId: input.documentId,
+      ownerId: input.ownerId,
+    }).catch(() => false)
+  }
 }
 
 export async function createSaveIntent(input: {

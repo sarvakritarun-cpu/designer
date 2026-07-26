@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 
 const PUBLIC_PATH_PREFIXES = [
+  "/.well-known",
   "/agent-bridge",
   "/api/auth",
   "/api/assets/cleanup",
