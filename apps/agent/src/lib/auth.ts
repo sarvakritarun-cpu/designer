@@ -89,7 +89,7 @@ export const auth = betterAuth({
       loginPage: "/sign-in",
       refreshTokenExpiresIn: 60 * 60 * 24 * 30,
       scopeExpirations: {
-        "designer:write": 60 * 15,
+        "designer:write": "15m",
       },
       silenceWarnings: {
         oauthAuthServerConfig: true,
