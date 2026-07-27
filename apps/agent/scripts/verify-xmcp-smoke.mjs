@@ -4,6 +4,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 
 const require = createRequire(import.meta.url)
+const configuredAuthMode = process.env.MCP_AUTH_MODE
+process.env.MCP_AUTH_MODE = "legacy"
 const { xmcpHandler } = require("../.xmcp/adapter/index.js")
 const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: xmcpHandler })
 const client = new Client({ name: "xmcp-build-smoke", version: "1.0.0" })
@@ -25,6 +27,11 @@ try {
   await client.ping()
   console.log("Verified xMCP initialize, list, call, ping, and disconnect.")
 } finally {
+  if (configuredAuthMode === undefined) {
+    delete process.env.MCP_AUTH_MODE
+  } else {
+    process.env.MCP_AUTH_MODE = configuredAuthMode
+  }
   await client.close()
   server.stop(true)
 }
