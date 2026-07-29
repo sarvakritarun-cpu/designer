@@ -22,6 +22,8 @@ const metadataBase = process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? new URL("https://designer.sarvakrit.com")
       : new URL("http://127.0.0.1:3001")
 
+const ogImageUrl = "/og.png?v=20260729"
+
 export const metadata: Metadata = {
   metadataBase,
   title:
@@ -56,7 +58,7 @@ export const metadata: Metadata = {
       "Turn a simple prompt into an editable thumbnail, social post, story, or ad.",
     images: [
       {
-        url: "/og.png",
+        url: ogImageUrl,
         width: 1200,
         height: 630,
         alt: "Sarvakrit Designer — your AI graphic designer",
@@ -68,7 +70,7 @@ export const metadata: Metadata = {
     title: "Your AI graphic designer",
     description:
       "Turn a simple prompt into an editable thumbnail, social post, story, or ad.",
-    images: ["/og.png"],
+    images: [ogImageUrl],
   },
 }
 
