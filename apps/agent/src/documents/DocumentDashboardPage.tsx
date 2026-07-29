@@ -17,7 +17,55 @@ import {
   restoreCloudDocument,
   updateCloudDocument,
 } from "@/editor/cloud/document-client"
-import { LegacyDocumentImporter } from "@/editor/cloud/LegacyDocumentImporter"
+
+function NewDocumentCard() {
+  const router = useRouter()
+  const [creating, setCreating] = useState(false)
+
+  return (
+    <button
+      aria-busy={creating}
+      className="group overflow-hidden rounded-editor-panel border border-dashed border-editor-border bg-editor-panel/55 text-left shadow-editor-panel transition-[border-color,background-color] hover:border-editor-text-muted/40 hover:bg-editor-panel disabled:pointer-events-none disabled:opacity-60"
+      disabled={creating}
+      onClick={() => {
+        setCreating(true)
+        void createCloudDocument()
+          .then((document) => router.push(`/design/${document.id}`))
+          .catch(() => setCreating(false))
+      }}
+      type="button"
+    >
+      <span className="flex aspect-[16/10] items-center justify-center bg-editor-surface transition-colors group-hover:bg-editor-control-hover">
+        <span className="grid size-11 place-items-center rounded-full border border-editor-border bg-editor-panel text-editor-text shadow-editor-panel">
+          <FilePlus2 className="size-5" />
+        </span>
+      </span>
+      <span className="block p-4">
+        <span className="block text-ui-title font-medium text-editor-text">
+          {creating ? "Creating…" : "New design"}
+        </span>
+        <span className="mt-1 block text-ui-meta text-editor-text-muted">
+          Start with a blank canvas
+        </span>
+      </span>
+    </button>
+  )
+}
+
+function DocumentCardSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel shadow-editor-panel"
+    >
+      <div className="aspect-[16/10] animate-pulse bg-editor-control" />
+      <div className="space-y-2 p-4">
+        <div className="h-3 w-2/5 animate-pulse rounded-full bg-editor-control" />
+        <div className="h-2.5 w-3/5 animate-pulse rounded-full bg-editor-control" />
+      </div>
+    </div>
+  )
+}
 
 function DocumentCard({
   document,
@@ -100,8 +148,7 @@ function DocumentCard({
   )
 }
 
-function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
-  const router = useRouter()
+function Dashboard() {
   const [documents, setDocuments] = useState<DesignerDocumentSummary[]>([])
   const [trash, setTrash] = useState<DesignerDocumentSummary[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
@@ -157,62 +204,37 @@ function Dashboard({ user }: { user: AuthenticatedDesignerUser }) {
   }, [])
 
   return (
-    <main className="min-h-dvh bg-editor-canvas text-editor-text">
-      <header className="flex items-center justify-between border-b border-editor-border bg-editor-panel px-6 py-4">
-        <div>
-          <p className="text-ui-meta font-medium tracking-[0.2em] text-editor-text-muted uppercase">
-            Sarvakrit Designer
-          </p>
-          <h1 className="mt-1 text-xl font-semibold">Your designs</h1>
-        </div>
+    <main className="relative min-h-dvh bg-editor-canvas text-editor-text">
+      <div className="absolute top-4 right-4 z-20 sm:top-6 sm:right-6">
         <AccountMenu />
-      </header>
-      <div className="mx-auto max-w-7xl px-6 py-8">
-        <LegacyDocumentImporter onImported={() => void refresh()} />
-        <div className="mb-8 flex items-center justify-between">
-          <p className="text-ui-title text-editor-text-muted">
-            Cloud designs for {user.email}
-          </p>
-          <button
-            className="flex items-center gap-2 rounded-editor-control bg-editor-text px-4 py-2.5 text-ui-title font-semibold text-editor-panel transition-opacity hover:opacity-85"
-            onClick={() => {
-              void createCloudDocument().then((document) =>
-                router.push(`/design/${document.id}`)
-              )
-            }}
-            type="button"
-          >
-            <FilePlus2 className="size-4" />
-            New design
-          </button>
-        </div>
+      </div>
+      <div className="mx-auto max-w-7xl px-5 pt-20 pb-8 sm:px-6 sm:pt-24">
         {error && (
           <div className="mb-6 rounded-editor-section border border-destructive/30 bg-destructive/10 p-4 text-ui-title text-destructive">
             {error}
           </div>
         )}
-        {loading ? (
-          <p className="text-ui-title text-editor-text-muted">
-            Loading designs…
-          </p>
-        ) : documents.length ? (
-          <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {documents.map((document) => (
+        <section
+          aria-label="Your designs"
+          className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
+          <NewDocumentCard />
+          {loading ? (
+            <>
+              <DocumentCardSkeleton />
+              <DocumentCardSkeleton />
+              <DocumentCardSkeleton />
+            </>
+          ) : (
+            documents.map((document) => (
               <DocumentCard
                 document={document}
                 key={document.id}
                 onChanged={() => void refresh()}
               />
-            ))}
-          </section>
-        ) : (
-          <section className="rounded-editor-panel border border-dashed border-editor-border bg-editor-panel/45 px-6 py-20 text-center">
-            <h2 className="text-lg font-medium">Create your first design</h2>
-            <p className="mt-2 text-ui-title text-editor-text-muted">
-              Your work will be versioned and stored privately in R2.
-            </p>
-          </section>
-        )}
+            ))
+          )}
+        </section>
         {nextCursor && (
           <button
             className="mt-6 rounded-editor-control border border-editor-border bg-editor-panel px-4 py-2 text-ui-title hover:bg-editor-control-hover"
@@ -299,7 +321,7 @@ export function DocumentDashboardPage({
     <AuthenticatedUserProvider user={user}>
       <ThemeProvider>
         <TooltipProvider>
-          <Dashboard user={user} />
+          <Dashboard />
         </TooltipProvider>
       </ThemeProvider>
     </AuthenticatedUserProvider>
