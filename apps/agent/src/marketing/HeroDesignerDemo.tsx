@@ -10,14 +10,15 @@ import {
 import Image from "next/image"
 import { fontManager } from "@open-pencil/core/text"
 import {
+  BadgePercent,
   Check,
   CirclePause,
+  Images,
+  LayoutPanelTop,
   LoaderCircle,
-  Palette,
   ScanSearch,
-  Shapes,
   Sparkles,
-  Type,
+  SwatchBook,
 } from "lucide-react"
 
 import {
@@ -25,10 +26,6 @@ import {
   useEditorShortcuts,
   type Editor,
 } from "@workspace/open-pencil-react"
-import {
-  handleAgentMutationRequest,
-  type AgentBridgeRequest,
-} from "@workspace/open-pencil-react/agent"
 import { TooltipProvider } from "@workspace/ui/components/tooltip"
 
 import { ThemeProvider } from "@/components/theme-provider"
@@ -37,122 +34,24 @@ import { CanvasSkeleton } from "@/editor/canvas/EditorCanvas"
 import { createAppEditor, setEditorDocumentTitle } from "@/editor/create-editor"
 import { useAIGeneration } from "@/editor/ai/AIGenerationContext"
 
-const DEMO_PROMPT =
-  "Create a bold social post for a creative studio launching an AI design tool."
+import {
+  NIKE_ACTIVITY_DEFINITIONS,
+  NIKE_DEMO_ASSETS,
+  NIKE_DEMO_PROMPT,
+  nikeActivityState,
+  runNikeCampaignDemo,
+  shouldShowNikePlanner,
+  type NikeDemoStage,
+} from "./HeroNikeCampaign"
 
-type DemoStage =
-  | "waiting"
-  | "typing"
-  | "planning"
-  | "building"
-  | "content"
-  | "styling"
-  | "reviewing"
-  | "complete"
-  | "paused"
-
-type DemoActivity = {
-  icon: typeof Shapes
-  label: string
-  stage: DemoStage
-}
-
-const ACTIVITIES: readonly DemoActivity[] = [
-  { icon: ScanSearch, label: "Planning the composition", stage: "planning" },
-  { icon: Shapes, label: "Building the editable layout", stage: "building" },
-  { icon: Type, label: "Adding the message hierarchy", stage: "content" },
-  { icon: Palette, label: "Refining color and typography", stage: "styling" },
-  { icon: Sparkles, label: "Reviewing the final design", stage: "reviewing" },
-] as const
-
-const STAGE_ORDER: readonly DemoStage[] = [
-  "waiting",
-  "typing",
-  "planning",
-  "building",
-  "content",
-  "styling",
-  "reviewing",
-  "complete",
-]
-
-function stageIndex(stage: DemoStage) {
-  return STAGE_ORDER.indexOf(stage)
-}
-
-function sleep(ms: number, signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    if (signal.aborted) {
-      reject(signal.reason)
-      return
-    }
-
-    const timeout = window.setTimeout(resolve, ms)
-    signal.addEventListener(
-      "abort",
-      () => {
-        window.clearTimeout(timeout)
-        reject(signal.reason)
-      },
-      { once: true }
-    )
-  })
-}
-
-function solidFill(hex: string) {
-  const normalized = hex.replace("#", "")
-  const value = Number.parseInt(normalized, 16)
-
-  return [
-    {
-      color: {
-        a: 1,
-        b: (value & 0xff) / 255,
-        g: ((value >> 8) & 0xff) / 255,
-        r: ((value >> 16) & 0xff) / 255,
-      },
-      opacity: 1,
-      type: "SOLID",
-      visible: true,
-    },
-  ]
-}
-
-async function mutate(editor: Editor, request: AgentBridgeRequest) {
-  const response = await handleAgentMutationRequest(editor, request)
-  if (!response) {
-    throw new Error(`Unsupported demo mutation: ${request.method}`)
-  }
-  if (!response.ok) {
-    throw new Error(response.error.message)
-  }
-  return response.result as Record<string, unknown>
-}
-
-async function createNode(
-  editor: Editor,
-  requestId: string,
-  params: Record<string, unknown>
-) {
-  const result = await mutate(editor, {
-    id: requestId,
-    method: "agent.create_node",
-    params,
-  })
-  const createdNodeId = result.createdNodeId
-  if (typeof createdNodeId !== "string") {
-    throw new Error("The demo mutation did not return a node id.")
-  }
-  return createdNodeId
-}
-
-async function refreshEditorFonts(editor: Editor, frameId: string) {
-  await editor.loadFontsForNodes([frameId])
-  await Promise.all(
-    editor.canvasRenderers.map((renderer) => renderer.loadFonts())
-  )
-  editor.requestRender()
-}
+const ACTIVITY_ICONS = {
+  branding: SwatchBook,
+  planning: ScanSearch,
+  "post-one": BadgePercent,
+  "post-two": Images,
+  reviewing: Sparkles,
+  structure: LayoutPanelTop,
+} satisfies Partial<Record<NikeDemoStage, typeof ScanSearch>>
 
 function EmbeddedShortcuts() {
   useEditorShortcuts()
@@ -161,13 +60,15 @@ function EmbeddedShortcuts() {
 
 function HeroDemoController({
   editor,
+  onPlannerItemCountChange,
   onPromptLengthChange,
   onStageChange,
   paused,
 }: {
   editor: Editor
+  onPlannerItemCountChange: (count: number) => void
   onPromptLengthChange: (length: number) => void
-  onStageChange: (stage: DemoStage) => void
+  onStageChange: (stage: NikeDemoStage) => void
   paused: boolean
 }) {
   const {
@@ -186,249 +87,36 @@ function HeroDemoController({
     }
 
     const controller = new AbortController()
-    const { signal } = controller
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches
-    const delay = (milliseconds: number) =>
-      sleep(reducedMotion ? Math.min(milliseconds, 80) : milliseconds, signal)
 
-    const run = async () => {
-      try {
-        onStageChange("waiting")
-        await delay(500)
-        onStageChange("typing")
-
-        if (reducedMotion) {
-          onPromptLengthChange(DEMO_PROMPT.length)
-        } else {
-          for (let index = 1; index <= DEMO_PROMPT.length; index += 2) {
-            onPromptLengthChange(Math.min(index, DEMO_PROMPT.length))
-            await delay(22)
-          }
-          onPromptLengthChange(DEMO_PROMPT.length)
-        }
-
-        await delay(320)
-        onStageChange("planning")
-        startGeneration({ attachmentCount: 0, prompt: DEMO_PROMPT })
-        await delay(700)
-
-        onStageChange("building")
-        setActiveTool("create_node")
-        const frameId = await createNode(editor, "hero_demo_frame", {
-          height: 1200,
-          props: {
-            clipsContent: true,
-            fills: solidFill("#f6f0e7"),
-            name: "AI Creative Launch",
-          },
-          type: "FRAME",
-          width: 1080,
-          x: 0,
-          y: 0,
-        })
-        await delay(550)
-
-        await createNode(editor, "hero_demo_background", {
-          height: 1040,
-          parentId: frameId,
-          props: {
-            cornerRadius: 52,
-            fills: solidFill("#1d1d1b"),
-            name: "Poster background",
-          },
-          type: "RECTANGLE",
-          width: 920,
-          x: 80,
-          y: 80,
-        })
-        await delay(520)
-
-        await createNode(editor, "hero_demo_orbit", {
-          height: 330,
-          parentId: frameId,
-          props: {
-            fills: solidFill("#ed6a43"),
-            name: "Coral orbit",
-            opacity: 1,
-          },
-          type: "ELLIPSE",
-          width: 330,
-          x: 650,
-          y: 128,
-        })
-        await delay(480)
-
-        await createNode(editor, "hero_demo_accent", {
-          height: 520,
-          parentId: frameId,
-          props: {
-            cornerRadius: 32,
-            fills: solidFill("#5368f0"),
-            name: "Cobalt accent",
-            rotation: 12,
-          },
-          type: "RECTANGLE",
-          width: 164,
-          x: 744,
-          y: 494,
-        })
-        await delay(520)
-
-        onStageChange("content")
-        setActiveTool("set_text_properties")
-        await createNode(editor, "hero_demo_eyebrow", {
-          height: 42,
-          parentId: frameId,
-          props: {
-            fills: solidFill("#ed6a43"),
-            fontFamily: "Inter",
-            fontSize: 28,
-            fontWeight: 700,
-            letterSpacing: 4,
-            lineHeight: 34,
-            name: "Eyebrow",
-            text: "AI-POWERED CREATIVE STUDIO",
-          },
-          type: "TEXT",
-          width: 620,
-          x: 132,
-          y: 166,
-        })
-        await refreshEditorFonts(editor, frameId)
-        await delay(540)
-
-        await createNode(editor, "hero_demo_headline", {
-          height: 420,
-          parentId: frameId,
-          props: {
-            fills: solidFill("#f8f3eb"),
-            fontFamily: "Inter",
-            fontSize: 132,
-            fontWeight: 800,
-            letterSpacing: -7,
-            lineHeight: 126,
-            name: "Headline",
-            text: "MAKE\nIDEAS\nVISIBLE",
-            textAutoResize: "NONE",
-          },
-          type: "TEXT",
-          width: 740,
-          x: 126,
-          y: 278,
-        })
-        await refreshEditorFonts(editor, frameId)
-        await delay(560)
-
-        await createNode(editor, "hero_demo_caption", {
-          height: 92,
-          parentId: frameId,
-          props: {
-            fills: solidFill("#b6b4ae"),
-            fontFamily: "Inter",
-            fontSize: 28,
-            fontWeight: 500,
-            lineHeight: 40,
-            name: "Supporting copy",
-            text: "From a simple prompt to an editable,\nproduction-ready graphic.",
-            textAutoResize: "NONE",
-          },
-          type: "TEXT",
-          width: 610,
-          x: 130,
-          y: 824,
-        })
-        await refreshEditorFonts(editor, frameId)
-        await delay(520)
-
-        const ctaId = await createNode(editor, "hero_demo_cta", {
-          height: 92,
-          parentId: frameId,
-          props: {
-            cornerRadius: 46,
-            fills: solidFill("#f8f3eb"),
-            name: "Launch badge",
-          },
-          type: "RECTANGLE",
-          width: 362,
-          x: 128,
-          y: 968,
-        })
-        await delay(360)
-
-        await createNode(editor, "hero_demo_cta_text", {
-          height: 36,
-          parentId: frameId,
-          props: {
-            fills: solidFill("#1d1d1b"),
-            fontFamily: "Inter",
-            fontSize: 24,
-            fontWeight: 700,
-            letterSpacing: 1.2,
-            name: "Launch label",
-            text: "LAUNCHING TODAY  →",
-          },
-          type: "TEXT",
-          width: 286,
-          x: 166,
-          y: 997,
-        })
-        await refreshEditorFonts(editor, frameId)
-        await delay(450)
-
-        onStageChange("styling")
-        setActiveTool("batch_update")
-        await mutate(editor, {
-          id: "hero_demo_polish",
-          method: "agent.batch_update",
-          params: {
-            operations: [
-              {
-                id: ctaId,
-                props: {
-                  effects: [
-                    {
-                      color: { a: 0.24, b: 0, g: 0, r: 0 },
-                      offset: { x: 0, y: 12 },
-                      radius: 28,
-                      spread: 0,
-                      type: "DROP_SHADOW",
-                      visible: true,
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        })
-        await delay(700)
-
-        onStageChange("reviewing")
-        setActiveTool("analyze_spacing")
-        await delay(900)
-
-        completeGeneration()
-        editor.select([frameId])
-        editor.zoomToSelection()
-        editor.requestRender()
-        onStageChange("complete")
-      } catch (error) {
-        if (!signal.aborted) {
-          failGeneration(
-            error instanceof Error ? error : new Error("Demo generation failed")
-          )
-        }
+    void runNikeCampaignDemo({
+      completeGeneration,
+      editor,
+      onPlannerItemCountChange,
+      onPromptLengthChange,
+      onStageChange,
+      reducedMotion,
+      setActiveTool,
+      signal: controller.signal,
+      startGeneration,
+    }).catch((error) => {
+      if (!controller.signal.aborted) {
+        console.error("Nike campaign demo failed", error)
+        failGeneration(
+          error instanceof Error ? error : new Error("Nike demo failed.")
+        )
       }
-    }
+    })
 
-    void run()
-    return () => controller.abort()
+    return () => controller.abort("hero-demo-cleanup")
   }, [
     cancelGeneration,
     completeGeneration,
     editor,
     failGeneration,
+    onPlannerItemCountChange,
     onPromptLengthChange,
     onStageChange,
     paused,
@@ -439,22 +127,62 @@ function HeroDemoController({
   return null
 }
 
+function PromptAttachments() {
+  return (
+    <div
+      aria-label="Prompt attachments"
+      className="mt-2.5 grid grid-cols-3 gap-1.5"
+    >
+      {NIKE_DEMO_ASSETS.map((asset, index) => (
+        <div
+          className="min-w-0 rounded-lg border border-editor-border bg-editor-panel p-1"
+          key={asset.src}
+          title={asset.label}
+        >
+          <div className="relative h-10 overflow-hidden rounded-md bg-[#f0efe9]">
+            <Image
+              alt={asset.label}
+              className={`object-contain ${index === 2 ? "p-2" : "p-0.5"}`}
+              fill
+              sizes="72px"
+              src={asset.src}
+              unoptimized={index === 2}
+            />
+          </div>
+          <p className="mt-1 truncate text-[0.48rem] leading-none text-editor-text-muted">
+            {index === 2 ? "Logo" : `Shoe ${index + 1}`}
+          </p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function HeroAgentPanel({
+  plannerItemCount,
+  progressStage,
   promptLength,
   stage,
 }: {
+  plannerItemCount: number
+  progressStage: NikeDemoStage
   promptLength: number
-  stage: DemoStage
+  stage: NikeDemoStage
 }) {
-  const currentIndex = stageIndex(stage)
+  const paused = stage === "paused"
   const running = !["complete", "paused"].includes(stage)
+  const promptVisible = stage !== "waiting" || promptLength > 0
+  const plannerVisible = shouldShowNikePlanner({
+    plannerItemCount,
+    progressStage,
+  })
 
   return (
     <aside
       aria-label="AI design demo"
-      className="relative flex min-h-[31rem] flex-col overflow-hidden rounded-xl border border-white/80 bg-white text-[#1c1c1c] shadow-[0_1px_0_rgba(28,28,28,0.03)] lg:min-h-0"
+      className="relative flex min-h-[31rem] flex-col overflow-hidden rounded-xl border border-editor-border bg-editor-panel text-editor-text shadow-editor-panel lg:min-h-0"
     >
-      <div className="flex h-14 shrink-0 items-center border-b border-[#eceae4] px-4">
+      <div className="flex h-14 shrink-0 items-center border-b border-editor-border px-4">
         <span className="grid size-8 place-items-center">
           <Image
             alt="Claude"
@@ -473,91 +201,116 @@ function HeroAgentPanel({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-        <div className="ml-auto max-w-[92%] rounded-2xl rounded-br-sm bg-[#f5f3ee] px-3.5 py-3 text-[0.72rem] leading-5">
-          {DEMO_PROMPT.slice(0, promptLength)}
-          {stage === "typing" ? (
-            <span className="ml-0.5 inline-block h-3 w-px animate-pulse bg-[#1c1c1c]" />
-          ) : null}
-        </div>
-
-        <div className="rounded-2xl border border-[#eceae4] bg-[#fbfaf7] p-3">
-          <div className="mb-2.5 flex items-center gap-2">
-            {stage === "complete" ? (
-              <Check className="size-3.5 text-emerald-600" />
-            ) : stage === "paused" ? (
-              <CirclePause className="size-3.5 text-[#ed6a43]" />
-            ) : (
-              <LoaderCircle className="size-3.5 animate-spin text-[#ed6a43]" />
-            )}
-            <p className="text-[0.68rem] font-semibold">
-              {stage === "complete"
-                ? "Editable design created"
-                : stage === "paused"
-                  ? "You took control of the canvas"
-                  : "Designing your canvas…"}
+        {promptVisible ? (
+          <div className="ml-auto max-w-[94%] animate-in rounded-2xl rounded-br-sm bg-editor-surface px-3.5 py-3 text-[0.7rem] leading-[1.15rem] duration-300 fade-in slide-in-from-bottom-2">
+            <span>{NIKE_DEMO_PROMPT.slice(0, promptLength)}</span>
+            {stage === "typing" ? (
+              <span className="ml-0.5 inline-block h-3 w-px animate-pulse bg-editor-text" />
+            ) : null}
+            <PromptAttachments />
+          </div>
+        ) : (
+          <div className="grid flex-1 place-items-center">
+            <p className="text-[0.68rem] text-editor-text-muted">
+              Waiting for a creative brief…
             </p>
           </div>
+        )}
 
-          <div className="space-y-1">
-            {ACTIVITIES.map((activity) => {
-              const activityIndex = stageIndex(activity.stage)
-              const complete =
-                stage === "complete" ||
-                (currentIndex >= 0 && currentIndex > activityIndex)
-              const active = stage === activity.stage
-              const ActivityIcon = activity.icon
-
-              return (
-                <div
-                  className={`flex min-h-8 items-center gap-2 rounded-lg px-2 text-[0.65rem] transition-colors ${
-                    active
-                      ? "bg-white text-[#1c1c1c] shadow-[0_1px_3px_rgba(28,28,28,0.06)]"
-                      : "text-[#77746d]"
-                  }`}
-                  key={activity.stage}
-                >
-                  <span
-                    className={`grid size-5 place-items-center rounded-md ${
-                      complete
-                        ? "bg-emerald-50 text-emerald-600"
-                        : active
-                          ? "bg-[#ed6a43]/10 text-[#ed6a43]"
-                          : "bg-[#f1efe9] text-[#8c8982]"
-                    }`}
-                  >
-                    {complete ? (
-                      <Check className="size-3" />
-                    ) : active ? (
-                      <LoaderCircle className="size-3 animate-spin" />
-                    ) : (
-                      <ActivityIcon className="size-3" />
-                    )}
-                  </span>
-                  <span className={active ? "agent-shimmer" : ""}>
-                    {activity.label}
-                  </span>
-                </div>
-              )
-            })}
+        {stage === "submitted" ? (
+          <div className="flex animate-in items-center gap-2 px-1 text-[0.62rem] text-editor-text-muted duration-200 fade-in">
+            <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+            Brief received
           </div>
-        </div>
+        ) : null}
+
+        {plannerVisible ? (
+          <div className="animate-in rounded-2xl border border-editor-border bg-editor-surface p-3 duration-300 fade-in slide-in-from-bottom-3">
+            <div className="mb-2.5 flex items-center gap-2">
+              {stage === "complete" ? (
+                <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              ) : paused ? (
+                <CirclePause className="size-3.5 text-[#ed6a43]" />
+              ) : (
+                <LoaderCircle className="size-3.5 animate-spin text-[#ed6a43]" />
+              )}
+              <p className="text-[0.68rem] font-semibold">
+                {stage === "complete"
+                  ? "Two editable posts created"
+                  : paused
+                    ? "You took control of the canvas"
+                    : "Building your Nike campaign…"}
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              {NIKE_ACTIVITY_DEFINITIONS.slice(0, plannerItemCount).map(
+                (activity) => {
+                  const state = nikeActivityState({
+                    activityStage: activity.stage,
+                    paused,
+                    progressStage,
+                  })
+                  const ActivityIcon =
+                    ACTIVITY_ICONS[activity.stage] ?? Sparkles
+
+                  return (
+                    <div
+                      className={`flex min-h-8 animate-in items-center gap-2 rounded-lg px-2 text-[0.62rem] transition-colors duration-200 fade-in slide-in-from-left-2 ${
+                        state === "active"
+                          ? "bg-editor-panel text-editor-text shadow-editor-panel"
+                          : "text-editor-text-muted"
+                      }`}
+                      key={activity.stage}
+                    >
+                      <span
+                        className={`grid size-5 place-items-center rounded-md ${
+                          state === "complete"
+                            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                            : state === "active"
+                              ? "bg-[#ed6a43]/10 text-[#ed6a43] dark:bg-[#ed6a43]/15 dark:text-[#ff8b66]"
+                              : "bg-editor-control text-editor-text-muted"
+                        }`}
+                      >
+                        {state === "complete" ? (
+                          <Check className="size-3" />
+                        ) : state === "active" ? (
+                          <LoaderCircle className="size-3 animate-spin" />
+                        ) : (
+                          <ActivityIcon className="size-3" />
+                        )}
+                      </span>
+                      <span
+                        className={state === "active" ? "agent-shimmer" : ""}
+                      >
+                        {activity.label}
+                      </span>
+                    </div>
+                  )
+                }
+              )}
+            </div>
+          </div>
+        ) : null}
       </div>
     </aside>
   )
 }
 
 function HeroEditorSession({
+  onPlannerItemCountChange,
   onPromptLengthChange,
   onStageChange,
   paused,
 }: {
+  onPlannerItemCountChange: (count: number) => void
   onPromptLengthChange: (length: number) => void
-  onStageChange: (stage: DemoStage) => void
+  onStageChange: (stage: NikeDemoStage) => void
   paused: boolean
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
-  const [documentTitle, setDocumentTitle] = useState("Social Post")
+  const [documentTitle, setDocumentTitle] = useState("Nike BOGO Campaign")
 
   useLayoutEffect(() => {
     const host = hostRef.current
@@ -571,7 +324,7 @@ function HeroEditorSession({
         width: Math.max(1, bounds.width),
       }
     })
-    setEditorDocumentTitle(nextEditor, "Social Post")
+    setEditorDocumentTitle(nextEditor, "Nike BOGO Campaign")
     setEditor(nextEditor)
   }, [])
 
@@ -598,6 +351,7 @@ function HeroEditorSession({
           >
             <HeroDemoController
               editor={editor}
+              onPlannerItemCountChange={onPlannerItemCountChange}
               onPromptLengthChange={onPromptLengthChange}
               onStageChange={onStageChange}
               paused={paused}
@@ -612,27 +366,41 @@ function HeroEditorSession({
 }
 
 export function HeroDesignerDemo() {
-  const [stage, setStage] = useState<DemoStage>("waiting")
+  const [stage, setStage] = useState<NikeDemoStage>("waiting")
+  const [progressStage, setProgressStage] = useState<NikeDemoStage>("waiting")
   const [promptLength, setPromptLength] = useState(0)
+  const [plannerItemCount, setPlannerItemCount] = useState(0)
   const paused = stage === "paused"
 
-  const handleStageChange = useCallback((nextStage: DemoStage) => {
+  const handleStageChange = useCallback((nextStage: NikeDemoStage) => {
     setStage(nextStage)
+    if (nextStage !== "paused") {
+      setProgressStage(nextStage)
+    }
   }, [])
   const handlePromptLengthChange = useCallback((length: number) => {
     setPromptLength(length)
   }, [])
+  const handlePlannerItemCountChange = useCallback((count: number) => {
+    setPlannerItemCount(count)
+  }, [])
 
   return (
-    <ThemeProvider defaultTheme="light" storageKey="marketing-demo-theme">
+    <ThemeProvider>
       <TooltipProvider>
         <div className="grid min-h-[37.625rem] gap-4 lg:grid-cols-[minmax(0,2.45fr)_minmax(17rem,1fr)]">
           <HeroEditorSession
+            onPlannerItemCountChange={handlePlannerItemCountChange}
             onPromptLengthChange={handlePromptLengthChange}
             onStageChange={handleStageChange}
             paused={paused}
           />
-          <HeroAgentPanel promptLength={promptLength} stage={stage} />
+          <HeroAgentPanel
+            plannerItemCount={plannerItemCount}
+            progressStage={progressStage}
+            promptLength={promptLength}
+            stage={stage}
+          />
         </div>
       </TooltipProvider>
     </ThemeProvider>
