@@ -14,6 +14,7 @@ import {
   runWithMcpRequestContext,
 } from "@/agent/server/mcp-request-context"
 import { enforceMcpRateLimit } from "@/agent/server/mcp-rate-limit"
+import { withMcpCors } from "@/agent/server/mcp-response"
 import { UserPartyKitBridgeCoordinator } from "@/agent/server/partykit-bridge"
 
 export const maxDuration = 30
@@ -24,11 +25,13 @@ const MAX_REQUEST_BYTES = 1_048_576
 function noStore(response: Response) {
   const headers = new Headers(response.headers)
   headers.set("cache-control", "no-store")
-  return new Response(response.body, {
-    headers,
-    status: response.status,
-    statusText: response.statusText,
-  })
+  return withMcpCors(
+    new Response(response.body, {
+      headers,
+      status: response.status,
+      statusText: response.statusText,
+    })
+  )
 }
 
 function clientAddress(request: Request) {
