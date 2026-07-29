@@ -130,4 +130,112 @@ describe("useCloudDocumentPersistence", () => {
     expect(cloudMocks.save).toHaveBeenCalledTimes(2)
     unmount()
   })
+
+  it("honors retry backoff after FIG export fails", async () => {
+    ioMocks.exportFigFile
+      .mockRejectedValueOnce(new Error("Unsupported font substitution"))
+      .mockResolvedValue(Uint8Array.of(1, 2, 3))
+    cloudMocks.save.mockResolvedValue(committed(1))
+    const editor = createEditor()
+    const { result, unmount } = renderHook(() =>
+      useCloudDocumentPersistence({
+        credential,
+        documentId: "27522e3c-ec20-4238-a30e-91da3ef7c856",
+        documentTitle: "Cloud design",
+        dualWriteLegacy: false,
+        editor,
+        initialRevision: 0,
+        onLeaseLost: vi.fn(),
+        roomId: "cbf31dd1-1cec-49e5-a8a8-e96bc1e0ac73",
+      })
+    )
+
+    act(() => editor.createShape("TEXT", 0, 0, 120, 40))
+    await advance(1_500)
+    expect(ioMocks.exportFigFile).toHaveBeenCalledTimes(1)
+    expect(cloudMocks.save).not.toHaveBeenCalled()
+    expect(result.current.saveState).toBe("error")
+
+    await advance(999)
+    expect(ioMocks.exportFigFile).toHaveBeenCalledTimes(1)
+    await advance(1)
+    expect(ioMocks.exportFigFile).toHaveBeenCalledTimes(2)
+    expect(cloudMocks.save).toHaveBeenCalledTimes(1)
+    expect(result.current.saveState).toBe("saved")
+    unmount()
+  })
+
+  it("restarts the save debounce after a failed upload and new edit", async () => {
+    cloudMocks.save
+      .mockRejectedValueOnce(new Error("Upload failed"))
+      .mockResolvedValueOnce(committed(1))
+    const editor = createEditor()
+    const { unmount } = renderHook(() =>
+      useCloudDocumentPersistence({
+        credential,
+        documentId: "27522e3c-ec20-4238-a30e-91da3ef7c856",
+        documentTitle: "Cloud design",
+        dualWriteLegacy: false,
+        editor,
+        initialRevision: 0,
+        onLeaseLost: vi.fn(),
+        roomId: "cbf31dd1-1cec-49e5-a8a8-e96bc1e0ac73",
+      })
+    )
+
+    act(() => editor.createShape("RECTANGLE", 0, 0, 20, 20))
+    await advance(1_500)
+    expect(cloudMocks.save).toHaveBeenCalledTimes(1)
+
+    act(() => editor.createShape("ELLIPSE", 10, 10, 20, 20))
+    await advance(999)
+    expect(cloudMocks.save).toHaveBeenCalledTimes(1)
+    await advance(501)
+    expect(cloudMocks.save).toHaveBeenCalledTimes(2)
+    unmount()
+  })
+
+  it("keeps backoff when another flush is waiting on a failed upload", async () => {
+    let rejectFirst: ((reason: Error) => void) | null = null
+    cloudMocks.save
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectFirst = reject
+          })
+      )
+      .mockResolvedValueOnce(committed(1))
+    const editor = createEditor()
+    const { unmount } = renderHook(() =>
+      useCloudDocumentPersistence({
+        credential,
+        documentId: "27522e3c-ec20-4238-a30e-91da3ef7c856",
+        documentTitle: "Cloud design",
+        dualWriteLegacy: false,
+        editor,
+        initialRevision: 0,
+        onLeaseLost: vi.fn(),
+        roomId: "cbf31dd1-1cec-49e5-a8a8-e96bc1e0ac73",
+      })
+    )
+
+    act(() => editor.createShape("RECTANGLE", 0, 0, 20, 20))
+    await advance(1_500)
+    expect(cloudMocks.save).toHaveBeenCalledTimes(1)
+
+    act(() => editor.createShape("ELLIPSE", 10, 10, 20, 20))
+    await advance(1_500)
+    await act(async () => {
+      rejectFirst?.(new Error("Upload failed"))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(cloudMocks.save).toHaveBeenCalledTimes(1)
+
+    await advance(999)
+    expect(cloudMocks.save).toHaveBeenCalledTimes(1)
+    await advance(1)
+    expect(cloudMocks.save).toHaveBeenCalledTimes(2)
+    unmount()
+  })
 })

@@ -172,6 +172,28 @@ diff --git a/dist/text/fonts.js b/dist/text/fonts.js
 +		const packageRoot = dirname(fileURLToPath(packageJsonUrl));
 +		const buf = await readFile(resolve(packageRoot, `assets${url}`));
  		return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+diff --git a/dist/text/opentype.js b/dist/text/opentype.js
+--- a/dist/text/opentype.js
++++ b/dist/text/opentype.js
+@@ -40,10 +40,17 @@ function fontHasGlyphSync(family, style, char) {
+ 	if (!font) return false;
+ 	return font.charToGlyphIndex(char) !== 0;
+ }
++function glyphsForOutlineExport(font, text) {
++	try {
++		return font.stringToGlyphs(text);
++	} catch {
++		return Array.from(text, (char) => font.charToGlyph(char));
++	}
++}
+ function getGlyphOutlineMetricsSync(family, style, text, fontSize) {
+ 	const font = getParsedFont(family, style);
+ 	if (!font) return null;
+-	const glyphs = font.stringToGlyphs(text);
++	const glyphs = glyphsForOutlineExport(font, text);
+ 	let x = 0;
+ 	const scale = fontSize / font.unitsPerEm;
+ 	return glyphs.map((glyph) => {
 diff --git a/dist/text/editor.d.ts b/dist/text/editor.d.ts
 --- a/dist/text/editor.d.ts
 +++ b/dist/text/editor.d.ts
