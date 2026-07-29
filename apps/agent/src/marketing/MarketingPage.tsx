@@ -22,6 +22,7 @@ import { Text } from "@workspace/ui/components/text"
 
 import { HeroDesignerDemo } from "./HeroDesignerDemo"
 import { MarketingFaq } from "./MarketingFaq"
+import { MarketingFeaturesBento } from "./MarketingFeaturesBento"
 import { MarketingHeader } from "./MarketingHeader"
 
 const HOW_IT_WORKS = [
@@ -180,14 +181,12 @@ export function MarketingPage({
           </MarketingContainer>
         </section>
 
-        <section className="border-b border-marketing-hairline py-20 sm:py-28">
+        <section
+          className="scroll-mt-20 border-b border-marketing-hairline py-20 sm:py-28"
+          id="features"
+        >
           <MarketingContainer>
-            <p className="mx-auto max-w-5xl text-center font-marketing text-[clamp(2rem,5vw,4.75rem)] leading-[1.05] font-semibold tracking-[-0.05em]">
-              From idea to publish-ready graphic—
-              <span className="text-muted-foreground">
-                without starting from a blank canvas.
-              </span>
-            </p>
+            <MarketingFeaturesBento />
           </MarketingContainer>
         </section>
 

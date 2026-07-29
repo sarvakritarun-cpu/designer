@@ -20,7 +20,9 @@ export function solidStroke(r: number, g: number, b: number, a = 1): Stroke {
 }
 
 export function cssColor(color: Color) {
+  const alpha = Number.isFinite(color.a) ? color.a : 1
+
   return `rgba(${Math.round(color.r * 255)}, ${Math.round(
     color.g * 255
-  )}, ${Math.round(color.b * 255)}, ${color.a})`
+  )}, ${Math.round(color.b * 255)}, ${alpha})`
 }

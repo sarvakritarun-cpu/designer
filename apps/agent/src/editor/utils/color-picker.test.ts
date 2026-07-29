@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import type { Color } from "@open-pencil/core/scene-graph"
+
 import {
   colorChannels,
   colorFromChannels,
@@ -16,6 +18,17 @@ describe("color picker conversions", () => {
       b: 0,
       g: 0.5,
       r: 0,
+    })
+  })
+
+  it("treats legacy colors without alpha as opaque", () => {
+    expect(
+      normalizeColor({ b: 67 / 255, g: 106 / 255, r: 237 / 255 } as Color)
+    ).toEqual({
+      a: 1,
+      b: 67 / 255,
+      g: 106 / 255,
+      r: 237 / 255,
     })
   })
 

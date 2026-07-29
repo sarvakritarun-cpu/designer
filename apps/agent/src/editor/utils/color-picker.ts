@@ -25,7 +25,7 @@ export function clamp(value: number, min: number, max: number) {
 
 export function normalizeColor(color: Color): Color {
   return {
-    a: clamp(color.a, 0, 1),
+    a: clamp(color.a ?? 1, 0, 1),
     b: clamp(color.b, 0, 1),
     g: clamp(color.g, 0, 1),
     r: clamp(color.r, 0, 1),

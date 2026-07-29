@@ -156,7 +156,7 @@ export function EditorInspector({
         <aside
           className={
             compactEmbedded
-              ? "absolute top-14 left-2 z-20 flex w-[18.5rem] origin-top-left scale-[0.58] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
+              ? "absolute top-14 left-2 z-20 flex w-[18.5rem] [zoom:0.58] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
               : "fixed top-20 left-4 z-20 flex max-h-[calc(100dvh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
           }
           data-testid="editor-inspector"
@@ -227,7 +227,7 @@ export function EditorInspector({
                 opacityPercent={opacityPercent}
               />
               <TypographySection />
-              <FillSection />
+              <FillSection popupScale={compactEmbedded ? 0.58 : 1} />
               <StrokeSection />
               <ExportSection />
             </Accordion>
