@@ -11,18 +11,19 @@ export function MarketingHeader({
       <div className="flex h-[4.5rem] w-full items-center justify-between px-[1.125rem]">
         <Link
           aria-label="Sarvakrit Designer home"
-          className="grid size-9 place-items-center overflow-hidden rounded-full bg-black transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:outline-none"
+          className="flex items-center gap-2.5 rounded-full border border-transparent py-1 pr-3 pl-1 font-marketing text-sm font-medium transition-colors hover:border-marketing-hairline hover:bg-card focus-visible:border-foreground/25 focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:outline-none"
           href="/"
         >
           <Image
             alt=""
             aria-hidden="true"
-            className="size-full"
-            height={36}
+            className="size-8 rounded-full"
+            height={32}
             priority
             src="/logo.png"
-            width={36}
+            width={32}
           />
+          Sarvakrit Designer
         </Link>
 
         <Link

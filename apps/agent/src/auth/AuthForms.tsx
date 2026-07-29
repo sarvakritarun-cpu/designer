@@ -23,6 +23,7 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -31,6 +32,29 @@ import { authClient } from "@/lib/auth-client"
 
 type MessageTone = "neutral" | "error" | "success"
 
+function AuthFormMotion({ children }: { children: ReactNode }) {
+  const reduceMotion = useReducedMotion()
+
+  return (
+    <motion.div
+      animate={{ opacity: 1, y: 0 }}
+      className="space-y-5"
+      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+      layout={!reduceMotion}
+      transition={{
+        duration: 0.3,
+        ease: [0.22, 1, 0.36, 1],
+        layout: {
+          duration: 0.32,
+          ease: [0.22, 1, 0.36, 1],
+        },
+      }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
 function FormMessage({
   message,
   tone = "neutral",
@@ -38,26 +62,41 @@ function FormMessage({
   message: string | null
   tone?: MessageTone
 }) {
-  if (!message) return null
-
+  const reduceMotion = useReducedMotion()
   const MessageIcon =
     tone === "error" ? CircleAlert : tone === "success" ? CheckCircle2 : Info
 
   return (
-    <div
-      aria-live={tone === "error" ? "assertive" : "polite"}
-      className={`flex items-start gap-2 rounded-editor-control border px-3 py-2.5 text-ui-control leading-5 ${
-        tone === "error"
-          ? "border-destructive/25 bg-destructive/8 text-destructive"
-          : tone === "success"
-            ? "border-agent-export/25 bg-agent-export/8 text-agent-export"
-            : "border-editor-border bg-editor-surface text-editor-text-muted"
-      }`}
-      role={tone === "error" ? "alert" : "status"}
-    >
-      <MessageIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-      <span>{message}</span>
-    </div>
+    <AnimatePresence initial={false}>
+      {message ? (
+        <motion.div
+          animate={{ height: "auto", opacity: 1, y: 0 }}
+          aria-live={tone === "error" ? "assertive" : "polite"}
+          className={`flex items-start gap-2 overflow-hidden rounded-editor-control border px-3 py-2.5 text-ui-control leading-5 ${
+            tone === "error"
+              ? "border-destructive/25 bg-destructive/8 text-destructive"
+              : tone === "success"
+                ? "border-agent-export/25 bg-agent-export/8 text-agent-export"
+                : "border-editor-border bg-editor-surface text-editor-text-muted"
+          }`}
+          exit={
+            reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0, y: -4 }
+          }
+          initial={reduceMotion ? false : { height: 0, opacity: 0, y: -4 }}
+          role={tone === "error" ? "alert" : "status"}
+          transition={{
+            duration: reduceMotion ? 0 : 0.22,
+            ease: "easeOut",
+          }}
+        >
+          <MessageIcon
+            className="mt-0.5 size-3.5 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{message}</span>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   )
 }
 
@@ -115,6 +154,7 @@ function PasswordField({
   ...props
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false)
+  const reduceMotion = useReducedMotion()
 
   return (
     <div className="space-y-1.5">
@@ -138,17 +178,38 @@ function PasswordField({
           id={id}
           type={visible ? "text" : "password"}
         />
-        <Button
+        <button
           aria-label={`${visible ? "Hide" : "Show"} ${revealLabel}`}
           aria-pressed={visible}
-          className="absolute top-1/2 right-1.5 -translate-y-1/2"
+          className="absolute inset-y-px right-px grid w-9 place-items-center rounded-editor-control text-editor-text-muted transition-colors hover:bg-editor-control-hover hover:text-editor-text focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-editor-focus/30 focus-visible:outline-none"
           onClick={() => setVisible((current) => !current)}
-          size="icon-sm"
           type="button"
-          variant="ghost"
         >
-          {visible ? <EyeOff /> : <Eye />}
-        </Button>
+          <AnimatePresence initial={false} mode="wait">
+            <motion.span
+              animate={{ opacity: 1, rotate: 0, scale: 1 }}
+              className="grid size-4 place-items-center"
+              exit={
+                reduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, rotate: 10, scale: 0.72 }
+              }
+              initial={
+                reduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, rotate: -10, scale: 0.72 }
+              }
+              key={visible ? "visible" : "hidden"}
+              transition={{ duration: reduceMotion ? 0 : 0.16 }}
+            >
+              {visible ? (
+                <EyeOff className="size-4" />
+              ) : (
+                <Eye className="size-4" />
+              )}
+            </motion.span>
+          </AnimatePresence>
+        </button>
       </div>
     </div>
   )
@@ -251,8 +312,18 @@ function AuthCompletion({
   body: string
   title: string
 }) {
+  const reduceMotion = useReducedMotion()
+
   return (
-    <div className="rounded-editor-panel border border-editor-border bg-editor-surface p-5 text-center">
+    <motion.div
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      className="rounded-editor-panel border border-editor-border bg-editor-surface p-5 text-center"
+      initial={reduceMotion ? false : { opacity: 0, scale: 0.98, y: 8 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.3,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+    >
       <span className="mx-auto grid size-11 place-items-center rounded-full bg-agent-export/10 text-agent-export">
         <Check className="size-5" aria-hidden="true" />
       </span>
@@ -271,7 +342,7 @@ function AuthCompletion({
       >
         {actionLabel}
       </Link>
-    </div>
+    </motion.div>
   )
 }
 
@@ -338,7 +409,7 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
   }
 
   return (
-    <div className="space-y-5">
+    <AuthFormMotion>
       <GoogleButton
         disabled={pending || !googleEnabled}
         onClick={() => void handleGoogleSignIn()}
@@ -388,7 +459,7 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
           Create an account
         </Link>
       </p>
-    </div>
+    </AuthFormMotion>
   )
 }
 
@@ -452,7 +523,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
   }
 
   return (
-    <div className="space-y-5">
+    <AuthFormMotion>
       <GoogleButton
         disabled={pending || !googleEnabled}
         onClick={() => void handleGoogleSignIn()}
@@ -505,7 +576,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
           Sign in
         </Link>
       </p>
-    </div>
+    </AuthFormMotion>
   )
 }
 
@@ -545,7 +616,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <div className="space-y-5">
+    <AuthFormMotion>
       <form className="space-y-4" onSubmit={handleSubmit}>
         <AuthField
           autoComplete="email"
@@ -567,7 +638,7 @@ export function ForgotPasswordForm() {
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         Back to sign in
       </Link>
-    </div>
+    </AuthFormMotion>
   )
 }
 
@@ -620,7 +691,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   }
 
   return (
-    <div className="space-y-5">
+    <AuthFormMotion>
       <form className="space-y-4" onSubmit={handleSubmit}>
         <PasswordField
           autoComplete="new-password"
@@ -655,7 +726,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         Back to sign in
       </Link>
-    </div>
+    </AuthFormMotion>
   )
 }
 
