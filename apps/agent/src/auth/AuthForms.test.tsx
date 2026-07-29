@@ -51,6 +51,10 @@ vi.mock("@/lib/auth-client", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  Object.defineProperty(window, "scrollTo", {
+    configurable: true,
+    value: vi.fn(),
+  })
 })
 
 afterEach(cleanup)
@@ -71,6 +75,7 @@ describe("auth form presentation", () => {
     )
 
     const card = screen.getByTestId("auth-card")
+    expect(card.getAttribute("data-motion-panel")).toBe("true")
     expect(card.className).toContain("border-editor-border")
     expect(card.className).toContain("bg-editor-panel")
     expect(card.className).toContain("shadow-editor-panel")
@@ -87,7 +92,11 @@ describe("auth form presentation", () => {
     const password = screen.getByLabelText("Password")
     expect(password.getAttribute("type")).toBe("password")
 
-    fireEvent.click(screen.getByRole("button", { name: "Show password" }))
+    const revealButton = screen.getByRole("button", { name: "Show password" })
+    expect(revealButton.className).toContain("inset-y-px")
+    expect(revealButton.className).not.toContain("translate-y")
+
+    fireEvent.click(revealButton)
     expect(password.getAttribute("type")).toBe("text")
 
     fireEvent.click(screen.getByRole("button", { name: "Hide password" }))
