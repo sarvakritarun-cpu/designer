@@ -12,9 +12,18 @@ export interface RestoredEditorState {
   viewport: StoredViewport
 }
 
+export type EditorViewportSize = {
+  height: number
+  width: number
+}
+
 export function createAppEditor(
   graph?: SceneGraph,
-  restoredState?: RestoredEditorState
+  restoredState?: RestoredEditorState,
+  getViewportSize: () => EditorViewportSize = () => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  })
 ) {
   const pages = graph?.getPages() ?? []
   const firstPageId = pages[0]?.id
@@ -40,10 +49,7 @@ export function createAppEditor(
   return createEditor({
     graph,
     state,
-    getViewportSize: () => ({
-      width: window.innerWidth,
-      height: window.innerHeight,
-    }),
+    getViewportSize,
   })
 }
 

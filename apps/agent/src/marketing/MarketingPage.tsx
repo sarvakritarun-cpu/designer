@@ -20,8 +20,7 @@ import { GRAPHIC_DESIGN_FORMAT_PRESETS } from "@workspace/agent-contracts"
 import { buttonVariants } from "@workspace/ui/components/button"
 import { Text } from "@workspace/ui/components/text"
 
-import { ThemeProvider } from "@/components/theme-provider"
-
+import { HeroDesignerDemo } from "./HeroDesignerDemo"
 import { MarketingFaq } from "./MarketingFaq"
 import { MarketingHeader } from "./MarketingHeader"
 
@@ -97,101 +96,6 @@ function SectionEyebrow({ children }: { children: React.ReactNode }) {
   )
 }
 
-function ProductPreview() {
-  return (
-    <div className="relative overflow-hidden rounded-3xl border border-editor-border bg-editor-canvas p-2 shadow-editor-panel sm:p-3">
-      <div className="flex h-10 items-center gap-2 rounded-t-2xl border-b border-editor-border bg-editor-panel px-3 text-editor-text">
-        <span className="size-2.5 rounded-full bg-editor-window-close" />
-        <span className="size-2.5 rounded-full bg-editor-window-minimize" />
-        <span className="size-2.5 rounded-full bg-editor-window-maximize" />
-        <span className="ml-2 font-marketing text-xs font-medium text-editor-text-muted">
-          YouTube launch thumbnail
-        </span>
-        <span className="ml-auto rounded-full bg-agent-create/10 px-2 py-1 font-marketing text-[0.65rem] font-semibold text-agent-create">
-          Editable
-        </span>
-      </div>
-      <div className="grid min-h-[27rem] gap-2 bg-editor-canvas p-2 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="flex min-h-0 items-center justify-center overflow-hidden rounded-2xl bg-editor-surface p-5">
-          <div className="group relative aspect-video w-full max-w-3xl overflow-hidden rounded-xl border border-editor-border bg-editor-panel shadow-editor-panel">
-            <Image
-              alt="Japan travel photograph used in an editable YouTube thumbnail"
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-              fill
-              loading="lazy"
-              quality={65}
-              sizes="(min-width: 1024px) 65vw, 92vw"
-              src="/media/work/oliver-castle.webp"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/95 via-primary/55 to-transparent" />
-            <div className="absolute inset-y-0 left-0 flex w-[62%] flex-col justify-center p-[7%] text-primary-foreground">
-              <span className="mb-3 w-fit rounded-full bg-agent-create px-3 py-1 font-marketing text-[clamp(0.55rem,1.2vw,0.8rem)] font-bold tracking-[0.14em] uppercase">
-                Travel secrets
-              </span>
-              <span className="font-marketing text-[clamp(1.5rem,4.5vw,4.25rem)] leading-[0.9] font-extrabold tracking-[-0.06em]">
-                JAPAN&apos;S
-                <br />
-                HIDDEN GEM
-              </span>
-              <span className="mt-4 font-marketing text-[clamp(0.6rem,1.3vw,1rem)] font-semibold text-primary-foreground/78">
-                The place every photographer misses
-              </span>
-            </div>
-            <div className="absolute right-[5%] bottom-[7%] rounded-full border border-primary-foreground/25 bg-primary/70 px-3 py-1.5 font-marketing text-[clamp(0.55rem,1vw,0.75rem)] font-bold text-primary-foreground backdrop-blur">
-              1280 × 720
-            </div>
-          </div>
-        </div>
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-editor-border bg-editor-panel text-editor-text">
-          <div className="flex h-11 items-center gap-2 border-b border-editor-border px-4">
-            <Sparkles className="size-4 text-agent-create" />
-            <span className="font-marketing text-xs font-semibold">
-              Designer AI
-            </span>
-            <span className="ml-auto size-2 rounded-full bg-agent-export" />
-          </div>
-          <div className="flex flex-1 flex-col gap-3 p-4">
-            <div className="ml-auto max-w-[88%] rounded-xl rounded-br-sm bg-editor-control-active px-3 py-2 font-marketing text-xs leading-5">
-              Create a bold YouTube thumbnail about hidden places in Japan.
-            </div>
-            <div className="space-y-2 rounded-xl border border-editor-border bg-editor-surface p-3">
-              <div className="flex items-center gap-2 font-marketing text-xs font-medium">
-                <Check className="size-3.5 text-agent-export" />
-                Built 1280 × 720 canvas
-              </div>
-              <div className="flex items-center gap-2 font-marketing text-xs text-editor-text-muted">
-                <Type className="size-3.5" />
-                Added editable headline
-              </div>
-              <div className="flex items-center gap-2 font-marketing text-xs text-editor-text-muted">
-                <ImageIcon className="size-3.5" />
-                Placed focal image
-              </div>
-              <div className="flex items-center gap-2 font-marketing text-xs text-editor-text-muted">
-                <Layers3 className="size-3.5" />
-                Reviewed visual hierarchy
-              </div>
-            </div>
-            <div className="mt-auto rounded-xl border border-editor-border bg-editor-control p-3">
-              <p className="font-marketing text-xs text-editor-text-muted">
-                Describe a change…
-              </p>
-              <div className="mt-5 flex items-center justify-between">
-                <span className="rounded-full bg-editor-panel px-2 py-1 font-marketing text-[0.65rem] text-editor-text-muted">
-                  YouTube
-                </span>
-                <span className="grid size-7 place-items-center rounded-full bg-editor-text text-editor-panel">
-                  <ArrowRight className="size-3.5" />
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function FeatureSection({
   body,
   capabilities,
@@ -255,51 +159,23 @@ export function MarketingPage({
       >
         Skip to content
       </a>
-      <ThemeProvider>
-        <MarketingHeader isAuthenticated={isAuthenticated} />
-      </ThemeProvider>
+      <MarketingHeader isAuthenticated={isAuthenticated} />
       <main id="main-content">
         <section
           className="relative overflow-hidden border-b border-marketing-hairline"
           id="product"
         >
-          <MarketingContainer className="relative pt-20 pb-16 sm:pt-28 lg:pt-36">
-            <div className="mx-auto max-w-5xl text-center">
-              <Text as="h1" variant="display" className="text-balance">
-                Create scroll-stopping graphics from a simple prompt.
-              </Text>
-              <Text
-                className="mx-auto mt-7 max-w-2xl leading-8 text-balance"
-                tone="muted"
-                variant="body-large"
-              >
-                Design YouTube thumbnails, social posts, stories, and ads with
-                AI—then refine every element on an editable canvas.
-              </Text>
-              <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  className={buttonVariants({ size: "marketing-pill" })}
-                  href="/design"
-                >
-                  {isAuthenticated ? "Open Designer" : "Start designing"}
-                  <ArrowRight data-icon="inline-end" />
-                </Link>
-                <Link
-                  className={buttonVariants({
-                    size: "marketing-pill",
-                    variant: "outline",
-                  })}
-                  href="#how-it-works"
-                >
-                  See how it works
-                </Link>
-              </div>
-              <p className="mt-5 font-marketing text-xs text-muted-foreground">
-                Four production-ready formats. Every result stays editable.
+          <MarketingContainer className="relative max-w-[73.125rem] pt-[6.35rem] pb-10 sm:pt-[6.4rem] sm:pb-11">
+            <div className="mx-auto text-center">
+              <p className="mx-auto flex h-[3.4rem] w-fit min-w-[15.75rem] items-center justify-center rounded-full border border-foreground px-8 font-marketing text-[clamp(1.3rem,2.35vw,1.9rem)] leading-none font-semibold tracking-[-0.025em]">
+                AI-Powered
               </p>
+              <h1 className="mt-5 font-marketing text-[clamp(3.25rem,5vw,4rem)] leading-none font-bold tracking-[-0.055em] text-foreground">
+                Graphic Design
+              </h1>
             </div>
-            <div className="mt-16 lg:mt-20">
-              <ProductPreview />
+            <div className="mt-[3.45rem]">
+              <HeroDesignerDemo />
             </div>
           </MarketingContainer>
         </section>

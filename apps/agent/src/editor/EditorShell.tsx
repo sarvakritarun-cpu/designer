@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, type ReactNode } from "react"
 import type { Editor } from "@workspace/open-pencil-react"
 import { useTheme } from "@/components/theme-provider"
 
@@ -31,28 +31,56 @@ function EditorThemeSync({ editor }: { editor: Editor }) {
 }
 
 export function EditorShell({
+  children,
+  density = "default",
   documentTitle,
   editor,
+  mode = "fullscreen",
   onDocumentTitleCommit,
 }: {
+  children?: ReactNode
+  density?: "compact" | "default"
   documentTitle: string
   editor: Editor
+  mode?: "embedded" | "fullscreen"
   onDocumentTitleCommit: (title: string) => void
 }) {
+  const embedded = mode === "embedded"
+  const compact = density === "compact"
+
   return (
     <AIGenerationProvider editor={editor}>
-      <div className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
+      <div
+        className={
+          embedded
+            ? "relative size-full overflow-hidden bg-editor-canvas text-editor-text"
+            : "relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text"
+        }
+        data-editor-density={density}
+        data-editor-mode={mode}
+      >
         <EditorThemeSync editor={editor} />
-        <div className="pointer-events-none absolute inset-x-0 top-4 z-30 px-3">
-          <div className="pointer-events-auto mx-auto flex w-fit">
+        <div
+          className={`pointer-events-none absolute inset-x-0 z-30 px-3 ${
+            embedded ? "top-2" : "top-4"
+          }`}
+        >
+          <div
+            className={`pointer-events-auto mx-auto flex w-fit ${
+              compact ? "origin-top scale-[0.62]" : ""
+            }`}
+          >
             <EditorToolbar editor={editor} />
           </div>
         </div>
         <EditorCanvas />
         <EditorInspector
+          density={density}
           documentTitle={documentTitle}
+          mode={mode}
           onDocumentTitleCommit={onDocumentTitleCommit}
         />
+        {children}
       </div>
     </AIGenerationProvider>
   )

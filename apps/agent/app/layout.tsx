@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
+import Script from "next/script"
 
 import "@workspace/ui/globals.css"
 
@@ -102,10 +103,14 @@ const themeInitScript = `
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
-      <body className={marketingFont.variable}>{children}</body>
+      <body className={marketingFont.variable}>
+        {children}
+        <Script
+          dangerouslySetInnerHTML={{ __html: themeInitScript }}
+          id="theme-initializer"
+          strategy="beforeInteractive"
+        />
+      </body>
     </html>
   )
 }

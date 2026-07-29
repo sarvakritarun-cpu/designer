@@ -66,7 +66,9 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    jwt(),
+    jwt({
+      disableSettingJwtHeader: true,
+    }),
     oauthProvider({
       accessTokenExpiresIn: 60 * 60,
       allowDynamicClientRegistration: true,
