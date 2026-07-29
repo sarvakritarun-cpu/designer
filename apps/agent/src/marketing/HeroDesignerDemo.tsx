@@ -106,6 +106,7 @@ function solidFill(hex: string) {
   return [
     {
       color: {
+        a: 1,
         b: (value & 0xff) / 255,
         g: ((value >> 8) & 0xff) / 255,
         r: ((value >> 16) & 0xff) / 255,

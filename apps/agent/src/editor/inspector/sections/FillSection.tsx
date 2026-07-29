@@ -392,6 +392,7 @@ function FillRow({
   onDragStart,
   onDrop,
   onRemove,
+  popupScale,
   total,
 }: {
   actions: PropertyListActions
@@ -402,6 +403,7 @@ function FillRow({
   onDragStart: (index: number, event: DragEvent<HTMLButtonElement>) => void
   onDrop: (index: number) => void
   onRemove: (index: number) => void
+  popupScale: number
   total: number
 }) {
   const editable = isEditableFill(fill)
@@ -495,7 +497,7 @@ function FillRow({
             >
               <SelectValue>{fillTypeLabel(fill)}</SelectValue>
             </SelectTrigger>
-            <SelectContent align="start">
+            <SelectContent align="start" popupScale={popupScale}>
               {FILL_TYPES.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
@@ -560,7 +562,7 @@ function FillRow({
   )
 }
 
-export function FillSection() {
+export function FillSection({ popupScale = 1 }: { popupScale?: number }) {
   const panelMessages = usePanelMessages()
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const fillIdentity = useRef<{ ids: string[]; ownerId: string | null }>({
@@ -656,6 +658,7 @@ export function FillSection() {
                     fillIdentity.current.ids.splice(removeIndex, 1)
                     actions.remove(removeIndex)
                   }}
+                  popupScale={popupScale}
                   total={fills.length}
                 />
               ))}
