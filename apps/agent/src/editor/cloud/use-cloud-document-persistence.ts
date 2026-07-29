@@ -58,6 +58,7 @@ export function useCloudDocumentPersistence(input: {
   const changeRef = useRef(0)
   const savedChangeRef = useRef(0)
   const dirtyRef = useRef(false)
+  const saveFailedRef = useRef(false)
   const inFlightRef = useRef<Promise<void> | null>(null)
   const enabledRef = useRef(true)
   const lastSaveAtRef = useRef(0)
@@ -95,7 +96,9 @@ export function useCloudDocumentPersistence(input: {
     }
     if (inFlightRef.current) {
       await inFlightRef.current
-      if (dirtyRef.current && enabledRef.current) await flushRef.current()
+      if (dirtyRef.current && enabledRef.current && !saveFailedRef.current) {
+        await flushRef.current()
+      }
       return
     }
 
@@ -161,11 +164,13 @@ export function useCloudDocumentPersistence(input: {
         revisionRef.current = result.revision
         lastSaveAtRef.current = Date.now()
         retryCountRef.current = 0
+        saveFailedRef.current = false
         savedChangeRef.current = targetChange
         dirtyRef.current = changeRef.current !== targetChange
         setSaveState(dirtyRef.current ? "saving" : "saved")
       } catch (error) {
         dirtyRef.current = true
+        saveFailedRef.current = true
         if (
           error instanceof CloudDocumentError &&
           (error.code === "LEASE_LOST" || error.code === "REVISION_CONFLICT")
@@ -185,6 +190,7 @@ export function useCloudDocumentPersistence(input: {
         retryCountRef.current += 1
         retryTimerRef.current = window.setTimeout(() => {
           retryTimerRef.current = null
+          saveFailedRef.current = false
           void flushRef.current()
         }, RETRY_DELAYS_MS[retryIndex])
       }
@@ -196,7 +202,8 @@ export function useCloudDocumentPersistence(input: {
     if (
       enabledRef.current &&
       dirtyRef.current &&
-      savedChangeRef.current < changeRef.current
+      savedChangeRef.current < changeRef.current &&
+      !saveFailedRef.current
     ) {
       await flushRef.current()
     }
@@ -210,8 +217,13 @@ export function useCloudDocumentPersistence(input: {
     if (!enabledRef.current || !input.credential) return
     changeRef.current += 1
     dirtyRef.current = true
+    saveFailedRef.current = false
     retryCountRef.current = 0
     setSaveState(navigator.onLine ? "saving" : "offline")
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current)
     }
