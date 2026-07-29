@@ -5,12 +5,17 @@ import { AuthShell } from "@/auth/AuthShell"
 import { OAuthConsentForm } from "@/auth/OAuthConsentForm"
 import { oauthClient } from "@/db/auth-schema"
 import { db } from "@/db/client"
+import { getAuthBaseUrl } from "@/lib/auth-env"
 import { requirePageAuth } from "@/lib/auth-server"
 
 export const metadata: Metadata = {
   title: "Authorize MCP client | Sarvakrit Designer",
   robots: { follow: false, index: false },
 }
+
+const authorizationIssuer = new URL("/api/auth", getAuthBaseUrl())
+  .toString()
+  .replace(/\/$/, "")
 
 function requestedScopes(value: string | string[] | undefined) {
   const raw = Array.isArray(value) ? value.join(" ") : (value ?? "")
@@ -54,7 +59,7 @@ export default async function OAuthConsentPage({
       subtitle={`${client.name?.trim() || "An MCP application"} wants to connect to your account.`}
       title="Allow design access?"
     >
-      <OAuthConsentForm scopes={scopes} />
+      <OAuthConsentForm issuer={authorizationIssuer} scopes={scopes} />
     </AuthShell>
   )
 }

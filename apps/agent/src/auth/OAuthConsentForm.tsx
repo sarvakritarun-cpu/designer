@@ -6,7 +6,22 @@ import { Button } from "@workspace/ui/components/button"
 
 import { authClient } from "@/lib/auth-client"
 
-export function OAuthConsentForm({ scopes }: { scopes: readonly string[] }) {
+export function authorizationRedirectWithIssuer(
+  redirectUrl: string,
+  issuer: string
+) {
+  const url = new URL(redirectUrl)
+  url.searchParams.set("iss", issuer)
+  return url.toString()
+}
+
+export function OAuthConsentForm({
+  issuer,
+  scopes,
+}: {
+  issuer: string
+  scopes: readonly string[]
+}) {
   const [pending, setPending] = useState<"allow" | "deny" | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -24,7 +39,9 @@ export function OAuthConsentForm({ scopes }: { scopes: readonly string[] }) {
     }
     const redirectUrl = result.data?.url
     if (redirectUrl) {
-      window.location.assign(redirectUrl)
+      window.location.assign(
+        authorizationRedirectWithIssuer(redirectUrl, issuer)
+      )
       return
     }
     setError("The authorization server did not return a redirect.")
