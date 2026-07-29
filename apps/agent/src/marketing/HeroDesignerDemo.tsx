@@ -330,7 +330,7 @@ function HeroEditorSession({
 
   return (
     <div
-      className="relative min-h-[31rem] overflow-hidden rounded-xl border border-white/80 bg-editor-canvas shadow-[0_1px_0_rgba(28,28,28,0.03)] lg:min-h-0"
+      className="relative min-h-[31rem] overflow-hidden rounded-xl border border-editor-border bg-editor-canvas shadow-[0_1px_0_rgba(28,28,28,0.03)] lg:min-h-0"
       data-testid="hero-editor-demo"
       onKeyDownCapture={() => onStageChange("paused")}
       onPointerDownCapture={() => onStageChange("paused")}
