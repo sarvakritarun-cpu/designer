@@ -118,10 +118,14 @@ function EditableDocumentTitle({
 }
 
 export function EditorInspector({
+  density = "default",
   documentTitle,
+  mode = "fullscreen",
   onDocumentTitleCommit,
 }: {
+  density?: "compact" | "default"
   documentTitle: string
+  mode?: "embedded" | "fullscreen"
   onDocumentTitleCommit: (value: string) => void
 }) {
   const selection = useSelectionState()
@@ -134,6 +138,7 @@ export function EditorInspector({
   const backCommand = getCommand("selection.sendToBack")
   const undoCommand = getCommand("edit.undo")
   const redoCommand = getCommand("edit.redo")
+  const compactEmbedded = mode === "embedded" && density === "compact"
 
   if (selection.selectedCount === 0) {
     return null
@@ -149,8 +154,17 @@ export function EditorInspector({
         visibilityState,
       }) => (
         <aside
-          className="fixed top-20 left-4 z-20 flex max-h-[calc(100dvh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
+          className={
+            compactEmbedded
+              ? "absolute top-14 left-2 z-20 flex w-[18.5rem] origin-top-left scale-[0.58] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
+              : "fixed top-20 left-4 z-20 flex max-h-[calc(100dvh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
+          }
           data-testid="editor-inspector"
+          style={
+            compactEmbedded
+              ? { maxHeight: "calc((100% - 4rem) / 0.58)" }
+              : undefined
+          }
         >
           <div className="flex h-12 shrink-0 items-center gap-3 border-b border-editor-border px-4">
             <div className="min-w-0 flex-1">
