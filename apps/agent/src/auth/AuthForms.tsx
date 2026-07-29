@@ -1,40 +1,281 @@
 "use client"
 
-import { useMemo, useState, type FormEvent } from "react"
+import {
+  useMemo,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+} from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { LogIn, Mail, RotateCcw } from "lucide-react"
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  Eye,
+  EyeOff,
+  Info,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react"
 
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 
 import { authClient } from "@/lib/auth-client"
+
+type MessageTone = "neutral" | "error" | "success"
 
 function FormMessage({
   message,
   tone = "neutral",
 }: {
   message: string | null
-  tone?: "neutral" | "error" | "success"
+  tone?: MessageTone
 }) {
   if (!message) return null
 
+  const MessageIcon =
+    tone === "error" ? CircleAlert : tone === "success" ? CheckCircle2 : Info
+
   return (
-    <p
-      className={
+    <div
+      aria-live={tone === "error" ? "assertive" : "polite"}
+      className={`flex items-start gap-2 rounded-editor-control border px-3 py-2.5 text-ui-control leading-5 ${
         tone === "error"
-          ? "text-ui-control leading-5 text-destructive"
+          ? "border-destructive/25 bg-destructive/8 text-destructive"
           : tone === "success"
-            ? "text-ui-control leading-5 text-primary"
-            : "text-ui-control leading-5 text-editor-text-muted"
-      }
+            ? "border-agent-export/25 bg-agent-export/8 text-agent-export"
+            : "border-editor-border bg-editor-surface text-editor-text-muted"
+      }`}
+      role={tone === "error" ? "alert" : "status"}
     >
-      {message}
-    </p>
+      <MessageIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span>{message}</span>
+    </div>
   )
 }
 
-function callbackPath(value: string | null) {
+type AuthFieldProps = Omit<ComponentProps<typeof Input>, "id"> & {
+  icon: LucideIcon
+  id: string
+  label: string
+  labelAction?: ReactNode
+}
+
+function AuthField({
+  className = "",
+  icon: Icon,
+  id,
+  label,
+  labelAction,
+  ...props
+}: AuthFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex min-h-4 items-center justify-between gap-3">
+        <label
+          className="text-ui-control font-medium text-editor-text"
+          htmlFor={id}
+        >
+          {label}
+        </label>
+        {labelAction}
+      </div>
+      <div className="relative">
+        <Icon
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-editor-text-muted"
+        />
+        <Input
+          className={`h-10 pr-3 pl-9 placeholder:text-editor-text-muted/75 ${className}`}
+          id={id}
+          {...props}
+        />
+      </div>
+    </div>
+  )
+}
+
+type PasswordFieldProps = Omit<AuthFieldProps, "icon" | "type"> & {
+  revealLabel?: string
+}
+
+function PasswordField({
+  className = "",
+  id,
+  label,
+  labelAction,
+  revealLabel = "password",
+  ...props
+}: PasswordFieldProps) {
+  const [visible, setVisible] = useState(false)
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex min-h-4 items-center justify-between gap-3">
+        <label
+          className="text-ui-control font-medium text-editor-text"
+          htmlFor={id}
+        >
+          {label}
+        </label>
+        {labelAction}
+      </div>
+      <div className="relative">
+        <LockKeyhole
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-editor-text-muted"
+        />
+        <Input
+          {...props}
+          className={`h-10 pr-10 pl-9 placeholder:text-editor-text-muted/75 ${className}`}
+          id={id}
+          type={visible ? "text" : "password"}
+        />
+        <Button
+          aria-label={`${visible ? "Hide" : "Show"} ${revealLabel}`}
+          aria-pressed={visible}
+          className="absolute top-1/2 right-1.5 -translate-y-1/2"
+          onClick={() => setVisible((current) => !current)}
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path
+        d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.92h5.38a4.6 4.6 0 0 1-2 3.02v2.54h3.24c1.9-1.74 2.98-4.31 2.98-7.4Z"
+        fill="#4285F4"
+      />
+      <path
+        d="M12 22c2.7 0 4.97-.9 6.62-2.42l-3.24-2.53c-.9.6-2.05.96-3.38.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.61A10 10 0 0 0 12 22Z"
+        fill="#34A853"
+      />
+      <path
+        d="M6.39 13.88a6.02 6.02 0 0 1 0-3.76V7.51H3.04a10 10 0 0 0 0 8.98l3.35-2.61Z"
+        fill="#FBBC05"
+      />
+      <path
+        d="M12 5.99c1.47 0 2.79.5 3.83 1.5l2.87-2.87A9.62 9.62 0 0 0 12 2a10 10 0 0 0-8.96 5.51l3.35 2.61C7.18 7.75 9.39 5.99 12 5.99Z"
+        fill="#EA4335"
+      />
+    </svg>
+  )
+}
+
+function FormDivider() {
+  return (
+    <div className="flex items-center gap-3" role="separator">
+      <span className="h-px flex-1 bg-editor-border" />
+      <span className="text-ui-meta text-editor-text-muted">or</span>
+      <span className="h-px flex-1 bg-editor-border" />
+    </div>
+  )
+}
+
+function SubmitButton({
+  children,
+  disabled = false,
+  pending,
+}: {
+  children: ReactNode
+  disabled?: boolean
+  pending: boolean
+}) {
+  return (
+    <Button
+      aria-busy={pending}
+      className="w-full"
+      disabled={pending || disabled}
+      size="lg"
+      type="submit"
+    >
+      {pending ? (
+        <LoaderCircle
+          aria-hidden="true"
+          className="animate-spin"
+          data-icon="inline-start"
+        />
+      ) : null}
+      {children}
+    </Button>
+  )
+}
+
+function GoogleButton({
+  children,
+  disabled,
+  onClick,
+}: {
+  children: ReactNode
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      className="w-full"
+      disabled={disabled}
+      onClick={onClick}
+      size="lg"
+      type="button"
+      variant="secondary"
+    >
+      <GoogleMark />
+      {children}
+    </Button>
+  )
+}
+
+function AuthCompletion({
+  actionHref,
+  actionLabel,
+  body,
+  title,
+}: {
+  actionHref: string
+  actionLabel: string
+  body: string
+  title: string
+}) {
+  return (
+    <div className="rounded-editor-panel border border-editor-border bg-editor-surface p-5 text-center">
+      <span className="mx-auto grid size-11 place-items-center rounded-full bg-agent-export/10 text-agent-export">
+        <Check className="size-5" aria-hidden="true" />
+      </span>
+      <h2 className="mt-4 text-ui-title font-semibold text-editor-text">
+        {title}
+      </h2>
+      <p className="mx-auto mt-2 max-w-xs text-ui-control leading-5 text-editor-text-muted">
+        {body}
+      </p>
+      <Link
+        className={buttonVariants({
+          className: "mt-5 w-full",
+          size: "lg",
+        })}
+        href={actionHref}
+      >
+        {actionLabel}
+      </Link>
+    </div>
+  )
+}
+
+export function callbackPath(value: string | null) {
   if (!value?.startsWith("/")) return "/design"
   if (value.startsWith("//")) return "/design"
   return value
@@ -97,49 +338,56 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
   }
 
   return (
-    <div className="space-y-4">
-      <form className="space-y-3" onSubmit={handleEmailSignIn}>
-        <Input
+    <div className="space-y-5">
+      <GoogleButton
+        disabled={pending || !googleEnabled}
+        onClick={() => void handleGoogleSignIn()}
+      >
+        Continue with Google
+      </GoogleButton>
+      <FormDivider />
+      <form className="space-y-4" onSubmit={handleEmailSignIn}>
+        <AuthField
           autoComplete="email"
+          icon={Mail}
+          id="sign-in-email"
+          label="Email"
           name="email"
-          placeholder="Email"
+          placeholder="you@example.com"
           required
           type="email"
         />
-        <Input
+        <PasswordField
           autoComplete="current-password"
+          id="sign-in-password"
+          label="Password"
+          labelAction={
+            <Link
+              className="text-ui-meta text-editor-text-muted hover:text-editor-text"
+              href="/forgot-password"
+            >
+              Forgot password?
+            </Link>
+          }
           name="password"
-          placeholder="Password"
+          placeholder="Enter your password"
           required
-          type="password"
         />
-        <Button className="w-full" disabled={pending} type="submit">
-          <LogIn data-icon="inline-start" />
-          Sign in
-        </Button>
+        <SubmitButton pending={pending}>Sign in</SubmitButton>
       </form>
-      <Button
-        className="w-full"
-        disabled={pending || !googleEnabled}
-        onClick={handleGoogleSignIn}
-        type="button"
-        variant="outline"
-      >
-        <Mail data-icon="inline-start" />
-        Sign in with Google
-      </Button>
       <FormMessage message={message} tone={messageTone} />
-      {!googleEnabled && (
+      {!googleEnabled ? (
         <FormMessage message="Google sign-in is not configured for this environment." />
-      )}
-      <div className="flex items-center justify-between text-ui-control text-editor-text-muted">
-        <Link className="hover:text-editor-text" href="/sign-up">
-          Create account
+      ) : null}
+      <p className="text-center text-ui-control text-editor-text-muted">
+        New to Sarvakrit?{" "}
+        <Link
+          className="font-medium text-editor-text hover:underline"
+          href="/sign-up"
+        >
+          Create an account
         </Link>
-        <Link className="hover:text-editor-text" href="/forgot-password">
-          Forgot password?
-        </Link>
-      </div>
+      </p>
     </div>
   )
 }
@@ -148,6 +396,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [message, setMessage] = useState<string | null>(null)
   const [tone, setTone] = useState<"error" | "success">("success")
   const [pending, setPending] = useState(false)
+  const [complete, setComplete] = useState(false)
 
   async function handleEmailSignUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -173,8 +422,7 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
       return
     }
 
-    setTone("success")
-    setMessage("Check your email to verify your account.")
+    setComplete(true)
   }
 
   async function handleGoogleSignIn() {
@@ -192,52 +440,68 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
     }
   }
 
+  if (complete) {
+    return (
+      <AuthCompletion
+        actionHref="/sign-in"
+        actionLabel="Return to sign in"
+        body="We sent a verification link to your email address. Open it to activate your account."
+        title="Check your inbox"
+      />
+    )
+  }
+
   return (
-    <div className="space-y-4">
-      <form className="space-y-3" onSubmit={handleEmailSignUp}>
-        <Input
+    <div className="space-y-5">
+      <GoogleButton
+        disabled={pending || !googleEnabled}
+        onClick={() => void handleGoogleSignIn()}
+      >
+        Continue with Google
+      </GoogleButton>
+      <FormDivider />
+      <form className="space-y-4" onSubmit={handleEmailSignUp}>
+        <AuthField
           autoComplete="name"
+          icon={UserRound}
+          id="sign-up-name"
+          label="Name"
           name="name"
-          placeholder="Name"
+          placeholder="Your name"
           required
           type="text"
         />
-        <Input
+        <AuthField
           autoComplete="email"
+          icon={Mail}
+          id="sign-up-email"
+          label="Email"
           name="email"
-          placeholder="Email"
+          placeholder="you@example.com"
           required
           type="email"
         />
-        <Input
+        <PasswordField
           autoComplete="new-password"
+          id="sign-up-password"
+          label="Password"
           minLength={8}
           name="password"
-          placeholder="Password"
+          placeholder="At least 8 characters"
           required
-          type="password"
         />
-        <Button className="w-full" disabled={pending} type="submit">
-          Create account
-        </Button>
+        <SubmitButton pending={pending}>Create account</SubmitButton>
       </form>
-      <Button
-        className="w-full"
-        disabled={pending || !googleEnabled}
-        onClick={handleGoogleSignIn}
-        type="button"
-        variant="outline"
-      >
-        <Mail data-icon="inline-start" />
-        Continue with Google
-      </Button>
       <FormMessage message={message} tone={tone} />
-      {!googleEnabled && (
+      {!googleEnabled ? (
         <FormMessage message="Google sign-in is not configured for this environment." />
-      )}
-      <p className="text-ui-control text-editor-text-muted">
+      ) : null}
+      <p className="text-center text-ui-control text-editor-text-muted">
         Already have an account?{" "}
-        <Link className="text-editor-text hover:underline" href="/sign-in">
+        <Link
+          className="font-medium text-editor-text hover:underline"
+          href="/sign-in"
+        >
           Sign in
         </Link>
       </p>
@@ -247,8 +511,8 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
 
 export function ForgotPasswordForm() {
   const [message, setMessage] = useState<string | null>(null)
-  const [tone, setTone] = useState<"error" | "success">("success")
   const [pending, setPending] = useState(false)
+  const [complete, setComplete] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -262,45 +526,57 @@ export function ForgotPasswordForm() {
     setPending(false)
 
     if (result.error) {
-      setTone("error")
       setMessage(result.error.message ?? "Could not send reset instructions.")
       return
     }
 
-    setTone("success")
-    setMessage("If that email exists, reset instructions are on the way.")
+    setComplete(true)
+  }
+
+  if (complete) {
+    return (
+      <AuthCompletion
+        actionHref="/sign-in"
+        actionLabel="Return to sign in"
+        body="If an account exists for that address, reset instructions are on the way."
+        title="Check your inbox"
+      />
+    )
   }
 
   return (
-    <form className="space-y-3" onSubmit={handleSubmit}>
-      <Input
-        autoComplete="email"
-        name="email"
-        placeholder="Email"
-        required
-        type="email"
-      />
-      <Button className="w-full" disabled={pending} type="submit">
-        <RotateCcw data-icon="inline-start" />
-        Send reset link
-      </Button>
-      <FormMessage message={message} tone={tone} />
+    <div className="space-y-5">
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <AuthField
+          autoComplete="email"
+          icon={Mail}
+          id="forgot-password-email"
+          label="Email"
+          name="email"
+          placeholder="you@example.com"
+          required
+          type="email"
+        />
+        <SubmitButton pending={pending}>Send reset link</SubmitButton>
+      </form>
+      <FormMessage message={message} tone="error" />
       <Link
-        className="block text-ui-control text-editor-text-muted hover:text-editor-text"
+        className="flex items-center justify-center gap-1.5 text-ui-control font-medium text-editor-text-muted hover:text-editor-text"
         href="/sign-in"
       >
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
         Back to sign in
       </Link>
-    </form>
+    </div>
   )
 }
 
 export function ResetPasswordForm({ token }: { token: string | null }) {
-  const router = useRouter()
   const [message, setMessage] = useState<string | null>(
     token ? null : "This reset link is missing a token."
   )
   const [pending, setPending] = useState(false)
+  const [complete, setComplete] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -310,6 +586,14 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
     setMessage(null)
     const form = new FormData(event.currentTarget)
     const password = String(form.get("password") ?? "")
+    const confirmation = String(form.get("passwordConfirmation") ?? "")
+
+    if (password !== confirmation) {
+      setPending(false)
+      setMessage("Passwords do not match.")
+      return
+    }
+
     const result = await authClient.resetPassword({
       newPassword: password,
       token,
@@ -321,24 +605,67 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       return
     }
 
-    router.push("/sign-in")
+    setComplete(true)
+  }
+
+  if (complete) {
+    return (
+      <AuthCompletion
+        actionHref="/sign-in"
+        actionLabel="Sign in with new password"
+        body="Your password has been updated. You can now use it to access your design workspace."
+        title="Password updated"
+      />
+    )
   }
 
   return (
-    <form className="space-y-3" onSubmit={handleSubmit}>
-      <Input
-        autoComplete="new-password"
-        disabled={!token}
-        minLength={8}
-        name="password"
-        placeholder="New password"
-        required
-        type="password"
-      />
-      <Button className="w-full" disabled={pending || !token} type="submit">
-        Reset password
-      </Button>
+    <div className="space-y-5">
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <PasswordField
+          autoComplete="new-password"
+          disabled={!token}
+          id="reset-password"
+          label="New password"
+          minLength={8}
+          name="password"
+          placeholder="At least 8 characters"
+          required
+        />
+        <PasswordField
+          autoComplete="new-password"
+          disabled={!token}
+          id="reset-password-confirmation"
+          label="Confirm new password"
+          minLength={8}
+          name="passwordConfirmation"
+          placeholder="Enter it again"
+          required
+          revealLabel="password confirmation"
+        />
+        <SubmitButton disabled={!token} pending={pending}>
+          Reset password
+        </SubmitButton>
+      </form>
       <FormMessage message={message} tone="error" />
-    </form>
+      <Link
+        className="flex items-center justify-center gap-1.5 text-ui-control font-medium text-editor-text-muted hover:text-editor-text"
+        href="/sign-in"
+      >
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        Back to sign in
+      </Link>
+    </div>
+  )
+}
+
+export function VerifyEmailStatus() {
+  return (
+    <AuthCompletion
+      actionHref="/sign-in"
+      actionLabel="Return to sign in"
+      body="Open the verification link we sent to your inbox, then return here to sign in."
+      title="Verification email sent"
+    />
   )
 }
