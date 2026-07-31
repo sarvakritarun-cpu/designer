@@ -67,6 +67,17 @@ export function getAuthTrustedOrigins(env: AuthEnv = process.env) {
   ]
 }
 
+export function getBetterAuthAdminUserIds(env: AuthEnv = process.env) {
+  return [
+    ...new Set(
+      (readTrimmed("BETTER_AUTH_ADMIN_USER_IDS", env) ?? "")
+        .split(",")
+        .map((userId) => userId.trim())
+        .filter(Boolean)
+    ),
+  ]
+}
+
 export function isGoogleAuthConfigured(env: AuthEnv = process.env) {
   return Boolean(
     readTrimmed("GOOGLE_CLIENT_ID", env) &&

@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter"
 import { oauthProvider } from "@better-auth/oauth-provider"
 import { nextCookies } from "better-auth/next-js"
-import { jwt } from "better-auth/plugins"
+import { admin, jwt } from "better-auth/plugins"
 
 import { db } from "@/db/client"
 import { schema } from "@/db/auth-schema"
@@ -12,10 +12,12 @@ import {
   getAuthBaseUrl,
   getAuthSecret,
   getAuthTrustedOrigins,
+  getBetterAuthAdminUserIds,
   getGoogleClientId,
   getGoogleClientSecret,
   getMcpPublicUrl,
 } from "./auth-env"
+import { adminAccessControl, adminRoles } from "./auth-admin-access"
 import { authEmailHtml, sendAuthEmail } from "./auth-email"
 
 assertProductionAuthEnv()
@@ -33,6 +35,15 @@ export const auth = betterAuth({
     transaction: true,
   }),
   emailAndPassword: {
+    customSyntheticUser: ({ additionalFields, coreFields, id }) => ({
+      ...coreFields,
+      role: "user",
+      banned: false,
+      banReason: null,
+      banExpires: null,
+      ...additionalFields,
+      id,
+    }),
     enabled: true,
     requireEmailVerification: true,
     revokeSessionsOnPasswordReset: true,
@@ -66,6 +77,12 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    admin({
+      ac: adminAccessControl,
+      adminUserIds: getBetterAuthAdminUserIds(),
+      defaultRole: "user",
+      roles: adminRoles,
+    }),
     jwt({
       disableSettingJwtHeader: true,
     }),
