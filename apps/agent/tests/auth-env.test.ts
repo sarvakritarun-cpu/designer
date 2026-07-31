@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   getAuthBaseUrl,
   getAuthTrustedOrigins,
+  getBetterAuthAdminUserIds,
   getMissingProductionAuthEnv,
   isGoogleAuthConfigured,
 } from "../src/lib/auth-env"
@@ -77,5 +78,14 @@ describe("auth environment", () => {
         GOOGLE_CLIENT_SECRET: "secret",
       })
     ).toBe(true)
+  })
+
+  it("normalizes temporary Better Auth admin user IDs", () => {
+    expect(
+      getBetterAuthAdminUserIds({
+        BETTER_AUTH_ADMIN_USER_IDS: " user-1, user-2,user-1, , ",
+      })
+    ).toEqual(["user-1", "user-2"])
+    expect(getBetterAuthAdminUserIds({})).toEqual([])
   })
 })
