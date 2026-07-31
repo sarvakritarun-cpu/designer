@@ -213,6 +213,61 @@ export const rateLimit = pgTable("rateLimit", {
   lastRequest: bigint("lastRequest", { mode: "number" }).notNull(),
 })
 
+export const adminImpersonationAudit = pgTable(
+  "admin_impersonation_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    adminUserId: text("admin_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    adminUserEmail: text("admin_user_email").notNull(),
+    targetUserId: text("target_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    targetUserEmail: text("target_user_email").notNull(),
+    reason: text("reason").notNull(),
+    status: text("status").notNull().default("attempted"),
+    impersonationSessionId: text("impersonation_session_id"),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    failureMessage: text("failure_message"),
+    createdAt: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+    startedAt: timestamp("started_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    stoppedAt: timestamp("stopped_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    updatedAt: timestamp("updated_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("admin_impersonation_audit_admin_created_idx").on(
+      table.adminUserId,
+      table.createdAt
+    ),
+    index("admin_impersonation_audit_target_created_idx").on(
+      table.targetUserId,
+      table.createdAt
+    ),
+    index("admin_impersonation_audit_session_idx").on(
+      table.impersonationSessionId
+    ),
+    index("admin_impersonation_audit_status_idx").on(table.status),
+  ]
+)
+
 export const designerBridgeProfile = pgTable(
   "designer_bridge_profile",
   {
@@ -509,6 +564,12 @@ export const designerAsset = pgTable(
 )
 
 export const userRelations = relations(user, ({ many }) => ({
+  adminImpersonationAudits: many(adminImpersonationAudit, {
+    relationName: "adminImpersonationAudits",
+  }),
+  adminImpersonationTargets: many(adminImpersonationAudit, {
+    relationName: "adminImpersonationTargets",
+  }),
   accounts: many(account),
   assets: many(designerAsset),
   documents: many(designerDocument),
@@ -518,6 +579,22 @@ export const userRelations = relations(user, ({ many }) => ({
   oauthRefreshTokens: many(oauthRefreshToken),
   sessions: many(session),
 }))
+
+export const adminImpersonationAuditRelations = relations(
+  adminImpersonationAudit,
+  ({ one }) => ({
+    adminUser: one(user, {
+      fields: [adminImpersonationAudit.adminUserId],
+      references: [user.id],
+      relationName: "adminImpersonationAudits",
+    }),
+    targetUser: one(user, {
+      fields: [adminImpersonationAudit.targetUserId],
+      references: [user.id],
+      relationName: "adminImpersonationTargets",
+    }),
+  })
+)
 
 export const sessionRelations = relations(session, ({ many, one }) => ({
   oauthAccessTokens: many(oauthAccessToken),

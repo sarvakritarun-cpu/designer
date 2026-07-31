@@ -7,6 +7,9 @@ vi.mock("./AdminUserControls", () => ({
   AdminBanControl: ({ userName }: { userName: string }) => (
     <button type="button">Actions for {userName}</button>
   ),
+  AdminImpersonateControl: ({ userName }: { userName: string }) => (
+    <button type="button">Impersonate {userName}</button>
+  ),
   AdminRoleControl: ({ role }: { role: string }) => <span>{role}</span>,
 }))
 

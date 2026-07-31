@@ -4,7 +4,7 @@ import { defaultStatements } from "better-auth/plugins/admin/access"
 export const adminAccessControl = createAccessControl(defaultStatements)
 
 export const adminRole = adminAccessControl.newRole({
-  user: ["list", "get", "set-role", "ban"],
+  user: ["list", "get", "set-role", "ban", "impersonate"],
   session: [],
 })
 
