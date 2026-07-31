@@ -5,13 +5,15 @@ import { adminRole, userRole } from "./auth-admin-access"
 describe("admin access control", () => {
   it("grants only the v1 user-management permissions", () => {
     expect(
-      adminRole.authorize({ user: ["list", "get", "set-role", "ban"] }).success
+      adminRole.authorize({
+        user: ["list", "get", "set-role", "ban", "impersonate"],
+      }).success
     ).toBe(true)
 
     for (const permission of [
       "create",
       "delete",
-      "impersonate",
+      "impersonate-admins",
       "set-password",
       "update",
     ] as const) {

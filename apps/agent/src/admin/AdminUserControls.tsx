@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { useActionState, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import {
   Check,
@@ -8,6 +8,7 @@ import {
   Search,
   ShieldOff,
   ShieldX,
+  UserRoundCheck,
   X,
 } from "lucide-react"
 import { Button } from "@workspace/ui/components/button"
@@ -281,6 +282,142 @@ export function AdminBanControl({
                 : banned
                   ? "Unban user"
                   : "Ban user"}
+            </Button>
+          </SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+export function AdminImpersonateControl({
+  currentAdminId,
+  role,
+  userId,
+  userName,
+}: {
+  currentAdminId: string
+  role: "admin" | "user"
+  userId: string
+  userName: string
+}) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState("")
+  const [error, setError] = useState("")
+  const [pending, setPending] = useState(false)
+  const unavailableReason =
+    currentAdminId === userId
+      ? "You cannot impersonate your own account"
+      : role === "admin"
+        ? "Administrators cannot be impersonated"
+        : ""
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmedReason = reason.trim()
+    if (!trimmedReason) {
+      setError("A reason is required.")
+      return
+    }
+
+    setPending(true)
+    setError("")
+    try {
+      const response = await fetch("/api/admin/impersonation/start", {
+        body: JSON.stringify({ reason: trimmedReason, userId }),
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      })
+      const result = (await response.json().catch(() => null)) as {
+        error?: { message?: string }
+        redirectTo?: string
+      } | null
+
+      if (!response.ok) {
+        throw new Error(
+          result?.error?.message ?? "Unable to impersonate this user."
+        )
+      }
+
+      setOpen(false)
+      router.push(result?.redirectTo ?? "/design")
+      router.refresh()
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Unable to impersonate this user."
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) {
+          setError("")
+          setReason("")
+        }
+      }}
+    >
+      <Button
+        aria-label={`Impersonate ${userName}`}
+        disabled={Boolean(unavailableReason)}
+        onClick={() => setOpen(true)}
+        size="icon-sm"
+        title={unavailableReason || undefined}
+        variant="ghost"
+      >
+        <UserRoundCheck />
+      </Button>
+      <SheetContent className="sm:max-w-md" side="right">
+        <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
+          <SheetHeader>
+            <div className="mb-2 grid size-9 place-items-center rounded-editor-control bg-editor-control text-editor-text">
+              <UserRoundCheck className="size-4" />
+            </div>
+            <SheetTitle>Impersonate user</SheetTitle>
+            <SheetDescription>
+              You will be signed in as {userName}. This action is audited.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="space-y-2 px-6">
+            <Label htmlFor={`impersonation-reason-${userId}`}>Reason</Label>
+            <textarea
+              className="min-h-28 w-full resize-y rounded-editor-control border border-editor-border bg-editor-control px-2.5 py-2 text-ui-control text-editor-text outline-none placeholder:text-editor-text-muted focus-visible:border-editor-focus focus-visible:ring-1 focus-visible:ring-editor-focus/25"
+              id={`impersonation-reason-${userId}`}
+              maxLength={1000}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Support request, debugging context, or incident reference"
+              required
+              value={reason}
+            />
+          </div>
+          {error ? (
+            <p
+              className="mx-6 mt-3 text-ui-control text-destructive"
+              role="alert"
+            >
+              {error}
+            </p>
+          ) : null}
+          <SheetFooter className="mt-auto flex-row justify-end">
+            <Button
+              disabled={pending}
+              onClick={() => setOpen(false)}
+              type="button"
+              variant="ghost"
+            >
+              Cancel
+            </Button>
+            <Button disabled={pending} type="submit">
+              {pending ? "Starting..." : "Start impersonation"}
             </Button>
           </SheetFooter>
         </form>

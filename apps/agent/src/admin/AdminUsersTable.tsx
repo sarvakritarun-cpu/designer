@@ -19,7 +19,11 @@ import {
 
 import type { AdminUsersQuery } from "./users-query"
 import { ADMIN_USERS_PAGE_SIZE, adminUsersHref } from "./users-query"
-import { AdminBanControl, AdminRoleControl } from "./AdminUserControls"
+import {
+  AdminBanControl,
+  AdminImpersonateControl,
+  AdminRoleControl,
+} from "./AdminUserControls"
 
 export type AdminUserRow = {
   banReason: string | null
@@ -117,12 +121,20 @@ export function AdminUsersTable({
                     {dateFormatter.format(new Date(user.createdAt))}
                   </TableCell>
                   <TableCell className="text-right">
-                    <AdminBanControl
-                      banned={user.banned}
-                      currentAdminId={currentAdminId}
-                      userId={user.id}
-                      userName={displayName}
-                    />
+                    <div className="flex justify-end gap-1">
+                      <AdminImpersonateControl
+                        currentAdminId={currentAdminId}
+                        role={user.role}
+                        userId={user.id}
+                        userName={displayName}
+                      />
+                      <AdminBanControl
+                        banned={user.banned}
+                        currentAdminId={currentAdminId}
+                        userId={user.id}
+                        userName={displayName}
+                      />
+                    </div>
                   </TableCell>
                 </TableRow>
               )

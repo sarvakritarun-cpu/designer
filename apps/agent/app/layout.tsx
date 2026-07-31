@@ -4,6 +4,7 @@ import localFont from "next/font/local"
 import Script from "next/script"
 
 import "@workspace/ui/globals.css"
+import { ImpersonationBanner } from "@/admin/ImpersonationBanner"
 
 const marketingFont = localFont({
   display: "swap",
@@ -102,10 +103,15 @@ const themeInitScript = `
 })();
 `
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode
+}) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={marketingFont.variable}>
+        <ImpersonationBanner />
         {children}
         <Script
           dangerouslySetInnerHTML={{ __html: themeInitScript }}
