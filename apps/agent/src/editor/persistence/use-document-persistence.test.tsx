@@ -121,6 +121,28 @@ describe("useDocumentPersistence", () => {
     unmount()
   })
 
+  it("requests a browser confirmation while work remains unsaved", () => {
+    const editor = createEditor()
+    const store = storeWithSave()
+    const { unmount } = renderHook(() =>
+      useDocumentPersistence({
+        editor,
+        store,
+        initialDirty: false,
+        preservePrevious: false,
+      })
+    )
+
+    act(() => {
+      editor.createShape("RECTANGLE", 0, 0, 40, 40)
+    })
+    const event = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
+    unmount()
+  })
+
   it("retries transient save failures without requiring another edit", async () => {
     const save = vi
       .fn<() => Promise<void>>()
