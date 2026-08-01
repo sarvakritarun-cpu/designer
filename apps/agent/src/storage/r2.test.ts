@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   buildR2UploadCommandInput,
   buildR2UploadHeaders,
+  getDocumentCodecContentType,
   getAssetStorageMode,
   getDocumentStorageMode,
   getDocumentVersionObjectKey,
@@ -10,6 +11,7 @@ import {
   getR2AssetQuarantineKey,
   getR2AssetThumbnailKey,
   hexSha256ToBase64,
+  nativeDocumentWritesEnabled,
   readR2Configuration,
 } from "./r2"
 
@@ -18,6 +20,50 @@ describe("R2 storage configuration", () => {
     const env = { NODE_ENV: "production" } as NodeJS.ProcessEnv
     expect(getDocumentStorageMode(env)).toBe("indexeddb")
     expect(getAssetStorageMode(env)).toBe("vercel")
+    expect(nativeDocumentWritesEnabled(env)).toBe(true)
+    expect(
+      nativeDocumentWritesEnabled({
+        NATIVE_DOCUMENT_WRITES_ENABLED: "0",
+        NODE_ENV: "test",
+      } as NodeJS.ProcessEnv)
+    ).toBe(false)
+  })
+
+  it("gates native writes deterministically by user and document", () => {
+    const env = {
+      NATIVE_DOCUMENT_WRITES_ENABLED: "1",
+      NATIVE_DOCUMENT_WRITES_ROLLOUT_PERCENT: "35",
+      NODE_ENV: "test",
+    } as NodeJS.ProcessEnv
+    const first = nativeDocumentWritesEnabled(env, "user-1:document-1")
+    expect(nativeDocumentWritesEnabled(env, "user-1:document-1")).toBe(first)
+    expect(
+      nativeDocumentWritesEnabled(
+        {
+          NATIVE_DOCUMENT_WRITES_ROLLOUT_PERCENT: "0",
+          NODE_ENV: "test",
+        } as NodeJS.ProcessEnv,
+        "user-1:document-1"
+      )
+    ).toBe(false)
+    expect(
+      nativeDocumentWritesEnabled(
+        {
+          NATIVE_DOCUMENT_WRITES_ROLLOUT_PERCENT: "100",
+          NODE_ENV: "test",
+        } as NodeJS.ProcessEnv,
+        "user-1:document-1"
+      )
+    ).toBe(true)
+    expect(() =>
+      nativeDocumentWritesEnabled(
+        {
+          NATIVE_DOCUMENT_WRITES_ROLLOUT_PERCENT: "101",
+          NODE_ENV: "test",
+        } as NodeJS.ProcessEnv,
+        "user-1:document-1"
+      )
+    ).toThrow("between 0 and 100")
   })
 
   it("rejects incomplete credentials", () => {
@@ -32,6 +78,17 @@ describe("R2 storage configuration", () => {
   it("derives immutable owner-scoped keys", () => {
     expect(getDocumentVersionObjectKey("user/a", "doc", "version")).toBe(
       "users/user%2Fa/documents/doc/versions/version.fig"
+    )
+    expect(
+      getDocumentVersionObjectKey(
+        "user/a",
+        "doc",
+        "version",
+        "open-pencil-native-v1"
+      )
+    ).toBe("users/user%2Fa/documents/doc/versions/version.opd")
+    expect(getDocumentCodecContentType("open-pencil-native-v1")).toBe(
+      "application/vnd.sarvakrit.designer+opds"
     )
     expect(getR2AssetQuarantineKey("user", "asset")).toBe(
       "users/user/assets/asset/quarantine/source"

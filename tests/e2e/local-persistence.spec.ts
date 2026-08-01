@@ -22,7 +22,7 @@ async function waitForEditor(page: Page) {
 
 async function currentSavedAt(page: Page) {
   return page.evaluate(async () => {
-    const request = indexedDB.open("designer-editor", 1)
+    const request = indexedDB.open("designer-editor")
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
@@ -59,7 +59,31 @@ test("restores document content, active page, and viewport after refresh", async
     if (!editor) throw new Error("Editor unavailable")
 
     const firstId = editor.createShape("RECTANGLE", 120, 130, 240, 160)
-    editor.updateNode(firstId, { name: "Persisted card" })
+    editor.updateNode(firstId, {
+      blendMode: "MULTIPLY",
+      flipX: true,
+      horizontalConstraint: "SCALE",
+      isMask: true,
+      maskType: "LUMINANCE",
+      maxWidth: 480,
+      minWidth: 120,
+      name: "Persisted card",
+    })
+    const textId = editor.createShape("TEXT", 130, 150, 220, 80)
+    editor.updateNode(textId, {
+      fontFamily: "Avenir Next",
+      fontWeight: 350,
+      italic: true,
+      maxLines: 2,
+      name: "Persisted typography",
+      text: "Lossless mixed typography",
+      textTruncation: "ENDING",
+    })
+    const polygonId = editor.createShape("POLYGON", 400, 130, 120, 120)
+    editor.updateNode(polygonId, {
+      name: "Persisted polygon",
+      pointCount: 9,
+    })
     const secondPageId = editor.addPage("Saved page")
     await editor.switchPage(secondPageId)
     const secondId = editor.createShape("ELLIPSE", 40, 60, 90, 90)
@@ -88,7 +112,22 @@ test("restores document content, active page, and viewport after refresh", async
     const editor = window.openPencilReactPhase1?.editor
     if (!editor) throw new Error("Editor unavailable")
     return {
-      names: [...editor.graph.getAllNodes()].map((node) => node.name),
+      nodes: [...editor.graph.getAllNodes()].map((node) => ({
+        blendMode: node.blendMode,
+        flipX: node.flipX,
+        fontFamily: node.fontFamily,
+        fontWeight: node.fontWeight,
+        horizontalConstraint: node.horizontalConstraint,
+        isMask: node.isMask,
+        italic: node.italic,
+        maskType: node.maskType,
+        maxLines: node.maxLines,
+        maxWidth: node.maxWidth,
+        minWidth: node.minWidth,
+        name: node.name,
+        pointCount: node.pointCount,
+        textTruncation: node.textTruncation,
+      })),
       pageName: editor.graph.getNode(editor.state.currentPageId)?.name,
       panX: editor.state.panX,
       panY: editor.state.panY,
@@ -96,8 +135,34 @@ test("restores document content, active page, and viewport after refresh", async
     }
   })
 
-  expect(restored.names).toContain("Persisted card")
-  expect(restored.names).toContain("Persisted circle")
+  expect(restored.nodes).toContainEqual(
+    expect.objectContaining({
+      blendMode: "MULTIPLY",
+      flipX: true,
+      horizontalConstraint: "SCALE",
+      isMask: true,
+      maskType: "LUMINANCE",
+      maxWidth: 480,
+      minWidth: 120,
+      name: "Persisted card",
+    })
+  )
+  expect(restored.nodes).toContainEqual(
+    expect.objectContaining({
+      fontFamily: "Avenir Next",
+      fontWeight: 350,
+      italic: true,
+      maxLines: 2,
+      name: "Persisted typography",
+      textTruncation: "ENDING",
+    })
+  )
+  expect(restored.nodes).toContainEqual(
+    expect.objectContaining({ name: "Persisted polygon", pointCount: 9 })
+  )
+  expect(restored.nodes).toContainEqual(
+    expect.objectContaining({ name: "Persisted circle" })
+  )
   expect(restored.pageName).toBe("Saved page")
   expect(restored.panX).toBeCloseTo(expected.panX)
   expect(restored.panY).toBeCloseTo(expected.panY)
@@ -166,7 +231,7 @@ test("restores the previous generation when the current autosave is corrupt", as
   await waitForAutosave(page, firstSavedAt)
 
   await page.evaluate(async () => {
-    const request = indexedDB.open("designer-editor", 1)
+    const request = indexedDB.open("designer-editor")
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)

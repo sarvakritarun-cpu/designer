@@ -18,11 +18,11 @@ const CloudDesignerApp = dynamic(
 
 export function CloudDesignerAppPage({
   documentId,
-  dualWriteLegacy,
+  previewVersionId,
   user,
 }: {
   documentId: string
-  dualWriteLegacy: boolean
+  previewVersionId: string | null
   user: AuthenticatedDesignerUser
 }) {
   return (
@@ -31,7 +31,7 @@ export function CloudDesignerAppPage({
         <TooltipProvider>
           <CloudDesignerApp
             documentId={documentId}
-            dualWriteLegacy={dualWriteLegacy}
+            previewVersionId={previewVersionId}
           />
         </TooltipProvider>
       </ThemeProvider>

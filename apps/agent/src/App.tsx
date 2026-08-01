@@ -20,7 +20,10 @@ import {
   acquireDocumentLock,
   type DocumentLock,
 } from "@/editor/persistence/document-lock"
-import { IndexedDbDocumentStore } from "@/editor/persistence/document-store"
+import {
+  IndexedDbDocumentStore,
+  isStoredDocument,
+} from "@/editor/persistence/document-store"
 import {
   LockedScreen,
   RecoveryScreen,
@@ -98,14 +101,24 @@ function EditorSession({ session }: { session: ReadyDocumentSession }) {
   )
 }
 
-function downloadRecoveryData(data: Uint8Array) {
+function downloadRecoveryData(
+  data: Uint8Array,
+  codec: "open-pencil-fig" | "open-pencil-native-v1"
+) {
   const bytes = data.slice().buffer
   const url = URL.createObjectURL(
-    new Blob([bytes], { type: "application/octet-stream" })
+    new Blob([bytes], {
+      type:
+        codec === "open-pencil-native-v1"
+          ? "application/vnd.sarvakrit.designer+opds"
+          : "application/octet-stream",
+    })
   )
   const anchor = document.createElement("a")
   anchor.href = url
-  anchor.download = `designer-recovery-${new Date().toISOString()}.fig`
+  anchor.download = `designer-recovery-${new Date().toISOString()}.${
+    codec === "open-pencil-native-v1" ? "opd" : "fig"
+  }`
   anchor.click()
   URL.revokeObjectURL(url)
 }
@@ -187,13 +200,16 @@ export function App() {
   }
   if (state.kind === "recovery") {
     const bytes = recoveryBytes(state.recovery.current)
+    const codec = isStoredDocument(state.recovery.current)
+      ? state.recovery.current.codec
+      : "open-pencil-fig"
     return (
       <RecoveryScreen
         canDownload={bytes !== null}
         canRestorePrevious={state.recovery.previous !== null}
         error={state.recovery.reason}
         onDownload={() => {
-          if (bytes) downloadRecoveryData(bytes)
+          if (bytes) downloadRecoveryData(bytes, codec)
         }}
         onRestorePrevious={() => {
           if (!state.recovery.previous) return

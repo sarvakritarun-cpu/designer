@@ -7,6 +7,7 @@ import {
   IndexedDbDocumentStore,
   isStoredDocument,
   type StoredDocumentV1,
+  type StoredDocumentV2,
 } from "./document-store"
 
 function document(
@@ -22,6 +23,22 @@ function document(
     activePageIndex: 0,
     viewport: { panX: 12, panY: 24, zoom: 1.5 },
     data: Uint8Array.from([savedAt]),
+  }
+}
+
+function nativeDocument(
+  title: string,
+  savedAt: number
+): Omit<StoredDocumentV2, "slot"> {
+  return {
+    activePageId: "page:1",
+    activePageIndex: 0,
+    codec: "open-pencil-native-v1",
+    data: Uint8Array.from([79, 80, 68, 83]),
+    savedAt,
+    schemaVersion: 2,
+    title,
+    viewport: { panX: 12, panY: 24, zoom: 1.5 },
   }
 }
 
@@ -108,6 +125,36 @@ describe("IndexedDbDocumentStore", () => {
     ).resolves.toMatchObject({ title: "Second cloud design" })
   })
 
+  it("retains stable pending cloud jobs across store instances", async () => {
+    const store = new IndexedDbDocumentStore()
+    const job = {
+      baseRevision: 7,
+      clientSaveId: "d02f61d0-9854-49fc-9a30-8c6c07ed27c3",
+      codec: "open-pencil-native-v1" as const,
+      data: Uint8Array.of(79, 80, 68, 83),
+      documentId: "e01eec89-7569-4828-8f57-6e41174debbb",
+      key: "user-1\u0000e01eec89-7569-4828-8f57-6e41174debbb\u0000d02f61d0-9854-49fc-9a30-8c6c07ed27c3",
+      ownerId: "user-1",
+      savedAt: 1,
+      sha256: "0".repeat(64),
+      source: "autosave" as const,
+      started: true,
+    }
+    await store.saveCloudSaveJob(job)
+
+    await expect(
+      new IndexedDbDocumentStore().listCloudSaveJobs(
+        job.ownerId,
+        job.documentId
+      )
+    ).resolves.toEqual([job])
+
+    await store.clear()
+    await expect(
+      store.listCloudSaveJobs(job.ownerId, job.documentId)
+    ).resolves.toEqual([job])
+  })
+
   it("persists downloaded font data across store instances", async () => {
     const store = new IndexedDbDocumentStore()
     const bytes = Uint8Array.from([1, 2, 3, 4]).buffer
@@ -169,8 +216,27 @@ describe("isStoredDocument", () => {
     )
   })
 
+  it("accepts native schema-v2 documents with cloud synchronization metadata", () => {
+    expect(
+      isStoredDocument({
+        ...nativeDocument("Native", 2),
+        cloudSync: {
+          baseRevision: 1,
+          clientSaveId: "d02f61d0-9854-49fc-9a30-8c6c07ed27c3",
+          documentId: "e01eec89-7569-4828-8f57-6e41174debbb",
+          ownerId: "user-1",
+          roomId: "1a984e61-0ff9-4bab-ae3a-ec037bbce904",
+          sha256: "0".repeat(64),
+          source: "autosave",
+          state: "pending",
+        },
+        slot: "current",
+      })
+    ).toBe(true)
+  })
+
   it.each([
-    { schemaVersion: 2 },
+    { schemaVersion: 3 },
     { codec: "json" },
     { viewport: { panX: 0, panY: 0, zoom: Number.NaN } },
     { viewport: { panX: 0, panY: 0, zoom: 300 } },

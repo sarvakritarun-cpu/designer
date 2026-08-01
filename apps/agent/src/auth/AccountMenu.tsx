@@ -14,6 +14,8 @@ import { AgentConnectionStatus } from "@/agent/AgentConnectionStatus"
 import { authClient } from "@/lib/auth-client"
 import { useAgentBridgeStatus } from "@/agent/context"
 import { createMcpUrl } from "@/agent/mcp-session"
+import { useOptionalDocumentPersistence } from "@/editor/persistence/PersistenceContext"
+import { flushBeforeLogout } from "@/editor/persistence/logout-guard"
 
 import { useAuthenticatedUser } from "./AuthenticatedUserContext"
 
@@ -23,16 +25,41 @@ export function AccountMenu() {
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [pending, setPending] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [logoutBlocked, setLogoutBlocked] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
   const bridge = useAgentBridgeStatus()
+  const persistence = useOptionalDocumentPersistence()
   const displayName = user.name.trim() || user.email
   const avatarInitial = displayName.charAt(0).toLocaleUpperCase()
   const showAvatarImage = Boolean(user.image) && !avatarFailed
 
-  async function handleSignOut() {
+  async function performSignOut() {
     setPending(true)
-    await authClient.signOut()
-    router.push("/sign-in")
-    router.refresh()
+    setLogoutError(null)
+    try {
+      await authClient.signOut()
+      router.push("/sign-in")
+      router.refresh()
+    } catch (reason) {
+      setLogoutError(reason instanceof Error ? reason.message : "Logout failed")
+      setPending(false)
+    }
+  }
+
+  async function handleSignOut() {
+    if (!persistence) {
+      await performSignOut()
+      return
+    }
+    setPending(true)
+    setLogoutError(null)
+    const saved = await flushBeforeLogout(persistence)
+    if (!saved) {
+      setPending(false)
+      setLogoutBlocked(true)
+      return
+    }
+    await performSignOut()
   }
 
   async function handleCopyMcpUrl() {
@@ -87,6 +114,46 @@ export function AccountMenu() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {logoutBlocked && (
+        <div
+          aria-labelledby="logout-save-title"
+          aria-modal="true"
+          className="pointer-events-auto fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-sm"
+          role="dialog"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-editor-border bg-editor-panel p-5 text-editor-text shadow-2xl">
+            <h2 className="text-base font-semibold" id="logout-save-title">
+              Your design is not saved to the cloud
+            </h2>
+            <p className="mt-2 text-sm text-editor-text-muted">
+              The local recovery checkpoint stays on this device. Retry the
+              verified cloud save, or log out anyway and recover it after you
+              sign in again with this account.
+            </p>
+            {logoutError && (
+              <p className="mt-2 text-sm text-destructive">{logoutError}</p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                className="rounded-editor-control px-3 py-2 text-sm text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
+                disabled={pending}
+                onClick={() => void performSignOut()}
+                type="button"
+              >
+                Log out anyway
+              </button>
+              <button
+                className="rounded-editor-control bg-editor-text px-3 py-2 text-sm font-semibold text-editor-panel disabled:opacity-50"
+                disabled={pending}
+                onClick={() => void handleSignOut()}
+                type="button"
+              >
+                {pending ? "Retrying…" : "Retry save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

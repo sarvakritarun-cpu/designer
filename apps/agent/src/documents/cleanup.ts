@@ -1,4 +1,8 @@
 import { and, asc, eq, inArray, isNotNull, lt, or } from "drizzle-orm"
+import {
+  DesignerDocumentVersionSourceSchema,
+  type DesignerDocumentVersionSource,
+} from "@workspace/agent-contracts"
 
 import {
   designerAsset,
@@ -9,6 +13,8 @@ import { db } from "@/db/client"
 import { deleteR2Objects, listR2Objects } from "@/storage/r2"
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const FIVE_MINUTES_MS = 5 * 60 * 1000
 const MAX_PENDING_DELETIONS = 100
 const MAX_DOCUMENTS_PER_RUN = 50
 const MAX_ORPHAN_CANDIDATES = 100
@@ -16,6 +22,7 @@ const MAX_ORPHAN_CANDIDATES = 100
 export type RetentionVersion = {
   committedAt: Date
   id: string
+  source: DesignerDocumentVersionSource
 }
 
 export function selectRetainedVersionIds(
@@ -25,15 +32,42 @@ export function selectRetainedVersionIds(
 ) {
   const retained = new Set<string>()
   if (currentVersionId) retained.add(currentVersionId)
+  const fiveMinuteBuckets = new Set<number>()
   const hourBuckets = new Set<string>()
   const dayBuckets = new Set<string>()
-
-  for (const version of [...versions].sort(
+  const ordered = [...versions].sort(
     (a, b) => b.committedAt.getTime() - a.committedAt.getTime()
-  )) {
+  )
+
+  for (const version of ordered
+    .filter((candidate) => candidate.source === "autosave")
+    .slice(0, 2)) {
+    retained.add(version.id)
+  }
+  const legacyImport = ordered.find(
+    (candidate) => candidate.source === "legacy_import"
+  )
+  if (legacyImport) retained.add(legacyImport.id)
+
+  for (const version of ordered) {
     const age = now.getTime() - version.committedAt.getTime()
-    if (age <= DAY_MS) {
+    if (
+      age <= 30 * DAY_MS &&
+      (version.source === "migration" || version.source === "restore")
+    ) {
       retained.add(version.id)
+      continue
+    }
+    if (age <= HOUR_MS) {
+      retained.add(version.id)
+      continue
+    }
+    if (age <= DAY_MS) {
+      const bucket = Math.floor(version.committedAt.getTime() / FIVE_MINUTES_MS)
+      if (!fiveMinuteBuckets.has(bucket)) {
+        fiveMinuteBuckets.add(bucket)
+        retained.add(version.id)
+      }
       continue
     }
     if (age <= 7 * DAY_MS) {
@@ -97,7 +131,7 @@ async function compactCommittedVersions(now: Date) {
         isNotNull(designerDocumentVersion.committedAt),
         lt(
           designerDocumentVersion.committedAt,
-          new Date(now.getTime() - DAY_MS)
+          new Date(now.getTime() - HOUR_MS)
         )
       )
     )
@@ -117,6 +151,7 @@ async function compactCommittedVersions(now: Date) {
         committedAt: designerDocumentVersion.committedAt,
         id: designerDocumentVersion.id,
         r2Key: designerDocumentVersion.r2Key,
+        source: designerDocumentVersion.source,
       })
       .from(designerDocumentVersion)
       .where(
@@ -129,7 +164,13 @@ async function compactCommittedVersions(now: Date) {
 
     const committed = versions.flatMap((version) =>
       version.committedAt
-        ? [{ ...version, committedAt: version.committedAt }]
+        ? [
+            {
+              ...version,
+              committedAt: version.committedAt,
+              source: DesignerDocumentVersionSourceSchema.parse(version.source),
+            },
+          ]
         : []
     )
     const retained = selectRetainedVersionIds(

@@ -1,14 +1,16 @@
 import type { DownloadedFontCache } from "@open-pencil/core/text"
 
 export const DOCUMENT_DB_NAME = "designer-editor"
-export const DOCUMENT_DB_VERSION = 4
+export const DOCUMENT_DB_VERSION = 5
 export const DOCUMENT_STORE_NAME = "documents"
 export const FONT_ASSET_STORE_NAME = "font-assets"
 export const BRIDGE_CONFIG_STORE_NAME = "bridge-config"
 export const CLOUD_MIRROR_STORE_NAME = "cloud-mirrors"
+export const CLOUD_SAVE_JOB_STORE_NAME = "cloud-save-jobs"
 
 const FONT_CACHE_MAX_BYTES = 64 * 1024 * 1024
 const FONT_CACHE_MAX_ENTRIES = 128
+const DOCUMENT_MAX_BYTES = 64 * 1024 * 1024
 
 export type DocumentSlot = "current" | "previous"
 
@@ -29,6 +31,50 @@ export interface StoredDocumentV1 {
   viewport: StoredViewport
   data: Uint8Array
 }
+
+export interface StoredCloudSyncV2 {
+  baseRevision: number
+  clientSaveId: string
+  documentId: string
+  ownerId: string
+  roomId: string
+  sha256: string
+  source: "autosave" | "migration"
+  state: "pending" | "synced"
+  synchronizedRevision?: number
+  versionId?: string
+}
+
+export interface StoredCloudSaveJobV1 {
+  baseRevision: number
+  clientSaveId: string
+  codec: "open-pencil-native-v1"
+  data: Uint8Array
+  documentId: string
+  key: string
+  ownerId: string
+  savedAt: number
+  sha256: string
+  source: "autosave" | "migration"
+  started: boolean
+}
+
+export interface StoredDocumentV2 {
+  slot: DocumentSlot
+  schemaVersion: 2
+  codec: "open-pencil-native-v1"
+  savedAt: number
+  title: string
+  activePageId: string
+  activePageIndex: number
+  viewport: StoredViewport
+  data: Uint8Array
+  cloudSync?: StoredCloudSyncV2
+}
+
+export type StoredDocument = StoredDocumentV1 | StoredDocumentV2
+export type StoredDocumentInput =
+  Omit<StoredDocumentV1, "slot"> | Omit<StoredDocumentV2, "slot">
 
 export interface DocumentGenerations {
   current: unknown | null
@@ -52,15 +98,21 @@ export interface SaveDocumentOptions {
 export interface DocumentStore {
   loadGenerations(): Promise<DocumentGenerations>
   loadCloudMirror(documentId: string): Promise<unknown | null>
+  listCloudSaveJobs(
+    ownerId: string,
+    documentId: string
+  ): Promise<StoredCloudSaveJobV1[]>
   getOrCreateBridgeRoomId(): Promise<string>
   setBridgeRoomId(roomId: string): Promise<void>
   saveCloudMirror(
     documentId: string,
     roomId: string,
-    document: Omit<StoredDocumentV1, "slot">
+    document: StoredDocumentInput
   ): Promise<void>
+  saveCloudSaveJob(job: StoredCloudSaveJobV1): Promise<void>
+  deleteCloudSaveJob(key: string): Promise<void>
   save(
-    document: Omit<StoredDocumentV1, "slot">,
+    document: StoredDocumentInput,
     options?: SaveDocumentOptions
   ): Promise<void>
   clear(): Promise<void>
@@ -121,6 +173,12 @@ function openDatabase(): Promise<IDBDatabase> {
         database.createObjectStore(CLOUD_MIRROR_STORE_NAME, {
           keyPath: "documentId",
         })
+      }
+      if (!database.objectStoreNames.contains(CLOUD_SAVE_JOB_STORE_NAME)) {
+        const jobStore = database.createObjectStore(CLOUD_SAVE_JOB_STORE_NAME, {
+          keyPath: "key",
+        })
+        jobStore.createIndex("owner-document", ["ownerId", "documentId"])
       }
     })
     request.addEventListener(
@@ -203,6 +261,27 @@ export class IndexedDbDocumentStore
     return value ?? null
   }
 
+  async listCloudSaveJobs(
+    ownerId: string,
+    documentId: string
+  ): Promise<StoredCloudSaveJobV1[]> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(
+      CLOUD_SAVE_JOB_STORE_NAME,
+      "readonly"
+    )
+    const jobs = await requestResult<StoredCloudSaveJobV1[]>(
+      transaction
+        .objectStore(CLOUD_SAVE_JOB_STORE_NAME)
+        .index("owner-document")
+        .getAll([ownerId, documentId])
+    )
+    await transactionComplete(transaction)
+    return jobs
+      .filter(isStoredCloudSaveJob)
+      .sort((a, b) => a.savedAt - b.savedAt)
+  }
+
   async getOrCreateBridgeRoomId(): Promise<string> {
     const database = await this.getDatabase()
     const transaction = database.transaction(
@@ -242,27 +321,50 @@ export class IndexedDbDocumentStore
   async saveCloudMirror(
     documentId: string,
     roomId: string,
-    document: Omit<StoredDocumentV1, "slot">
+    document: StoredDocumentInput
   ): Promise<void> {
     const database = await this.getDatabase()
     const transaction = database.transaction(
       CLOUD_MIRROR_STORE_NAME,
       "readwrite"
     )
-    transaction
-      .objectStore(CLOUD_MIRROR_STORE_NAME)
-      .put({ ...document, documentId, roomId })
+    transaction.objectStore(CLOUD_MIRROR_STORE_NAME).put({
+      ...document,
+      documentId,
+      roomId,
+      slot: "current" satisfies DocumentSlot,
+    })
+    await transactionComplete(transaction)
+  }
+
+  async saveCloudSaveJob(job: StoredCloudSaveJobV1): Promise<void> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(
+      CLOUD_SAVE_JOB_STORE_NAME,
+      "readwrite"
+    )
+    transaction.objectStore(CLOUD_SAVE_JOB_STORE_NAME).put(job)
+    await transactionComplete(transaction)
+  }
+
+  async deleteCloudSaveJob(key: string): Promise<void> {
+    const database = await this.getDatabase()
+    const transaction = database.transaction(
+      CLOUD_SAVE_JOB_STORE_NAME,
+      "readwrite"
+    )
+    transaction.objectStore(CLOUD_SAVE_JOB_STORE_NAME).delete(key)
     await transactionComplete(transaction)
   }
 
   async save(
-    document: Omit<StoredDocumentV1, "slot">,
+    document: StoredDocumentInput,
     options: SaveDocumentOptions = {}
   ): Promise<void> {
     const database = await this.getDatabase()
     const transaction = database.transaction(DOCUMENT_STORE_NAME, "readwrite")
     const store = transaction.objectStore(DOCUMENT_STORE_NAME)
-    const current = await requestResult<StoredDocumentV1 | undefined>(
+    const current = await requestResult<StoredDocument | undefined>(
       store.get("current")
     )
 
@@ -358,14 +460,62 @@ function isFiniteViewport(value: unknown): value is StoredViewport {
   )
 }
 
-export function isStoredDocument(value: unknown): value is StoredDocumentV1 {
+function isStoredCloudSync(value: unknown): value is StoredCloudSyncV2 {
   if (!value || typeof value !== "object") return false
-  const document = value as Partial<StoredDocumentV1>
-
+  const sync = value as Partial<StoredCloudSyncV2>
   return (
+    Number.isInteger(sync.baseRevision) &&
+    Number(sync.baseRevision) >= 0 &&
+    typeof sync.clientSaveId === "string" &&
+    typeof sync.documentId === "string" &&
+    typeof sync.ownerId === "string" &&
+    typeof sync.roomId === "string" &&
+    typeof sync.sha256 === "string" &&
+    /^[0-9a-f]{64}$/.test(sync.sha256) &&
+    (sync.source === "autosave" || sync.source === "migration") &&
+    (sync.state === "pending" || sync.state === "synced") &&
+    (sync.synchronizedRevision === undefined ||
+      (Number.isInteger(sync.synchronizedRevision) &&
+        Number(sync.synchronizedRevision) >= 0)) &&
+    (sync.versionId === undefined || typeof sync.versionId === "string")
+  )
+}
+
+export function isStoredCloudSaveJob(
+  value: unknown
+): value is StoredCloudSaveJobV1 {
+  if (!value || typeof value !== "object") return false
+  const job = value as Partial<StoredCloudSaveJobV1>
+  return (
+    Number.isInteger(job.baseRevision) &&
+    Number(job.baseRevision) >= 0 &&
+    typeof job.clientSaveId === "string" &&
+    job.codec === "open-pencil-native-v1" &&
+    job.data instanceof Uint8Array &&
+    job.data.byteLength > 0 &&
+    job.data.byteLength <= DOCUMENT_MAX_BYTES &&
+    typeof job.documentId === "string" &&
+    typeof job.key === "string" &&
+    typeof job.ownerId === "string" &&
+    typeof job.savedAt === "number" &&
+    Number.isFinite(job.savedAt) &&
+    typeof job.sha256 === "string" &&
+    /^[0-9a-f]{64}$/.test(job.sha256) &&
+    (job.source === "autosave" || job.source === "migration") &&
+    typeof job.started === "boolean"
+  )
+}
+
+export function isStoredDocument(value: unknown): value is StoredDocument {
+  if (!value || typeof value !== "object") return false
+  const document = value as Partial<StoredDocument>
+  const cloudSync = (value as { cloudSync?: unknown }).cloudSync
+
+  const baseValid =
     (document.slot === "current" || document.slot === "previous") &&
-    document.schemaVersion === 1 &&
-    document.codec === "open-pencil-fig" &&
+    ((document.schemaVersion === 1 && document.codec === "open-pencil-fig") ||
+      (document.schemaVersion === 2 &&
+        document.codec === "open-pencil-native-v1")) &&
     typeof document.savedAt === "number" &&
     Number.isFinite(document.savedAt) &&
     typeof document.title === "string" &&
@@ -373,11 +523,17 @@ export function isStoredDocument(value: unknown): value is StoredDocumentV1 {
     Number.isInteger(document.activePageIndex) &&
     Number(document.activePageIndex) >= 0 &&
     isFiniteViewport(document.viewport) &&
-    document.data instanceof Uint8Array
-  )
+    document.data instanceof Uint8Array &&
+    document.data.byteLength > 0 &&
+    document.data.byteLength <= DOCUMENT_MAX_BYTES
+  if (!baseValid) return false
+  if (document.schemaVersion === 2) {
+    return cloudSync === undefined || isStoredCloudSync(cloudSync)
+  }
+  return cloudSync === undefined
 }
 
-export function documentArrayBuffer(document: StoredDocumentV1): ArrayBuffer {
+export function documentArrayBuffer(document: StoredDocument): ArrayBuffer {
   const { buffer, byteLength, byteOffset } = document.data
   return buffer.slice(byteOffset, byteOffset + byteLength) as ArrayBuffer
 }

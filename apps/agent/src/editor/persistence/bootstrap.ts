@@ -1,14 +1,14 @@
 import { parseFigFile } from "@open-pencil/core/io/formats/fig"
 import type { SceneGraph } from "@open-pencil/core/scene-graph"
-import { sanitizeUnsupportedAgentFonts } from "@workspace/open-pencil-react"
 
 import { createAppEditor } from "../create-editor"
 import {
   documentArrayBuffer,
   isStoredDocument,
   type DocumentStore,
-  type StoredDocumentV1,
+  type StoredDocument,
 } from "./document-store"
+import { decodeNativeDocumentSnapshot } from "./native-snapshot"
 
 export const LEGACY_TITLE_STORAGE_KEY = "open-pencil.document-title"
 
@@ -23,7 +23,7 @@ export interface ReadyDocumentSession {
 }
 
 export interface RecoveryCandidate {
-  document: StoredDocumentV1
+  document: StoredDocument
   graph: SceneGraph
 }
 
@@ -43,14 +43,12 @@ function legacyTitle() {
 }
 
 function readyFromDocument(
-  document: StoredDocumentV1,
+  document: StoredDocument,
   graph: SceneGraph,
   store: DocumentStore,
   roomId: string,
   options: { initialDirty?: boolean; preservePrevious?: boolean } = {}
 ): ReadyDocumentSession {
-  const sanitizedFonts = sanitizeUnsupportedAgentFonts(graph) > 0
-
   return {
     editor: createAppEditor(graph, {
       activePageId: document.activePageId,
@@ -60,14 +58,20 @@ function readyFromDocument(
     }),
     title: document.title,
     store,
-    initialDirty: Boolean(options.initialDirty || sanitizedFonts),
-    preservePrevious: options.preservePrevious ?? false,
+    initialDirty: Boolean(
+      options.initialDirty || document.codec === "open-pencil-fig"
+    ),
+    preservePrevious:
+      options.preservePrevious ?? document.codec === "open-pencil-fig",
     roomId,
     roomIsEphemeral: false,
   }
 }
 
-async function parseStoredDocument(document: StoredDocumentV1) {
+async function parseStoredDocument(document: StoredDocument) {
+  if (document.codec === "open-pencil-native-v1") {
+    return (await decodeNativeDocumentSnapshot(document.data)).graph
+  }
   return parseFigFile(documentArrayBuffer(document), { populate: "all" })
 }
 

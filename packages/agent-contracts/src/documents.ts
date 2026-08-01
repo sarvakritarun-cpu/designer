@@ -109,14 +109,30 @@ export const DesignerDocumentLeaseResponseSchema = z
 
 export const DesignerDocumentSha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
 
+export const DesignerDocumentCodecSchema = z.enum([
+  "open-pencil-fig",
+  "open-pencil-native-v1",
+])
+
+export const DesignerDocumentVersionSourceSchema = z.enum([
+  "autosave",
+  "checkpoint",
+  "legacy_import",
+  "migration",
+  "restore",
+])
+
 export const CreateDesignerSaveIntentRequestSchema =
   DesignerDocumentLeaseCredentialSchema.extend({
     baseRevision: z.number().int().nonnegative(),
     byteLength: z.number().int().positive().max(MAX_DESIGNER_DOCUMENT_BYTES),
     clientSaveId: z.string().regex(UUID_V4_PATTERN),
-    codec: z.literal("open-pencil-fig"),
+    codec: DesignerDocumentCodecSchema,
     sha256: DesignerDocumentSha256Schema,
-    source: z.enum(["autosave", "legacy_import"]).default("autosave"),
+    source: DesignerDocumentVersionSourceSchema.exclude([
+      "checkpoint",
+      "restore",
+    ]).default("autosave"),
   }).strict()
 
 export const CommitDesignerDocumentVersionRequestSchema =
@@ -157,11 +173,12 @@ export const CreateDesignerSaveIntentResponseSchema = z.discriminatedUnion(
 export const DesignerDocumentVersionSummarySchema = z
   .object({
     byteLength: z.number().int().positive(),
+    codec: DesignerDocumentCodecSchema,
     committedAt: z.iso.datetime(),
     id: DesignerDocumentVersionIdSchema,
     revision: z.number().int().positive(),
     sha256: DesignerDocumentSha256Schema,
-    source: z.enum(["autosave", "legacy_import", "restore"]),
+    source: DesignerDocumentVersionSourceSchema,
   })
   .strict()
 
@@ -179,7 +196,7 @@ export const RestoreDesignerDocumentVersionRequestSchema =
 export const DesignerDocumentDownloadIntentResponseSchema = z
   .object({
     byteLength: z.number().int().positive(),
-    codec: z.literal("open-pencil-fig"),
+    codec: DesignerDocumentCodecSchema,
     downloadUrl: SignedStorageUrlSchema,
     expiresAt: z.iso.datetime(),
     sha256: DesignerDocumentSha256Schema,
@@ -211,6 +228,10 @@ export const DesignerDocumentApiErrorSchema = z
   .strict()
 
 export type DesignerDocumentId = z.infer<typeof DesignerDocumentIdSchema>
+export type DesignerDocumentCodec = z.infer<typeof DesignerDocumentCodecSchema>
+export type DesignerDocumentVersionSource = z.infer<
+  typeof DesignerDocumentVersionSourceSchema
+>
 export type DesignerDocumentVersionId = z.infer<
   typeof DesignerDocumentVersionIdSchema
 >
