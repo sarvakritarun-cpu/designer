@@ -4,22 +4,48 @@ import { selectRetainedVersionIds } from "./cleanup"
 
 const NOW = new Date("2026-07-26T12:00:00.000Z")
 
-function version(id: string, committedAt: string) {
-  return { committedAt: new Date(committedAt), id }
+function version(
+  id: string,
+  committedAt: string,
+  source:
+    | "autosave"
+    | "checkpoint"
+    | "legacy_import"
+    | "migration"
+    | "restore" = "checkpoint"
+) {
+  return { committedAt: new Date(committedAt), id, source }
 }
 
 describe("selectRetainedVersionIds", () => {
-  it("keeps every version from the latest 24 hours", () => {
+  it("does not clean up rolling autosaves before one hour", () => {
     const retained = selectRetainedVersionIds(
       [
-        version("a", "2026-07-26T11:00:00.000Z"),
-        version("b", "2026-07-25T12:00:00.000Z"),
+        version("newest", "2026-07-26T11:59:00.000Z", "autosave"),
+        version("middle", "2026-07-26T11:58:00.000Z", "autosave"),
+        version("oldest", "2026-07-26T11:57:00.000Z", "autosave"),
       ],
-      "a",
+      "newest",
       NOW
     )
 
-    expect([...retained]).toEqual(["a", "b"])
+    expect(retained).toEqual(new Set(["newest", "middle", "oldest"]))
+  })
+
+  it("keeps the newest version in each five-minute window for 24 hours", () => {
+    const retained = selectRetainedVersionIds(
+      [
+        version("a", "2026-07-26T10:00:00.000Z"),
+        version("same-window", "2026-07-26T10:02:00.000Z"),
+        version("b", "2026-07-25T12:00:00.000Z"),
+      ],
+      null,
+      NOW
+    )
+
+    expect(retained.has("same-window")).toBe(true)
+    expect(retained.has("a")).toBe(false)
+    expect(retained.has("b")).toBe(true)
   })
 
   it("keeps the newest version per UTC hour and day", () => {
@@ -51,5 +77,27 @@ describe("selectRetainedVersionIds", () => {
     )
 
     expect([...retained]).toEqual(["current"])
+  })
+
+  it("keeps two rolling autosaves and migration or restore points for 30 days", () => {
+    const retained = selectRetainedVersionIds(
+      [
+        version("auto-new", "2026-07-26T11:59:00.000Z", "autosave"),
+        version("auto-previous", "2026-07-26T11:58:00.000Z", "autosave"),
+        version("auto-old", "2026-06-01T00:00:00.000Z", "autosave"),
+        version("migration", "2026-07-01T00:00:00.000Z", "migration"),
+        version("restore", "2026-07-02T00:00:00.000Z", "restore"),
+        version("legacy", "2025-07-02T00:00:00.000Z", "legacy_import"),
+      ],
+      "auto-new",
+      NOW
+    )
+
+    expect(retained.has("auto-new")).toBe(true)
+    expect(retained.has("auto-previous")).toBe(true)
+    expect(retained.has("auto-old")).toBe(false)
+    expect(retained.has("migration")).toBe(true)
+    expect(retained.has("restore")).toBe(true)
+    expect(retained.has("legacy")).toBe(true)
   })
 })

@@ -7,14 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { DocumentStore } from "./document-store"
 
 const ioMocks = vi.hoisted(() => ({
-  exportFigFile: vi.fn(() => Promise.resolve(Uint8Array.of(1, 2, 3))),
+  capture: vi.fn(() => ({})),
+  encode: vi.fn(() => Promise.resolve(Uint8Array.of(1, 2, 3))),
 }))
 
-vi.mock("@open-pencil/core/io/formats/fig", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@open-pencil/core/io/formats/fig")
-  >()),
-  exportFigFile: ioMocks.exportFigFile,
+vi.mock("./native-snapshot", () => ({
+  captureNativeDocumentSnapshot: ioMocks.capture,
+  encodeNativeDocumentSnapshot: ioMocks.encode,
 }))
 
 import { useDocumentPersistence } from "./use-document-persistence"
@@ -67,7 +66,10 @@ describe("useDocumentPersistence", () => {
     expect(store.save).not.toHaveBeenCalled()
 
     await advance(1)
-    expect(ioMocks.exportFigFile).toHaveBeenCalledWith(editor.graph)
+    expect(ioMocks.capture).toHaveBeenCalledWith(
+      editor.graph,
+      expect.objectContaining({ documentTitle: "Untitled" })
+    )
     expect(store.save).toHaveBeenCalledTimes(1)
     unmount()
   })

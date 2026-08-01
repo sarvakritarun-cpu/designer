@@ -1,7 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto"
 
 import {
+  DesignerDocumentCodecSchema,
   DesignerDocumentErrorCode,
+  DesignerDocumentVersionSourceSchema,
   type CreateDesignerSaveIntentRequest,
   type DesignerDocumentDetail,
   type DesignerDocumentLeaseCredential,
@@ -17,8 +19,10 @@ import {
   copyR2Object,
   createR2DownloadIntent,
   createR2UploadIntent,
+  getDocumentCodecContentType,
   getDocumentVersionObjectKey,
   headR2Object,
+  nativeDocumentWritesEnabled,
 } from "@/storage/r2"
 import { revokeUserEditorConnection } from "@/agent/server/partykit-bridge"
 
@@ -557,9 +561,6 @@ export async function createSaveIntent(input: {
     if (!rawDocument) throw notFound()
     const document = mapDocumentRow(rawDocument)
     await assertLease(sql, input.documentId, input.request)
-    if (document.revision !== input.request.baseRevision) {
-      throw revisionConflict()
-    }
 
     const [rawExisting] = await sql<RawVersionRow[]>`
       select *
@@ -568,20 +569,53 @@ export async function createSaveIntent(input: {
         and client_save_id = ${input.request.clientSaveId}::uuid
     `
     if (rawExisting) {
+      const existing = mapVersionRow(rawExisting)
+      if (
+        existing.baseRevision !== input.request.baseRevision ||
+        existing.byteLength !== input.request.byteLength ||
+        existing.codec !== input.request.codec ||
+        existing.sha256 !== input.request.sha256 ||
+        existing.source !== input.request.source
+      ) {
+        throw new DocumentServiceError(
+          DesignerDocumentErrorCode.InvalidRequest,
+          409,
+          "The save identifier was already used for different content."
+        )
+      }
       logDocumentEvent({
         documentId: input.documentId,
         event: "document.save_intent",
         ownerId: input.ownerId,
         resultClass: "idempotent",
       })
-      return mapVersionRow(rawExisting)
+      return existing
+    }
+
+    if (
+      input.request.codec === "open-pencil-native-v1" &&
+      !nativeDocumentWritesEnabled(
+        process.env,
+        `${input.ownerId}:${input.documentId}`
+      )
+    ) {
+      throw new DocumentServiceError(
+        DesignerDocumentErrorCode.StorageUnavailable,
+        503,
+        "Native document writes are temporarily paused. The local recovery checkpoint is unchanged."
+      )
+    }
+
+    if (document.revision !== input.request.baseRevision) {
+      throw revisionConflict()
     }
 
     const versionId = randomUUID()
     const r2Key = getDocumentVersionObjectKey(
       input.ownerId,
       input.documentId,
-      versionId
+      versionId,
+      input.request.codec
     )
     const [rawCreated] = await sql<RawVersionRow[]>`
       insert into designer_document_version (
@@ -629,7 +663,9 @@ export async function createSaveIntent(input: {
   }
   const upload = await createR2UploadIntent({
     byteLength: result.byteLength,
-    contentType: "application/octet-stream",
+    contentType: getDocumentCodecContentType(
+      DesignerDocumentCodecSchema.parse(result.codec)
+    ),
     key: result.r2Key,
     sha256: result.sha256,
   })
@@ -664,6 +700,24 @@ export async function commitDocumentVersion(input: {
     .limit(1)
   const pending = pendingResult?.version
   if (!pending) throw notFound()
+  if (
+    pending.status === "committed" &&
+    pending.revision &&
+    pending.committedAt
+  ) {
+    logDocumentEvent({
+      documentId: input.documentId,
+      event: "document.upload_commit",
+      ownerId: input.ownerId,
+      resultClass: "idempotent",
+    })
+    return {
+      committedAt: pending.committedAt.toISOString(),
+      documentId: input.documentId,
+      revision: pending.revision,
+      versionId: pending.id,
+    }
+  }
   if (
     pending.status === "pending" &&
     Date.now() - pending.createdAt.getTime() > PENDING_UPLOAD_MAX_AGE_MS
@@ -782,16 +836,19 @@ export async function commitDocumentVersion(input: {
 
 export async function createDownloadIntent(
   ownerId: string,
-  documentId: string
+  documentId: string,
+  versionId?: string
 ) {
   const document = await ownedDocument(ownerId, documentId)
-  if (!document.currentVersionId) return null
+  const selectedVersionId = versionId ?? document.currentVersionId
+  if (!selectedVersionId) return null
   const [version] = await db
     .select()
     .from(designerDocumentVersion)
     .where(
       and(
-        eq(designerDocumentVersion.id, document.currentVersionId),
+        eq(designerDocumentVersion.id, selectedVersionId),
+        eq(designerDocumentVersion.documentId, documentId),
         eq(designerDocumentVersion.status, "committed")
       )
     )
@@ -800,7 +857,7 @@ export async function createDownloadIntent(
   const download = await createR2DownloadIntent(version.r2Key)
   return {
     byteLength: version.byteLength,
-    codec: "open-pencil-fig" as const,
+    codec: DesignerDocumentCodecSchema.parse(version.codec),
     ...download,
     sha256: version.sha256,
     versionId: version.id,
@@ -828,11 +885,12 @@ export async function listDocumentVersions(
       ? [
           {
             byteLength: version.byteLength,
+            codec: DesignerDocumentCodecSchema.parse(version.codec),
             committedAt: version.committedAt.toISOString(),
             id: version.id,
             revision: version.revision,
             sha256: version.sha256,
-            source: version.source as "autosave" | "legacy_import" | "restore",
+            source: DesignerDocumentVersionSourceSchema.parse(version.source),
           },
         ]
       : []
@@ -868,7 +926,8 @@ export async function restoreDocumentVersion(input: {
   const destinationKey = getDocumentVersionObjectKey(
     input.ownerId,
     input.documentId,
-    newVersionId
+    newVersionId,
+    DesignerDocumentCodecSchema.parse(source.codec)
   )
   await copyR2Object(source.r2Key, destinationKey)
 

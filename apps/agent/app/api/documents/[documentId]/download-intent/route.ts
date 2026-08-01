@@ -1,6 +1,7 @@
 import {
   DesignerDocumentDownloadIntentResponseSchema,
   DesignerDocumentIdSchema,
+  DesignerDocumentVersionIdSchema,
 } from "@workspace/agent-contracts"
 
 import { documentErrorResponse } from "@/documents/http"
@@ -18,7 +19,12 @@ export async function POST(
   try {
     const intent = await createDownloadIntent(
       authResult.user.id,
-      DesignerDocumentIdSchema.parse((await context.params).documentId)
+      DesignerDocumentIdSchema.parse((await context.params).documentId),
+      new URL(request.url).searchParams.has("versionId")
+        ? DesignerDocumentVersionIdSchema.parse(
+            new URL(request.url).searchParams.get("versionId")
+          )
+        : undefined
     )
     return intent
       ? Response.json(

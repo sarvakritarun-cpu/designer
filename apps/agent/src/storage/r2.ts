@@ -11,6 +11,8 @@ import {
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 
+import type { DesignerDocumentCodec } from "@workspace/agent-contracts"
+
 const UPLOAD_URL_TTL_SECONDS = 5 * 60
 const DOWNLOAD_URL_TTL_SECONDS = 60
 
@@ -41,6 +43,31 @@ export function getDocumentStorageMode(
   const value = env.DOCUMENT_STORAGE_MODE?.trim()
   if (value === "dual" || value === "r2" || value === "indexeddb") return value
   return "indexeddb"
+}
+
+export function nativeDocumentWritesEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+  rolloutKey = ""
+) {
+  if (env.NATIVE_DOCUMENT_WRITES_ENABLED?.trim() === "0") return false
+  const configuredPercent = env.NATIVE_DOCUMENT_WRITES_ROLLOUT_PERCENT?.trim()
+  if (!configuredPercent) return true
+  const percent = Number(configuredPercent)
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+    throw new Error(
+      "NATIVE_DOCUMENT_WRITES_ROLLOUT_PERCENT must be between 0 and 100."
+    )
+  }
+  if (percent === 0) return false
+  if (percent === 100) return true
+  if (!rolloutKey) return false
+
+  let hash = 0x811c9dc5
+  for (let index = 0; index < rolloutKey.length; index += 1) {
+    hash ^= rolloutKey.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0) / 0x1_0000_0000 < percent / 100
 }
 
 export function getAssetStorageMode(
@@ -99,9 +126,17 @@ function encodeSegment(value: string) {
 export function getDocumentVersionObjectKey(
   ownerId: string,
   documentId: string,
-  versionId: string
+  versionId: string,
+  codec: DesignerDocumentCodec = "open-pencil-fig"
 ) {
-  return `users/${encodeSegment(ownerId)}/documents/${encodeSegment(documentId)}/versions/${encodeSegment(versionId)}.fig`
+  const extension = codec === "open-pencil-native-v1" ? "opd" : "fig"
+  return `users/${encodeSegment(ownerId)}/documents/${encodeSegment(documentId)}/versions/${encodeSegment(versionId)}.${extension}`
+}
+
+export function getDocumentCodecContentType(codec: DesignerDocumentCodec) {
+  return codec === "open-pencil-native-v1"
+    ? "application/vnd.sarvakrit.designer+opds"
+    : "application/octet-stream"
 }
 
 export function getR2AssetPrefix(ownerId: string, assetId: string) {

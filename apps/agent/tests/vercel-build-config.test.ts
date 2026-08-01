@@ -47,6 +47,19 @@ describe("Vercel agent build configuration", () => {
     expect(buildScript).toContain('run("next", ["build", "--webpack"])')
   })
 
+  it("passes native document rollout controls through Turbo", () => {
+    const turboConfig = JSON.parse(
+      readFileSync(new URL("../../../turbo.json", import.meta.url), "utf8")
+    ) as { tasks?: { build?: { env?: string[] } } }
+
+    expect(turboConfig.tasks?.build?.env).toEqual(
+      expect.arrayContaining([
+        "NATIVE_DOCUMENT_WRITES_ENABLED",
+        "NATIVE_DOCUMENT_WRITES_ROLLOUT_PERCENT",
+      ])
+    )
+  })
+
   it("keeps cron configuration compatible with the Hobby deployment", () => {
     const vercelConfig = JSON.parse(
       readFileSync(new URL("../vercel.json", import.meta.url), "utf8")

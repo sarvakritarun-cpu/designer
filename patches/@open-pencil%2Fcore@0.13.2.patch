@@ -109,7 +109,36 @@ diff --git a/dist/canvas/text.js b/dist/canvas/text.js
 diff --git a/dist/scene-graph/index.js b/dist/scene-graph/index.js
 --- a/dist/scene-graph/index.js
 +++ b/dist/scene-graph/index.js
-@@ -291,7 +291,7 @@ var SceneGraph = class SceneGraph {
+@@ -17,0 +18,28 @@ function generateId() {
++function serializeSceneGraph(graph) {
++	return {
++		activeMode: [...graph.activeMode],
++		documentColorSpace: graph.documentColorSpace,
++		figKiwiVersion: graph.figKiwiVersion,
++		figSchemaDeflated: graph.figSchemaDeflated,
++		images: [...graph.images],
++		instanceIndex: [...graph.instanceIndex].map(([id, nodeIds]) => [id, [...nodeIds]]),
++		nodes: [...graph.nodes],
++		rootId: graph.rootId,
++		variableCollections: [...graph.variableCollections],
++		variables: [...graph.variables]
++	};
++}
++function deserializeSceneGraph(value) {
++	const graph = new SceneGraph();
++	graph.rootId = value.rootId;
++	graph.nodes = new Map(value.nodes);
++	graph.images = new Map(value.images);
++	graph.variables = new Map(value.variables);
++	graph.variableCollections = new Map(value.variableCollections);
++	graph.activeMode = new Map(value.activeMode);
++	graph.instanceIndex = new Map(value.instanceIndex.map(([id, nodeIds]) => [id, new Set(nodeIds)]));
++	graph.figKiwiVersion = value.figKiwiVersion;
++	graph.figSchemaDeflated = value.figSchemaDeflated;
++	graph.documentColorSpace = value.documentColorSpace;
++	return graph;
++}
+@@ -291,7 +319,7 @@ var SceneGraph = class SceneGraph {
  		if (node.type === "TEXT") {
  			const textChanged = Object.keys(changes).some((k) => TEXT_PICTURE_KEYS.has(k));
  			if (node.textPicture && textChanged) node.textPicture = null;
@@ -118,6 +147,39 @@ diff --git a/dist/scene-graph/index.js b/dist/scene-graph/index.js
  		}
  		const entries = Object.entries(changes);
  		changes = Object.fromEntries(entries.filter(([, value]) => value !== void 0));
+@@ -424,3 +452,3 @@ var SceneGraph = class SceneGraph {
+ };
+ //#endregion
+-export { SceneGraph, UndoManager, cloneVectorNetwork, computeSelectionBounds, computeSnap, generateId, normalizeVectorNetwork, validateVectorNetwork };
++export { SceneGraph, UndoManager, cloneVectorNetwork, computeSelectionBounds, computeSnap, deserializeSceneGraph, generateId, normalizeVectorNetwork, serializeSceneGraph, validateVectorNetwork };
+diff --git a/dist/scene-graph/index.d.ts b/dist/scene-graph/index.d.ts
+--- a/dist/scene-graph/index.d.ts
++++ b/dist/scene-graph/index.d.ts
+@@ -8,5 +8,19 @@ import { Emitter } from "nanoevents";
+ //#region src/scene-graph/index.d.ts
+ declare function generateId(): string;
++interface SerializedSceneGraph {
++  activeMode: Array<[string, string]>;
++  documentColorSpace: DocumentColorSpace;
++  figKiwiVersion: number | null;
++  figSchemaDeflated: Uint8Array | null;
++  images: Array<[string, Uint8Array]>;
++  instanceIndex: Array<[string, string[]]>;
++  nodes: Array<[string, SceneNode]>;
++  rootId: string;
++  variableCollections: Array<[string, VariableCollection]>;
++  variables: Array<[string, Variable]>;
++}
++declare function serializeSceneGraph(graph: SceneGraph): SerializedSceneGraph;
++declare function deserializeSceneGraph(value: SerializedSceneGraph): SceneGraph;
+ declare class SceneGraph {
+   nodes: Map<string, SceneNode>;
+   images: Map<string, Uint8Array<ArrayBufferLike>>;
+@@ -87,3 +101,3 @@ declare class SceneGraph {
+ }
+ //#endregion
+-export { ArcData, BlendMode, CharacterStyleOverride, type Color, ComponentPropertyDefinition, ComponentPropertyType, ConstraintType, DocumentColorSpace, Effect, FigmaDerivedTextGlyph, FigmaLayoutMetadata, FigmaSourcePayload, Fill, FillType, FontFeature, FontVariation, type GUID, GeometryPath, GradientStop, GradientTransform, GridPosition, GridTrack, GridTrackSizing, HandleMirroring, ImageScaleMode, LayoutAlign, LayoutAlignSelf, LayoutCounterAlign, LayoutDirection, LayoutMode, LayoutSizing, LayoutWrap, MaskType, NodeType, NoiseType, PatternAlignment, PatternTileType, PluginDataEntry, PluginRelaunchDataEntry, SceneGraph, SceneGraphEventHandlers, SceneGraphEvents, SceneNode, SnapGuide, SnapResult, SourceMetadata, Stroke, StrokeCap, StrokeJoin, StyleRun, SymbolLink, TextAlignVertical, TextAutoResize, TextCase, TextDecoration, TextDirection, type UndoEntry, UndoManager, type UndoManagerOptions, Variable, VariableCollection, VariableCollectionMode, VariableType, VariableValue, VariantPropSpec, VectorNetwork, VectorRegion, VectorSegment, VectorVertex, WindingRule, cloneVectorNetwork, computeSelectionBounds, computeSnap, generateId, normalizeVectorNetwork, validateVectorNetwork };
++export { ArcData, BlendMode, CharacterStyleOverride, type Color, ComponentPropertyDefinition, ComponentPropertyType, ConstraintType, DocumentColorSpace, Effect, FigmaDerivedTextGlyph, FigmaLayoutMetadata, FigmaSourcePayload, Fill, FillType, FontFeature, FontVariation, type GUID, GeometryPath, GradientStop, GradientTransform, GridPosition, GridTrack, GridTrackSizing, HandleMirroring, ImageScaleMode, LayoutAlign, LayoutAlignSelf, LayoutCounterAlign, LayoutDirection, LayoutMode, LayoutSizing, LayoutWrap, MaskType, NodeType, NoiseType, PatternAlignment, PatternTileType, PluginDataEntry, PluginRelaunchDataEntry, SceneGraph, SceneGraphEventHandlers, SceneGraphEvents, SceneNode, SerializedSceneGraph, SnapGuide, SnapResult, SourceMetadata, Stroke, StrokeCap, StrokeJoin, StyleRun, SymbolLink, TextAlignVertical, TextAutoResize, TextCase, TextDecoration, TextDirection, type UndoEntry, UndoManager, type UndoManagerOptions, Variable, VariableCollection, VariableCollectionMode, VariableType, VariableValue, VariantPropSpec, VectorNetwork, VectorRegion, VectorSegment, VectorVertex, WindingRule, cloneVectorNetwork, computeSelectionBounds, computeSnap, deserializeSceneGraph, generateId, normalizeVectorNetwork, serializeSceneGraph, validateVectorNetwork };
 diff --git a/dist/scene-graph/preview.js b/dist/scene-graph/preview.js
 --- a/dist/scene-graph/preview.js
 +++ b/dist/scene-graph/preview.js

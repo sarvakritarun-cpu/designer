@@ -139,7 +139,7 @@ export function useCanvas(
       const renderer = new SkiaRenderer(ck, result.surface, glContext)
       rendererRef.current = renderer
       editor.setCanvasKit(ck, renderer)
-      canvas.dataset.ready = "1"
+      canvas.dataset.ready = "true"
 
       if (reloadFonts) {
         void renderer.loadFonts(renderNow).then(renderNow)

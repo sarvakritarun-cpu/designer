@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef } from "react"
-import { exportFigFile } from "@open-pencil/core/io/formats/fig"
-import { sanitizeUnsupportedAgentFonts } from "@workspace/open-pencil-react"
 
 import type { Editor } from "@workspace/open-pencil-react"
 
 import { LEGACY_TITLE_STORAGE_KEY } from "./bootstrap"
-import type { DocumentStore, StoredDocumentV1 } from "./document-store"
+import type { DocumentStore, StoredDocumentV2 } from "./document-store"
+import {
+  captureNativeDocumentSnapshot,
+  encodeNativeDocumentSnapshot,
+} from "./native-snapshot"
 
 const SCENE_SAVE_DELAY_MS = 100
 const VIEWPORT_SAVE_DELAY_MS = 500
@@ -79,15 +81,28 @@ export function useDocumentPersistence({
       const targetRevision = revisionRef.current
 
       try {
-        if (sanitizeUnsupportedAgentFonts(editor.graph) > 0) {
-          editor.requestRender()
-        }
-        const data = await exportFigFile(editor.graph)
+        const data = await encodeNativeDocumentSnapshot(
+          captureNativeDocumentSnapshot(editor.graph, {
+            activePageId: editor.state.currentPageId,
+            activePageIndex: Math.max(
+              0,
+              editor.graph
+                .getPages()
+                .findIndex((page) => page.id === editor.state.currentPageId)
+            ),
+            documentTitle: editor.state.documentName,
+            viewport: {
+              panX: editor.state.panX,
+              panY: editor.state.panY,
+              zoom: editor.state.zoom,
+            },
+          })
+        )
         if (!enabledRef.current) return
 
-        const document: Omit<StoredDocumentV1, "slot"> = {
-          schemaVersion: 1,
-          codec: "open-pencil-fig",
+        const document: Omit<StoredDocumentV2, "slot"> = {
+          schemaVersion: 2,
+          codec: "open-pencil-native-v1",
           savedAt: Date.now(),
           title: editor.state.documentName,
           activePageId: editor.state.currentPageId,
@@ -190,7 +205,11 @@ export function useDocumentPersistence({
 
   useEffect(() => {
     const stops = [
-      editor.onEditorEvent("render:requested", markDirty),
+      editor.onEditorEvent("node:created", markDirty),
+      editor.onEditorEvent("node:updated", markDirty),
+      editor.onEditorEvent("node:deleted", markDirty),
+      editor.onEditorEvent("node:reparented", markDirty),
+      editor.onEditorEvent("node:reordered", markDirty),
       editor.onEditorEvent("viewport:changed", markViewportDirty),
       editor.onEditorEvent("page:changed", markDirty),
     ]

@@ -8,6 +8,7 @@ import {
   type Editor,
 } from "@workspace/open-pencil-react"
 import { Button } from "@workspace/ui/components/button"
+import { DocumentSaveStatus } from "@/editor/persistence/DocumentSaveStatus"
 
 import { toolIcon } from "./tool-icons"
 import { ToolbarExportMenu } from "./ToolbarExportMenu"
@@ -76,6 +77,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
         </ToolButton>
       </div>
       <div className="flex items-center gap-1">
+        <DocumentSaveStatus />
         <div className="mx-1 h-5 w-px bg-editor-border" />
         <ThemeMenu />
         <ToolbarExportMenu />

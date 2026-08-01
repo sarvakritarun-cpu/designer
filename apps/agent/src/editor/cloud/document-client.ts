@@ -11,7 +11,9 @@ import {
   DesignerDocumentListResponseSchema,
   DesignerDocumentVersionListResponseSchema,
   type DesignerDocumentDetail,
+  type DesignerDocumentCodec,
   type DesignerDocumentLeaseCredential,
+  type DesignerDocumentVersionSource,
   type DesignerDocumentViewState,
 } from "@workspace/agent-contracts"
 
@@ -176,11 +178,13 @@ export async function releaseCloudDocumentLease(
 }
 
 export async function loadCloudDocumentSnapshot(
-  document: DesignerDocumentDetail
+  document: DesignerDocumentDetail,
+  versionId?: string
 ) {
-  if (!document.currentVersionId) return null
+  if (!versionId && !document.currentVersionId) return null
+  const query = versionId ? `?versionId=${encodeURIComponent(versionId)}` : ""
   const response = await fetch(
-    `/api/documents/${encodeURIComponent(document.id)}/download-intent`,
+    `/api/documents/${encodeURIComponent(document.id)}/download-intent${query}`,
     { credentials: "same-origin", method: "POST" }
   )
   if (!response.ok) throw await apiError(response)
@@ -207,18 +211,28 @@ export async function loadCloudDocumentSnapshot(
       "The saved design failed integrity verification."
     )
   }
-  return data
+  return {
+    codec: intent.codec,
+    data,
+    sha256: intent.sha256,
+    versionId: intent.versionId,
+  }
 }
 
 export async function saveCloudDocumentSnapshot(input: {
   baseRevision: number
   clientSaveId: string
+  codec: DesignerDocumentCodec
   credential: DesignerDocumentLeaseCredential
   data: Uint8Array
   documentId: string
-  source?: "autosave" | "legacy_import"
+  sha256?: string
+  source?: Extract<
+    DesignerDocumentVersionSource,
+    "autosave" | "legacy_import" | "migration"
+  >
 }) {
-  const sha256 = await sha256Hex(input.data)
+  const sha256 = input.sha256 ?? (await sha256Hex(input.data))
   const intent = CreateDesignerSaveIntentResponseSchema.parse(
     await apiJson(
       `/api/documents/${encodeURIComponent(input.documentId)}/save-intents`,
@@ -228,7 +242,7 @@ export async function saveCloudDocumentSnapshot(input: {
           baseRevision: input.baseRevision,
           byteLength: input.data.byteLength,
           clientSaveId: input.clientSaveId,
-          codec: "open-pencil-fig",
+          codec: input.codec,
           sha256,
           source: input.source ?? "autosave",
         }),

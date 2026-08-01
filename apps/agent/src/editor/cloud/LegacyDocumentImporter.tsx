@@ -85,12 +85,16 @@ export function LegacyDocumentImporter({ onImported }: { onImported(): void }) {
         store.loadGenerations(),
         store.getOrCreateBridgeRoomId(),
       ])
-      const current = isStoredDocument(generations.current)
-        ? generations.current
-        : null
-      const previous = isStoredDocument(generations.previous)
-        ? generations.previous
-        : null
+      const current =
+        isStoredDocument(generations.current) &&
+        generations.current.codec === "open-pencil-fig"
+          ? generations.current
+          : null
+      const previous =
+        isStoredDocument(generations.previous) &&
+        generations.previous.codec === "open-pencil-fig"
+          ? generations.previous
+          : null
       if (!current && !previous) {
         if (active) setState("dismissed")
         return
@@ -180,6 +184,7 @@ export function LegacyDocumentImporter({ onImported }: { onImported(): void }) {
                       local.value,
                       local.generation
                     ),
+                    codec: "open-pencil-fig",
                     credential: lease,
                     data: local.value.data,
                     documentId: document.id,
