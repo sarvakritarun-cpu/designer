@@ -53,7 +53,7 @@ describe("Vercel agent build configuration", () => {
     ) as { crons?: Array<{ path: string; schedule: string }> }
 
     expect(vercelConfig.crons).toEqual([
-      { path: "/api/assets/cleanup", schedule: "17 * * * *" },
+      { path: "/api/assets/cleanup", schedule: "17 3 * * *" },
     ])
   })
 })

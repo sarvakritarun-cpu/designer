@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/assets/cleanup",
-      "schedule": "17 * * * *"
+      "schedule": "17 3 * * *"
     }
   ]
 }
