@@ -143,6 +143,47 @@ test.describe("React adapter Phase 10 export settings", () => {
       .toBe(JSON.stringify([{ format: "webp", scale: 2 }]))
   })
 
+  test("downloads each selected frame as a separate PNG", async ({ page }) => {
+    await page.evaluate(() => {
+      const editor = window.openPencilReactPhase1?.editor
+      if (!editor) {
+        throw new Error("OpenPencil React test editor is not available")
+      }
+
+      const names = ["Homepage", "Product", "Cart", "Checkout", "Success"]
+      const frameIds = names.map((name, index) => {
+        const id = editor.createShape("FRAME", 80 + index * 140, 100, 120, 90)
+        editor.updateNode(id, { name })
+        return id
+      })
+      editor.select(frameIds)
+      editor.requestRender()
+    })
+
+    const exportPanel = page.getByTestId("inspector-export")
+    await exportPanel.getByRole("button", { name: /Export/ }).click()
+    await expect(exportPanel).toContainText("5 layers")
+    await exportPanel.getByRole("button", { name: "Add" }).click()
+
+    const downloadedNames: string[] = []
+    page.on("download", (download) => {
+      downloadedNames.push(download.suggestedFilename())
+    })
+
+    await exportPanel
+      .getByRole("button", { name: "Export 5 layers", exact: true })
+      .click()
+    await expect
+      .poll(() => downloadedNames)
+      .toEqual([
+        "Homepage.png",
+        "Product.png",
+        "Cart.png",
+        "Checkout.png",
+        "Success.png",
+      ])
+  })
+
   test("uses the current page as the target when nothing is selected", async ({
     page,
   }) => {

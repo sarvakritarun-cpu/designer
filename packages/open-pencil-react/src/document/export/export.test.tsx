@@ -176,6 +176,69 @@ describe("useExport", () => {
     }
   })
 
+  it("exports each selected frame as a separate, uniquely named download", async () => {
+    const exportContent = vi
+      .spyOn(IORegistry.prototype, "exportContent")
+      .mockResolvedValue({
+        data: Uint8Array.of(1, 2, 3),
+        extension: "png",
+        format: "png",
+        mimeType: "image/png",
+      })
+    const createObjectURL = vi.fn(() => "blob:export")
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL,
+      revokeObjectURL,
+    })
+    const downloadedNames: string[] = []
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedNames.push(this.download)
+      })
+
+    try {
+      const editor = createEditor()
+      const names = ["Homepage", "Product", "Product", "Product-2", "."]
+      const frameIds = names.map((name, index) => {
+        const id = editor.createShape("FRAME", index * 120, 0, 100, 80)
+        editor.updateNode(id, { name })
+        return id
+      })
+      editor.select(frameIds)
+      const { result } = renderHook(() => useExport(), {
+        wrapper: wrapper(editor),
+      })
+
+      act(() => result.current.addSetting())
+      await act(async () => result.current.exportActive())
+
+      expect(exportContent).toHaveBeenCalledTimes(5)
+      expect(
+        exportContent.mock.calls.map(([, request]) => request.target)
+      ).toEqual(
+        frameIds.map((nodeId) => ({
+          nodeIds: [nodeId],
+          scope: "selection",
+        }))
+      )
+      expect(downloadedNames).toEqual([
+        "Homepage.png",
+        "Product.png",
+        "Product-2.png",
+        "Product-2-2.png",
+        "design.png",
+      ])
+      expect(result.current.exportError).toBeNull()
+    } finally {
+      exportContent.mockRestore()
+      click.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("surfaces export failures without leaving the action busy", async () => {
     const exportContent = vi
       .spyOn(IORegistry.prototype, "exportContent")
