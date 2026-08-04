@@ -65,6 +65,36 @@ function exportRequest(
   }
 }
 
+type ExportJob = {
+  name: string
+  nodeIds: string[]
+  request: ExportRequest
+}
+
+function exportJobs(
+  editor: Editor,
+  target: ExportPanelTarget,
+  targetIds: readonly string[],
+  name: string
+): ExportJob[] {
+  if (target === "page") {
+    const page = editor.graph.getNode(editor.state.currentPageId)
+    return [
+      {
+        name,
+        nodeIds: page?.childIds ?? [],
+        request: exportRequest(editor, target, targetIds),
+      },
+    ]
+  }
+
+  return targetIds.map((nodeId) => ({
+    name: editor.graph.getNode(nodeId)?.name ?? name,
+    nodeIds: [nodeId],
+    request: exportRequest(editor, target, [nodeId]),
+  }))
+}
+
 function downloadExportResult(result: ExportResult, fileName: string) {
   const data =
     typeof result.data === "string"
@@ -81,6 +111,21 @@ function downloadExportResult(result: ExportResult, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
+function uniqueExportFileName(
+  stem: string,
+  extension: string,
+  usedFileNames: Set<string>
+) {
+  let fileName = `${stem}.${extension}`
+  let duplicateNumber = 2
+  while (usedFileNames.has(fileName)) {
+    fileName = `${stem}-${duplicateNumber}.${extension}`
+    duplicateNumber += 1
+  }
+  usedFileNames.add(fileName)
+  return fileName
+}
+
 export async function downloadConfiguredExports(
   editor: Editor,
   target: ExportPanelTarget,
@@ -92,50 +137,45 @@ export async function downloadConfiguredExports(
     throw new Error("Add an export setting before downloading.")
   }
 
-  const request = exportRequest(editor, target, targetIds)
-  const baseName = exportFileBase(name)
   const renderer = editor.renderer
-  const page = editor.graph.getNode(editor.state.currentPageId)
-  const exportNodeIds =
-    target === "page" ? (page?.childIds ?? []) : [...targetIds]
-  const fileNames = new Map<string, number>()
+  const usedFileNames = new Set<string>()
 
-  for (const setting of settings) {
-    let restoreTextMeasurer: (() => void) | null = null
-    if (renderer && formatSupportsScale(setting.format)) {
-      renderer.invalidateAllPictures()
-      restoreTextMeasurer = await renderer.prepareForExport(
-        editor.graph,
-        editor.state.currentPageId,
-        exportNodeIds
+  for (const job of exportJobs(editor, target, targetIds, name)) {
+    const baseName = exportFileBase(job.name)
+
+    for (const setting of settings) {
+      let restoreTextMeasurer: (() => void) | null = null
+      if (renderer && formatSupportsScale(setting.format)) {
+        renderer.invalidateAllPictures()
+        restoreTextMeasurer = await renderer.prepareForExport(
+          editor.graph,
+          editor.state.currentPageId,
+          job.nodeIds
+        )
+      }
+
+      let result: ExportResult
+      try {
+        result = await io.exportContent(
+          setting.format,
+          job.request,
+          { scale: setting.scale },
+          renderer ? { canvasKit: renderer.ck, renderer } : undefined
+        )
+      } finally {
+        restoreTextMeasurer?.()
+      }
+
+      const scaleSuffix =
+        formatSupportsScale(setting.format) && setting.scale !== 1
+          ? `@${setting.scale}x`
+          : ""
+      const stem = `${baseName}${scaleSuffix}`
+      downloadExportResult(
+        result,
+        uniqueExportFileName(stem, result.extension, usedFileNames)
       )
     }
-
-    let result: ExportResult
-    try {
-      result = await io.exportContent(
-        setting.format,
-        request,
-        { scale: setting.scale },
-        renderer ? { canvasKit: renderer.ck, renderer } : undefined
-      )
-    } finally {
-      restoreTextMeasurer?.()
-    }
-
-    const scaleSuffix =
-      formatSupportsScale(setting.format) && setting.scale !== 1
-        ? `@${setting.scale}x`
-        : ""
-    const stem = `${baseName}${scaleSuffix}`
-    const fileNameKey = `${stem}.${result.extension}`
-    const duplicateNumber = (fileNames.get(fileNameKey) ?? 0) + 1
-    fileNames.set(fileNameKey, duplicateNumber)
-    const duplicateSuffix = duplicateNumber > 1 ? `-${duplicateNumber}` : ""
-    downloadExportResult(
-      result,
-      `${stem}${duplicateSuffix}.${result.extension}`
-    )
   }
 }
 
