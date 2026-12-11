@@ -1,0 +1,80 @@
+/*
+ * Designer-local additions to the SERP Lens design system. Only things with no
+ * SERP Lens equivalent belong here; shared tokens live in theme.css.
+ */
+@theme inline {
+  --font-sans:
+    var(--font-geist-sans), "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+
+  /* AI activity types, mapped onto the SERP Lens agent palettes */
+  --color-agent-system: var(--muted-foreground);
+  --color-agent-inspect: var(--agent-1);
+  --color-agent-search: var(--agent-3);
+  --color-agent-create: var(--agent-2);
+  --color-agent-edit: var(--agent-1);
+  --color-agent-review: var(--agent-4);
+  --color-agent-export: var(--agent-2);
+  --color-agent-assets: var(--agent-3);
+  --color-agent-recovery: var(--muted-foreground);
+
+  /* Window controls on the floating assistant */
+  --color-window-close: #ff5f57;
+  --color-window-minimize: #febc2e;
+  --color-window-maximize: #28c840;
+  --color-window-icon: rgb(0 0 0 / 0.65);
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes agent-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@utility agent-shimmer {
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--muted-foreground) 72%, transparent) 0%,
+    var(--foreground) 42%,
+    color-mix(in oklab, var(--muted-foreground) 72%, transparent) 68%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  animation: agent-shimmer 1.8s linear infinite;
+}

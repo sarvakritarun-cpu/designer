@@ -1,81 +1,103 @@
-import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion"
+/**
+ * Redesigned Accordion (Figma UI Refresh).
+ *
+ * Separate from `src/components/ui/accordion.tsx` because the refresh changes
+ * icon (ChevronDown rotate-180 vs ChevronRight rotate-90), padding (py-2.5 vs
+ * py-4), and adds Basic/Border variants — all breaking for the 9 existing
+ * consumers that rely on the old look and `action` trigger layout.
+ */
+import React, { createContext, use } from 'react'
+import { ChevronDownIcon } from 'lucide-react'
+import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion'
+import { cn } from '../lib/cn'
 
-import { cn } from "@workspace/ui/lib/utils"
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react"
+type AccordionVariant = 'basic' | 'border'
 
-function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
-  return (
-    <AccordionPrimitive.Root
-      data-slot="accordion"
-      className={cn(
-        "flex w-full flex-col overflow-hidden rounded-editor-section border",
-        className
-      )}
-      {...props}
-    />
-  )
+const AccordionVariantContext = createContext<AccordionVariant>('basic')
+
+function Accordion({
+	variant = 'basic',
+	className,
+	...props
+}: AccordionPrimitive.Root.Props & {
+	variant?: AccordionVariant
+}) {
+	return (
+		<AccordionVariantContext value={variant}>
+			<AccordionPrimitive.Root
+				data-slot='accordion'
+				className={cn(
+					variant === 'border' && 'overflow-hidden rounded-lg border',
+					className
+				)}
+				{...props}
+			/>
+		</AccordionVariantContext>
+	)
 }
 
 function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
-  return (
-    <AccordionPrimitive.Item
-      data-slot="accordion-item"
-      className={cn("not-last:border-b data-open:bg-editor-surface", className)}
-      {...props}
-    />
-  )
+	const variant = use(AccordionVariantContext)
+
+	return (
+		<AccordionPrimitive.Item
+			data-slot='accordion-item'
+			className={cn(
+				'border-b last:border-b-0',
+				variant === 'border' && 'px-4',
+				className
+			)}
+			{...props}
+		/>
+	)
 }
 
 function AccordionTrigger({
-  className,
-  children,
-  ...props
-}: AccordionPrimitive.Trigger.Props) {
-  return (
-    <AccordionPrimitive.Header className="flex">
-      <AccordionPrimitive.Trigger
-        data-slot="accordion-trigger"
-        className={cn(
-          "group/accordion-trigger relative flex flex-1 items-start justify-between gap-6 rounded-editor-section border border-transparent p-4 text-left text-ui-title font-medium transition-[color,background-color,border-color,box-shadow] duration-150 outline-none hover:bg-editor-control-hover focus-visible:border-editor-focus focus-visible:ring-3 focus-visible:ring-editor-focus/25 aria-disabled:pointer-events-none aria-disabled:opacity-50 **:data-[slot=accordion-trigger-icon]:ml-auto **:data-[slot=accordion-trigger-icon]:size-4 **:data-[slot=accordion-trigger-icon]:text-editor-text-muted",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        <ChevronDownIcon
-          data-slot="accordion-trigger-icon"
-          className="pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden"
-        />
-        <ChevronUpIcon
-          data-slot="accordion-trigger-icon"
-          className="pointer-events-none hidden shrink-0 group-aria-expanded/accordion-trigger:inline"
-        />
-      </AccordionPrimitive.Trigger>
-    </AccordionPrimitive.Header>
-  )
+	className,
+	triggerClassName,
+	children,
+	action,
+	...props
+}: React.ComponentProps<typeof AccordionPrimitive.Trigger> & {
+	action?: React.ReactNode
+	triggerClassName?: string
+}) {
+	return (
+		<AccordionPrimitive.Header className='flex'>
+			<AccordionPrimitive.Trigger
+				data-slot='accordion-trigger'
+				className={cn(
+					'flex flex-1 cursor-pointer items-center justify-between gap-4 rounded-lg py-2.5 text-left text-sm font-medium text-foreground transition-colors outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&[data-panel-open]>svg]:rotate-180',
+					className
+				)}
+				{...props}>
+				<div
+					className={cn(
+						"flex min-w-0 flex-1 items-center gap-1.5 [&>svg:not([class*='size-'])]:size-3.5",
+						triggerClassName
+					)}>
+					{children}
+					{action}
+				</div>
+				<ChevronDownIcon className='pointer-events-none size-3.5 shrink-0 text-muted-foreground transition-transform duration-(--duration-fast)' />
+			</AccordionPrimitive.Trigger>
+		</AccordionPrimitive.Header>
+	)
 }
 
 function AccordionContent({
-  className,
-  children,
-  ...props
+	className,
+	children,
+	...props
 }: AccordionPrimitive.Panel.Props) {
-  return (
-    <AccordionPrimitive.Panel
-      data-slot="accordion-content"
-      className="overflow-hidden px-4 text-sm data-open:animate-accordion-down data-closed:animate-accordion-up"
-      {...props}
-    >
-      <div
-        className={cn(
-          "h-(--accordion-panel-height) pt-0 pb-4 data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
-          className
-        )}
-      >
-        {children}
-      </div>
-    </AccordionPrimitive.Panel>
-  )
+	return (
+		<AccordionPrimitive.Panel
+			data-slot='accordion-content'
+			className='h-(--accordion-panel-height) overflow-hidden text-sm transition-[height] duration-(--duration-fast) ease-out data-ending-style:h-0 data-starting-style:h-0'
+			{...props}>
+			<div className={cn('pb-2.5 text-sm font-normal', className)}>{children}</div>
+		</AccordionPrimitive.Panel>
+	)
 }
 
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger }

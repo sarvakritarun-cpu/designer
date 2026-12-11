@@ -1,67 +1,80 @@
-/* eslint-disable react-refresh/only-export-components */
-import {
-  type ComponentPropsWithoutRef,
-  type ElementType,
-  type ReactNode,
-} from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import { type ElementType, type ReactNode } from 'react'
+import { type VariantProps, cva } from 'class-variance-authority'
+import { cn } from '../lib/cn'
 
-import { cn } from "@workspace/ui/lib/utils"
-
-const textVariants = cva("", {
-  variants: {
-    tone: {
-      default: "text-foreground",
-      muted: "text-muted-foreground",
-      inherit: "text-inherit",
-    },
-    variant: {
-      display: "text-display-hero font-marketing",
-      section: "text-section-heading font-marketing",
-      subheading: "text-sub-heading font-marketing",
-      "card-title": "text-card-title font-marketing",
-      "body-large": "text-body-large font-marketing",
-      body: "text-body-normal font-marketing",
-      meta: "font-marketing text-sm leading-5",
-    },
-    weight: {
-      normal: "font-normal",
-      medium: "font-medium",
-      semibold: "font-semibold",
-      bold: "font-bold",
-    },
-  },
-  defaultVariants: {
-    tone: "default",
-    variant: "body",
-  },
+export const textVariants = cva('', {
+	variants: {
+		variant: {
+			xs: 'text-xs',
+			sm: 'text-sm',
+			base: 'text-base',
+			lg: 'text-lg',
+			'2xl': 'text-2xl',
+			'3xl': 'text-3xl'
+		},
+		weight: {
+			normal: 'font-normal',
+			medium: 'font-medium'
+		},
+		tone: {
+			foreground: 'text-foreground',
+			muted: 'text-muted-foreground',
+			subtle: 'text-muted-foreground-subtle',
+			success: 'text-success-foreground',
+			warning: 'text-warning-foreground',
+			info: 'text-info-foreground',
+			destructive: 'text-destructive',
+			inherit: 'text-inherit',
+			'inherit-muted': 'text-inherit opacity-65'
+		},
+		mono: {
+			true: 'font-mono tabular-nums'
+		},
+		numeric: {
+			true: 'tabular-nums'
+		},
+		truncate: {
+			true: 'min-w-0 truncate'
+		},
+		decoration: {
+			none: '',
+			strike: 'line-through'
+		}
+	},
+	defaultVariants: {
+		variant: 'sm',
+		weight: 'normal'
+	}
 })
 
-const DEFAULT_ELEMENT: Record<string, ElementType> = {
-  display: "h1",
-  section: "h2",
-  subheading: "h3",
-  "card-title": "h3",
-  "body-large": "p",
-  body: "p",
-  meta: "p",
+interface TextProps extends VariantProps<typeof textVariants> {
+	as?: ElementType
+	className?: string
+	children: ReactNode
 }
 
-type TextProps = VariantProps<typeof textVariants> &
-  Omit<ComponentPropsWithoutRef<"p">, "color"> & {
-    as?: ElementType
-    children?: ReactNode
-  }
-
-function Text({ as, className, tone, variant, weight, ...props }: TextProps) {
-  const Component = as ?? DEFAULT_ELEMENT[variant ?? "body"] ?? "p"
-
-  return (
-    <Component
-      className={cn(textVariants({ tone, variant, weight }), className)}
-      {...props}
-    />
-  )
+export function Text({
+	as: Component = 'p',
+	className,
+	variant,
+	weight,
+	tone,
+	mono,
+	numeric,
+	truncate,
+	decoration,
+	children,
+	...props
+}: TextProps) {
+	return (
+		<Component
+			data-slot='text'
+			className={cn(
+				textVariants({ variant, weight, tone, mono, numeric, truncate, decoration }),
+				className
+			)}
+			{...props}>
+			{children}
+		</Component>
+	)
 }
-
-export { Text, textVariants }

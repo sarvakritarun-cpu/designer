@@ -1,0 +1,135 @@
+import * as React from 'react'
+import { type VariantProps, cva } from 'class-variance-authority'
+import { mergeProps } from '@base-ui/react/merge-props'
+import { useRender } from '@base-ui/react/use-render'
+import { cn } from '../lib/cn'
+
+function BubbleGroup({ className, ...props }: React.ComponentProps<'div'>) {
+	return (
+		<div
+			data-slot='bubble-group'
+			className={cn('flex min-w-0 flex-col gap-2', className)}
+			{...props}
+		/>
+	)
+}
+
+const bubbleVariants = cva(
+	'group/bubble relative flex w-fit min-w-0 flex-col gap-1 group-data-[align=end]/message:self-end data-[align=end]:self-end data-[variant=ghost]:max-w-full',
+	{
+		variants: {
+			width: {
+				default: 'max-w-[80%]',
+				wide: 'max-w-[92%]',
+				full: 'max-w-full'
+			},
+			variant: {
+				default:
+					'*:data-[slot=bubble-content]:bg-primary *:data-[slot=bubble-content]:text-primary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/80',
+				secondary:
+					'*:data-[slot=bubble-content]:bg-secondary *:data-[slot=bubble-content]:text-secondary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-secondary/80',
+				muted:
+					'*:data-[slot=bubble-content]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted/80',
+				tinted:
+					'*:data-[slot=bubble-content]:bg-primary/10 *:data-[slot=bubble-content]:text-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/15',
+				outline:
+					'*:data-[slot=bubble-content]:border-border *:data-[slot=bubble-content]:bg-background [&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground',
+				ghost:
+					'border-none *:data-[slot=bubble-content]:rounded-none *:data-[slot=bubble-content]:bg-transparent *:data-[slot=bubble-content]:p-0 [&>[data-slot=bubble-content]:is(button,a):hover]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground',
+				destructive:
+					'*:data-[slot=bubble-content]:bg-destructive/10 *:data-[slot=bubble-content]:text-destructive [&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/20'
+			}
+		},
+		defaultVariants: {
+			variant: 'default',
+			width: 'default'
+		}
+	}
+)
+
+type BubbleProps = React.ComponentProps<'div'> &
+	VariantProps<typeof bubbleVariants> & {
+		align?: 'start' | 'end'
+	}
+
+function Bubble({
+	variant = 'default',
+	width = 'default',
+	align = 'start',
+	className,
+	...props
+}: BubbleProps) {
+	return (
+		<div
+			data-slot='bubble'
+			data-variant={variant}
+			data-align={align}
+			className={cn(bubbleVariants({ variant, width }), className)}
+			{...props}
+		/>
+	)
+}
+
+function BubbleContent({ className, render, ...props }: useRender.ComponentProps<'div'>) {
+	return useRender({
+		defaultTagName: 'div',
+		props: mergeProps<'div'>(
+			{
+				className: cn(
+					'w-fit max-w-full min-w-0 overflow-hidden rounded-xl border border-transparent px-3 py-2 text-left text-sm leading-relaxed break-words transition-colors outline-none group-data-[align=end]/bubble:self-end focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+					className
+				)
+			},
+			props
+		),
+		render,
+		state: {
+			slot: 'bubble-content'
+		}
+	})
+}
+
+const bubbleReactionsVariants = cva(
+	'absolute z-10 flex w-fit shrink-0 items-center justify-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-sm ring-[3px] ring-card has-[button]:p-0',
+	{
+		variants: {
+			side: {
+				top: 'top-0 -translate-y-3/4',
+				bottom: 'bottom-0 translate-y-3/4'
+			},
+			align: {
+				start: 'left-3',
+				end: 'right-3'
+			}
+		},
+		defaultVariants: {
+			side: 'bottom',
+			align: 'end'
+		}
+	}
+)
+
+type BubbleReactionsProps = React.ComponentProps<'div'> & {
+	align?: 'start' | 'end'
+	side?: 'top' | 'bottom'
+}
+
+function BubbleReactions({
+	side = 'bottom',
+	align = 'end',
+	className,
+	...props
+}: BubbleReactionsProps) {
+	return (
+		<div
+			data-slot='bubble-reactions'
+			data-align={align}
+			data-side={side}
+			className={cn(bubbleReactionsVariants({ side, align }), className)}
+			{...props}
+		/>
+	)
+}
+
+export { Bubble, BubbleContent, BubbleGroup, BubbleReactions, bubbleVariants }
+export type { BubbleProps, BubbleReactionsProps }
