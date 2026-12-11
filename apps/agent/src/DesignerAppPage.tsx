@@ -12,14 +12,23 @@ const DesignerApp = dynamic(() => import("@/App").then((mod) => mod.App), {
   ssr: false,
 })
 
-export function DesignerAppPage({ user }: { user: AuthenticatedDesignerUser }) {
-  return (
-    <AuthenticatedUserProvider user={user}>
-      <ThemeProvider>
-        <TooltipProvider>
-          <DesignerApp />
-        </TooltipProvider>
-      </ThemeProvider>
-    </AuthenticatedUserProvider>
+/** The local editor. Without a `user` it runs signed out. */
+export function DesignerAppPage({
+  user,
+}: {
+  user?: AuthenticatedDesignerUser
+}) {
+  const app = (
+    <ThemeProvider>
+      <TooltipProvider>
+        <DesignerApp />
+      </TooltipProvider>
+    </ThemeProvider>
+  )
+
+  return user ? (
+    <AuthenticatedUserProvider user={user}>{app}</AuthenticatedUserProvider>
+  ) : (
+    app
   )
 }

@@ -1,37 +1,42 @@
 import Image from "next/image"
 import Link from "next/link"
 
-export function MarketingHeader({
-  isAuthenticated,
-}: {
-  isAuthenticated: boolean
-}) {
-  return (
-    <header className="absolute inset-x-0 top-0 z-50">
-      <div className="flex h-[4.5rem] w-full items-center justify-between px-[1.125rem]">
-        <Link
-          aria-label="Sarvakrit Designer home"
-          className="flex items-center gap-2.5 rounded-full border border-transparent py-1 pr-3 pl-1 text-sm font-medium transition-colors hover:border-border hover:bg-card focus-visible:border-foreground/25 focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:outline-none"
-          href="/"
-        >
-          <Image
-            alt=""
-            aria-hidden="true"
-            className="size-8 rounded-full"
-            height={32}
-            priority
-            src="/logo.png"
-            width={32}
-          />
-          Sarvakrit Designer
-        </Link>
+import { StartLink } from "./StartLink"
 
-        <Link
-          className="inline-flex h-9 min-w-[5.25rem] items-center justify-center rounded-full bg-primary px-5 text-xs font-medium text-primary-foreground transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:outline-none active:scale-[0.98]"
-          href={isAuthenticated ? "/design" : "/sign-in"}
-        >
-          {isAuthenticated ? "Open Designer" : "Login"}
-        </Link>
+const NAV_LINKS = [
+  { href: "#features", label: "Features" },
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#faq", label: "FAQ" },
+] as const
+
+export function MarketingHeader() {
+  return (
+    <header className="mk-header">
+      <div className="mk-container flex h-16 items-center justify-between gap-6">
+        <div className="flex items-center gap-10">
+          <Link
+            aria-label="Sarvakrit Designer home"
+            className="mk-label flex items-center gap-2.5"
+            href="/"
+          >
+            <Image
+              alt=""
+              className="size-7 rounded-full"
+              height={28}
+              src="/logo.png"
+              width={28}
+            />
+            Sarvakrit Designer
+          </Link>
+          <nav aria-label="Main" className="hidden items-center gap-7 md:flex">
+            {NAV_LINKS.map(({ href, label }) => (
+              <a className="mk-link" href={href} key={href}>
+                {label}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <StartLink />
       </div>
     </header>
   )

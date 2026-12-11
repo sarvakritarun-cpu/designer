@@ -1,10 +1,9 @@
 import type { ReactNode } from "react"
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
-import Script from "next/script"
 
 import "@workspace/ui/globals.css"
-import { ImpersonationBanner } from "@/admin/ImpersonationBanner"
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/marketing/content"
 
 const geistSans = localFont({
   display: "swap",
@@ -32,22 +31,19 @@ const metadataBase = process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? new URL("https://designer.sarvakrit.com")
       : new URL("http://127.0.0.1:3001")
 
-const ogImageUrl = "/og.png?v=20260729"
+const ogImageUrl = "/og.png?v=20261211"
 
 export const metadata: Metadata = {
   metadataBase,
-  title:
-    "Sarvakrit Designer — AI Graphic Designer for Thumbnails, Social Posts & Ads",
+  title: SITE_TITLE,
   applicationName: "Sarvakrit Designer",
   authors: [{ name: "Sarvakrit" }],
-  description:
-    "Create editable YouTube thumbnails, social media posts, story graphics, and digital ads with your AI graphic designer.",
+  description: SITE_DESCRIPTION,
   keywords: [
-    "AI graphic designer",
+    "online graphic design editor",
     "YouTube thumbnail maker",
     "social media post designer",
     "digital ad creator",
-    "editable graphics",
     "Sarvakrit Designer",
   ],
   robots: "index, follow",
@@ -63,23 +59,21 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Sarvakrit",
-    title: "Your AI graphic designer",
-    description:
-      "Turn a simple prompt into an editable thumbnail, social post, story, or ad.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: [
       {
         url: ogImageUrl,
         width: 1200,
         height: 630,
-        alt: "Sarvakrit Designer — your AI graphic designer",
+        alt: SITE_TITLE,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Your AI graphic designer",
-    description:
-      "Turn a simple prompt into an editable thumbnail, social post, story, or ad.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: [ogImageUrl],
   },
 }
@@ -117,6 +111,14 @@ export default async function RootLayout({
 }: {
   children: ReactNode
 }) {
+  // Reads the session, which would stop public pages being prerendered. Spelled
+  // out, as in app/page.tsx, so the build can drop it.
+  let impersonationBanner: ReactNode = null
+  if (process.env.NEXT_PUBLIC_DESIGNER_ACCOUNTS_AND_AI === "1") {
+    const { ImpersonationBanner } = await import("@/admin/ImpersonationBanner")
+    impersonationBanner = <ImpersonationBanner />
+  }
+
   return (
     <html
       className={`${geistSans.variable} ${geistMono.variable}`}
@@ -124,13 +126,10 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body>
-        <ImpersonationBanner />
+        {/* Runs before anything paints, so a dark page never flashes light. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {impersonationBanner}
         {children}
-        <Script
-          dangerouslySetInnerHTML={{ __html: themeInitScript }}
-          id="theme-initializer"
-          strategy="beforeInteractive"
-        />
       </body>
     </html>
   )

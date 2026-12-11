@@ -1,0 +1,284 @@
+/*
+ * The home page's look, after the SERP Lens marketing site: greys on one cool
+ * hue, hairline borders, Geist at weight 510, and colour only in the glows.
+ * Every rule sits under .mk, so none of it reaches the editor's own theme.
+ */
+.mk {
+  --mk-canvas: #fff;
+  --mk-sunken: oklch(0.976 0.002 248);
+  --mk-fg: oklch(0.205 0.004 248);
+  --mk-muted: oklch(0.47 0.006 248);
+  --mk-subtle: oklch(0.52 0.006 248);
+  --mk-line: oklch(0 0 0 / 0.1);
+  --mk-action: oklch(0.195 0.004 248);
+  --mk-on-action: #fff;
+  --mk-ring: oklch(0.6 0.006 248);
+  --mk-glow: 0.36;
+  --mk-shadow: 0 24px 60px -16px oklch(0 0 0 / 0.18);
+
+  --mk-section: clamp(4rem, 2.2rem + 7vw, 8rem);
+  --mk-header: 4rem;
+
+  min-height: 100dvh;
+  background: var(--mk-canvas);
+  color: var(--mk-fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-theme="dark"] .mk {
+  --mk-canvas: oklch(0.139 0.003 248);
+  --mk-sunken: oklch(0.154 0.003 248);
+  --mk-fg: oklch(0.975 0.002 248);
+  --mk-muted: oklch(0.77 0.008 248);
+  --mk-subtle: oklch(0.68 0.008 248);
+  --mk-line: oklch(1 0 0 / 0.09);
+  --mk-action: oklch(0.922 0.002 248);
+  --mk-on-action: oklch(0.139 0.003 248);
+  --mk-ring: oklch(0.6 0.008 248);
+  --mk-glow: 0.5;
+  --mk-shadow: none;
+}
+
+html:has(.mk) {
+  scroll-padding-top: 4rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.mk) {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer components {
+  .mk :where(a, button, summary):focus-visible {
+    border-radius: 0.25rem;
+    outline: 2px solid var(--mk-ring);
+    outline-offset: 2px;
+  }
+
+  .mk-container {
+    width: 100%;
+    max-width: calc(1280px + 3rem);
+    margin-inline: auto;
+    padding-inline: 1.5rem;
+  }
+
+  .mk-section {
+    padding-block: var(--mk-section);
+  }
+
+  /* Type. Size carries the hierarchy; nothing is bold. */
+  .mk :where(h1, h2, h3) {
+    font-weight: 510;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+
+  .mk-display {
+    font-size: clamp(2.5rem, 1.879rem + 2.652vw, 4rem);
+    line-height: 1.06;
+  }
+
+  .mk-headline {
+    font-size: clamp(2rem, 1.586rem + 1.768vw, 3rem);
+    line-height: 1.12;
+  }
+
+  .mk-title {
+    font-size: clamp(1.75rem, 1.439rem + 1.326vw, 2.5rem);
+    line-height: 1.15;
+  }
+
+  .mk-lead {
+    color: var(--mk-muted);
+    font-size: 1.125rem;
+    line-height: 1.556;
+    text-wrap: pretty;
+  }
+
+  .mk-label {
+    font-size: 0.9375rem;
+    font-weight: 510;
+    line-height: 1.375;
+    letter-spacing: -0.011em;
+  }
+
+  .mk-body {
+    color: var(--mk-muted);
+    font-size: 0.9375rem;
+    line-height: 1.533;
+    text-wrap: pretty;
+  }
+
+  .mk-index {
+    color: var(--mk-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mk-button {
+    display: inline-flex;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding-inline: 1.125rem;
+    font-size: 0.875rem;
+    font-weight: 510;
+    white-space: nowrap;
+    transition:
+      opacity 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .mk .mk-button:focus-visible {
+    border-radius: 999px;
+  }
+
+  .mk-button-primary {
+    background: var(--mk-action);
+    color: var(--mk-on-action);
+  }
+
+  .mk-button-primary:hover {
+    opacity: 0.9;
+  }
+
+  .mk-button-outline {
+    border-color: var(--mk-line);
+  }
+
+  .mk-button-outline:hover {
+    background: var(--mk-sunken);
+  }
+
+  .mk-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid var(--mk-line);
+    background: color-mix(in oklab, var(--mk-canvas) 80%, transparent);
+    backdrop-filter: blur(20px);
+  }
+
+  .mk-link {
+    color: var(--mk-muted);
+    font-size: 0.875rem;
+    transition: color 150ms ease;
+  }
+
+  .mk-link:hover {
+    color: var(--mk-fg);
+  }
+
+  .mk-line {
+    border-color: var(--mk-line);
+  }
+
+  /* Each picture comes in both themes; the hidden one is never downloaded. */
+  .mk-dark-only,
+  [data-theme="dark"] .mk-light-only {
+    display: none;
+  }
+
+  [data-theme="dark"] .mk-dark-only {
+    display: block;
+  }
+
+  .mk-frame {
+    overflow: clip;
+    border: 1px solid var(--mk-line);
+    border-radius: 1rem;
+    background: var(--mk-sunken);
+  }
+
+  .mk-fade {
+    mask-image: linear-gradient(
+      180deg,
+      black 62%,
+      rgb(0 0 0 / 0.45) 84%,
+      transparent
+    );
+  }
+
+  /* The hero picture stands upright as the page scrolls. */
+  .mk-stage {
+    position: relative;
+    z-index: 0;
+    perspective: 1800px;
+    perspective-origin: 50% 0%;
+  }
+
+  .mk-stage > .mk-frame {
+    box-shadow: var(--mk-shadow);
+    transform-origin: 50% 0%;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
+      .mk-stage > .mk-frame {
+        animation: mk-upright linear both;
+        animation-timeline: scroll(root block);
+        animation-range: 0 480px;
+      }
+    }
+  }
+
+  /*
+   * Glows are small stretched pictures. Painting the same colours as CSS
+   * gradients held back the first paint by most of a second.
+   */
+  .mk-glow {
+    position: absolute;
+    z-index: -1;
+    background: center / 100% 100% no-repeat;
+    opacity: var(--mk-glow);
+    pointer-events: none;
+  }
+
+  .mk-glow-hero {
+    inset: -12rem -30vw;
+    background-image: url("./images/glow-hero.webp");
+  }
+
+  .mk-glow-closing {
+    inset: 0;
+    background-image: url("./images/glow-closing.webp");
+  }
+
+  .mk-faq summary {
+    display: flex;
+    cursor: pointer;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding-block: 1.25rem;
+    list-style: none;
+  }
+
+  .mk-faq summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mk-faq svg {
+    flex-shrink: 0;
+    color: var(--mk-subtle);
+    transition: rotate 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mk-faq [open] svg {
+    rotate: 45deg;
+  }
+}
+
+@keyframes mk-upright {
+  from {
+    transform: rotateX(18deg) scale(0.94);
+  }
+  to {
+    transform: rotateX(0deg) scale(1);
+  }
+}

@@ -1,27 +1,24 @@
-import { getSessionCookie } from "better-auth/cookies"
-import { headers } from "next/headers"
-
 import { MarketingPage } from "@/marketing/MarketingPage"
-import { DocumentDashboardPage } from "@/documents/DocumentDashboardPage"
-import { getSessionOrNull } from "@/lib/auth-server"
-import { getDocumentStorageMode } from "@/storage/r2"
+import { SITE_DESCRIPTION } from "@/marketing/content"
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  applicationCategory: "DesignApplication",
+  description: SITE_DESCRIPTION,
+  name: "Sarvakrit Designer",
+  operatingSystem: "Web",
+  url: "https://designer.sarvakrit.com",
+}
 
 export default async function Page() {
-  const requestHeaders = await headers()
-  const isAuthenticated = Boolean(getSessionCookie(requestHeaders))
-  const session = isAuthenticated ? await getSessionOrNull() : null
-  if (session && getDocumentStorageMode() !== "indexeddb") {
-    return <DocumentDashboardPage user={session.user} />
-  }
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    applicationCategory: "DesignApplication",
-    description:
-      "Create editable YouTube thumbnails, social media posts, story graphics, and digital ads with AI.",
-    name: "Sarvakrit Designer",
-    operatingSystem: "Web",
-    url: "https://designer.sarvakrit.com",
+  // Spelled out rather than imported from lib/features so the build can drop the
+  // dashboard, and its scripts, from this page. See next.config.ts.
+  if (process.env.NEXT_PUBLIC_DESIGNER_ACCOUNTS_AND_AI === "1") {
+    const { signedInDashboard } =
+      await import("@/documents/signed-in-dashboard")
+    const dashboard = await signedInDashboard()
+    if (dashboard) return dashboard
   }
 
   return (
@@ -30,7 +27,7 @@ export default async function Page() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         type="application/ld+json"
       />
-      <MarketingPage isAuthenticated={isAuthenticated} />
+      <MarketingPage />
     </>
   )
 }
