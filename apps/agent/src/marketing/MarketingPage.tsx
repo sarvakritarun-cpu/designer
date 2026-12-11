@@ -1,90 +1,136 @@
 import Image from "next/image"
 
-import { HeroDesignerDemo } from "./HeroDesignerDemo"
-import { MarketingFeaturesBento } from "./MarketingFeaturesBento"
+import { STEPS } from "./content"
+import heroDark from "./images/hero-dark.webp"
+import heroLight from "./images/hero-light.webp"
+import "./marketing.css"
+import { MarketingFaq } from "./MarketingFaq"
+import { MarketingFeatures } from "./MarketingFeatures"
 import { MarketingHeader } from "./MarketingHeader"
+import { StartLink } from "./StartLink"
+import { ThemedImage } from "./ThemedImage"
 
-function MarketingContainer({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
+function Hero() {
   return (
-    <div className={`mx-auto w-full max-w-7xl px-5 sm:px-8 ${className}`}>
-      {children}
-    </div>
+    <section className="mk-line overflow-clip border-b pt-16 pb-16 md:pt-24 md:pb-24">
+      <div className="mk-container">
+        <h1 className="mk-display max-w-[24ch]">
+          Design posts, thumbnails, and ads in your browser
+        </h1>
+        <p className="mk-lead mt-6 max-w-[34rem]">
+          Draw shapes, set type, add photos, and export when you’re done.
+          There’s nothing to install and no account to create.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-2.5">
+          <StartLink />
+          <a className="mk-button mk-button-outline" href="#how-it-works">
+            See how it works
+          </a>
+        </div>
+
+        <div className="mk-stage mt-14 md:mt-20">
+          <div aria-hidden="true" className="mk-glow mk-glow-hero" />
+          <div className="mk-frame">
+            <ThemedImage
+              alt="The Designer editor with a story, a thumbnail, and a square post for a night market on the canvas"
+              className="h-auto w-full"
+              dark={heroDark}
+              light={heroLight}
+              priority
+              sizes="(min-width: 83rem) 1280px, 100vw"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
 
-export function MarketingPage({
-  isAuthenticated,
-}: {
-  isAuthenticated: boolean
-}) {
+function HowItWorks() {
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <section className="mk-line border-t" id="how-it-works">
+      <div className="mk-container mk-section">
+        <h2 className="mk-headline">How it works</h2>
+        <ol className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-3">
+          {STEPS.map(({ body, title }, index) => (
+            <li key={title}>
+              <p aria-hidden="true" className="mk-index">
+                0{index + 1}
+              </p>
+              <h3 className="mk-label mt-3 text-lg">{title}</h3>
+              <p className="mk-body mt-2">{body}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+function Faq() {
+  return (
+    <section className="mk-line border-t" id="faq">
+      <div className="mk-container mk-section grid gap-x-18 gap-y-10 lg:grid-cols-[26rem_minmax(0,1fr)]">
+        <h2 className="mk-headline">Questions</h2>
+        <MarketingFaq />
+      </div>
+    </section>
+  )
+}
+
+function Closing() {
+  return (
+    <section className="mk-line relative z-0 overflow-clip border-t">
+      <div aria-hidden="true" className="mk-glow mk-glow-closing" />
+      <div className="mk-container flex flex-col items-center py-28 text-center md:pt-40 md:pb-36">
+        <h2 className="mk-headline">Your canvas is ready</h2>
+        <p className="mk-body mt-4">Open it and make something.</p>
+        <StartLink className="mt-9" />
+      </div>
+    </section>
+  )
+}
+
+function Footer() {
+  return (
+    <footer className="mk-line border-t py-8">
+      <div className="mk-container flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="mk-label flex items-center gap-2.5">
+          <Image
+            alt=""
+            className="size-7 rounded-full"
+            height={28}
+            src="/logo.png"
+            width={28}
+          />
+          Sarvakrit Designer
+        </p>
+        <p className="mk-link">
+          © {new Date().getFullYear()} Sarvakrit. All rights reserved.
+        </p>
+      </div>
+    </footer>
+  )
+}
+
+export function MarketingPage() {
+  return (
+    <div className="mk">
       <a
-        className="fixed top-2 left-2 z-[60] -translate-y-20 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground focus:translate-y-0"
+        className="mk-button mk-button-primary fixed top-3 left-3 z-[60] -translate-y-20 focus:translate-y-0"
         href="#main-content"
       >
         Skip to content
       </a>
-      <MarketingHeader isAuthenticated={isAuthenticated} />
+      <MarketingHeader />
       <main id="main-content">
-        <section
-          className="relative overflow-hidden border-b border-border"
-          id="product"
-        >
-          <MarketingContainer className="relative max-w-[73.125rem] pt-[6.35rem] pb-10 sm:pt-[6.4rem] sm:pb-11">
-            <div className="mx-auto text-center">
-              <p className="mx-auto flex h-[3.4rem] w-fit min-w-[15.75rem] items-center justify-center rounded-full border border-foreground px-8 text-[clamp(1.3rem,2.35vw,1.9rem)] leading-none font-medium tracking-[-0.025em]">
-                AI-Powered
-              </p>
-              <h1 className="mt-5 text-[clamp(3.25rem,5vw,4rem)] leading-none font-medium tracking-[-0.055em] text-foreground">
-                Graphic Design
-              </h1>
-            </div>
-            <div className="mt-[3.45rem]">
-              <HeroDesignerDemo />
-            </div>
-          </MarketingContainer>
-        </section>
-
-        <section
-          className="scroll-mt-20 border-b border-border py-20 sm:py-28"
-          id="features"
-        >
-          <MarketingContainer>
-            <MarketingFeaturesBento />
-          </MarketingContainer>
-        </section>
+        <Hero />
+        <MarketingFeatures />
+        <HowItWorks />
+        <Faq />
+        <Closing />
       </main>
-
-      <footer className="border-t border-border py-8">
-        <MarketingContainer className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <Image
-              alt=""
-              aria-hidden="true"
-              className="size-8 rounded-lg"
-              height={32}
-              src="/logo.png"
-              width={32}
-            />
-            <div>
-              <p className="text-sm font-medium">Sarvakrit Designer</p>
-              <p className="text-xs text-muted-foreground">
-                Your AI graphic designer.
-              </p>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} Sarvakrit. All rights reserved.
-          </p>
-        </MarketingContainer>
-      </footer>
+      <Footer />
     </div>
   )
 }
