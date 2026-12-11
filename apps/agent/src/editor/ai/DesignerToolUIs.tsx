@@ -57,20 +57,20 @@ function ToolResultShell({
   tone: string
 }) {
   return (
-    <div className="my-1 rounded-editor-control">
-      <div className="flex items-center gap-2 rounded-editor-control px-1 py-1.5">
+    <div className="my-1 rounded-md">
+      <div className="flex items-center gap-2 rounded-md px-1 py-1.5">
         <span
           className={`grid size-6 shrink-0 place-items-center rounded-full ${tone}`}
         >
           <Icon className="size-3.5" />
         </span>
         <span
-          className={`text-ui-small min-w-0 flex-1 truncate ${running ? "agent-shimmer" : failed ? "text-destructive" : "text-editor-text-muted"}`}
+          className={`min-w-0 flex-1 truncate text-xs ${running ? "agent-shimmer" : failed ? "text-destructive" : "text-muted-foreground"}`}
         >
           {failed ? failedLabel : label}
         </span>
         {running ? (
-          <LoaderCircle className="size-3.5 animate-spin text-editor-text-muted" />
+          <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" />
         ) : failed ? (
           <CircleAlert className="size-3.5 text-destructive" />
         ) : (
@@ -116,7 +116,7 @@ export function WebSearchToolUI({
             if (!url) return null
             return (
               <a
-                className="text-ui-small flex min-w-0 items-center gap-2 text-editor-text-muted hover:text-editor-text"
+                className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
                 href={url}
                 key={`${url}-${index}`}
                 rel="noreferrer"
@@ -162,7 +162,7 @@ export function WebFetchToolUI({
     >
       {url ? (
         <a
-          className="text-ui-small inline-flex items-center gap-1 text-agent-inspect hover:underline"
+          className="inline-flex items-center gap-1 text-xs text-agent-inspect hover:underline"
           href={url}
           rel="noreferrer"
           target="_blank"
@@ -210,7 +210,7 @@ export function ImageSearchToolUI({
               if (!thumbnailUrl || !pageUrl) return null
               return (
                 <a
-                  className="group/image relative aspect-square overflow-hidden rounded-editor-control bg-editor-control"
+                  className="group/image relative aspect-square overflow-hidden rounded-md bg-muted"
                   href={pageUrl}
                   key={`${pageUrl}-${index}`}
                   rel="noreferrer"
@@ -228,7 +228,7 @@ export function ImageSearchToolUI({
             })}
           </div>
           <a
-            className="mt-1.5 inline-flex items-center gap-1 text-ui-meta text-editor-text-muted hover:text-editor-text"
+            className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             href="https://www.pexels.com"
             rel="noreferrer"
             target="_blank"
@@ -270,7 +270,7 @@ export function ImportImageToolUI({
     >
       {!running && pageUrl ? (
         <a
-          className="inline-flex items-center gap-1 text-ui-meta text-editor-text-muted hover:text-editor-text"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           href={pageUrl}
           rel="noreferrer"
           target="_blank"

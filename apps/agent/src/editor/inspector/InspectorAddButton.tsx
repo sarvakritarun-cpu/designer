@@ -16,7 +16,7 @@ export function InspectorAddButton({
     <Button
       aria-label={label}
       className={cn(
-        "w-full justify-center gap-1.5 border border-dashed border-editor-border bg-editor-surface/45 text-editor-text-muted hover:border-editor-text-muted/45 hover:bg-editor-control-hover hover:text-editor-text",
+        "w-full justify-center gap-1.5 border border-dashed border-border bg-background/45 text-muted-foreground hover:border-muted-foreground/45 hover:bg-accent hover:text-foreground",
         className
       )}
       onClick={onClick}

@@ -232,8 +232,8 @@ describe("Designer skill discovery", () => {
 
     const skillChip = screen.getByLabelText("Design skill: Logo design")
     expect(skillChip.textContent).toBe("Logo design")
-    expect(skillChip.className).toContain("border-editor-border")
-    expect(skillChip.className).toContain("bg-editor-control")
+    expect(skillChip.className).toContain("border-border")
+    expect(skillChip.className).toContain("bg-muted")
     expect(skillChip.className).not.toContain("agent-create")
     expect(screen.getByText("Create a school logo")).toBeTruthy()
     expect(screen.queryByText(/:command\[/)).toBeNull()

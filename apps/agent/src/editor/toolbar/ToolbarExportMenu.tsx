@@ -21,7 +21,7 @@ export function ToolbarExportMenu() {
       </ToolButton>
       {open && (
         <div
-          className="absolute top-full right-0 z-40 mt-2 w-72 rounded-editor-section border border-editor-border bg-popover/96 p-3 text-popover-foreground shadow-editor-popover backdrop-blur-xl"
+          className="absolute top-full right-0 z-40 mt-2 w-72 rounded-lg border border-border bg-popover/96 p-3 text-popover-foreground shadow-lg backdrop-blur-xl"
           data-testid="page-export-menu"
         >
           <EditorExportPanel compact />

@@ -5,8 +5,8 @@ import { Button } from "@workspace/ui/components/button"
 
 function ScreenCard({ children }: { children: ReactNode }) {
   return (
-    <main className="grid h-dvh w-dvw place-items-center bg-editor-canvas p-6 text-editor-text">
-      <section className="w-full max-w-md rounded-editor-panel border border-editor-border bg-editor-panel p-6 shadow-editor-panel">
+    <main className="grid h-dvh w-dvw place-items-center bg-background p-6 text-foreground">
+      <section className="w-full max-w-md rounded-xl border border-border bg-panel p-6 shadow-md">
         {children}
       </section>
     </main>
@@ -16,11 +16,9 @@ function ScreenCard({ children }: { children: ReactNode }) {
 export function LockedScreen({ onRetry }: { onRetry: () => void }) {
   return (
     <ScreenCard>
-      <LockKeyhole className="mb-4 size-7 text-editor-text-muted" />
-      <h1 className="font-heading text-ui-title font-semibold">
-        Design open in another tab
-      </h1>
-      <p className="mt-2 text-ui-control leading-5 text-editor-text-muted">
+      <LockKeyhole className="mb-4 size-7 text-muted-foreground" />
+      <h1 className="text-sm font-medium">Design open in another tab</h1>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">
         Close the other editor tab, then retry. Only one tab can edit this local
         design at a time.
       </p>
@@ -43,10 +41,8 @@ export function StorageUnavailableScreen({
   return (
     <ScreenCard>
       <AlertTriangle className="mb-4 size-7 text-destructive" />
-      <h1 className="font-heading text-ui-title font-semibold">
-        Local storage is unavailable
-      </h1>
-      <p className="mt-2 text-ui-control leading-5 text-editor-text-muted">
+      <h1 className="text-sm font-medium">Local storage is unavailable</h1>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">
         {error.message}. You can retry or continue without autosave.
       </p>
       <div className="mt-5 flex gap-2">
@@ -81,10 +77,8 @@ export function RecoveryScreen({
   return (
     <ScreenCard>
       <AlertTriangle className="mb-4 size-7 text-destructive" />
-      <h1 className="font-heading text-ui-title font-semibold">
-        This autosave needs recovery
-      </h1>
-      <p className="mt-2 text-ui-control leading-5 text-editor-text-muted">
+      <h1 className="text-sm font-medium">This autosave needs recovery</h1>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">
         {error.message}. The saved data has been preserved and will not be
         overwritten until you choose what to do.
       </p>

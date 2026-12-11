@@ -29,8 +29,8 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
           mixed,
         }) => (
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2 text-ui-control">
-              <span className="min-w-0 truncate text-editor-text-muted">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="min-w-0 truncate text-muted-foreground">
                 {activeName}
               </span>
               <Button
@@ -44,13 +44,13 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
             </div>
 
             {mixed && (
-              <div className="rounded-editor-section border border-dashed border-editor-border p-2 text-ui-control text-editor-text-muted">
+              <div className="rounded-lg border border-dashed border-border p-2 text-xs text-muted-foreground">
                 Mixed export settings
               </div>
             )}
 
             {activeSettings.length === 0 ? (
-              <div className="rounded-editor-section border border-dashed border-editor-border p-3 text-center text-ui-control text-editor-text-muted">
+              <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
                 No export settings.
               </div>
             ) : (
@@ -58,7 +58,7 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
                 {activeSettings.map((setting, index) => (
                   <ExportSettingItem index={index} key={index}>
                     {({ actions, supportsScale }) => (
-                      <div className="grid grid-cols-[1fr_4.5rem_auto] items-center gap-2 rounded-editor-section border border-editor-border bg-editor-surface p-2">
+                      <div className="grid grid-cols-[1fr_4.5rem_auto] items-center gap-2 rounded-lg border border-border bg-background p-2">
                         <Select
                           onValueChange={(value) =>
                             actions.updateFormat(value as typeof setting.format)
@@ -122,7 +122,7 @@ export function EditorExportPanel({ compact = false }: { compact?: boolean }) {
             )}
 
             {exportError && (
-              <p className="text-ui-control text-destructive" role="alert">
+              <p className="text-xs text-destructive" role="alert">
                 {exportError}
               </p>
             )}

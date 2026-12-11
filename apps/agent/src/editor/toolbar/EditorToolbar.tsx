@@ -21,7 +21,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
 
   return (
     <header
-      className="relative flex items-center justify-between gap-2 rounded-full border border-editor-border bg-editor-panel/96 px-2 py-1.5 text-editor-text shadow-editor-panel backdrop-blur-xl"
+      className="relative flex items-center justify-between gap-2 rounded-full border border-border bg-panel/96 px-2 py-1.5 text-foreground shadow-md backdrop-blur-xl"
       data-testid="editor-toolbar"
     >
       <div className="flex min-w-0 items-center gap-1">
@@ -33,7 +33,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
                   {({ actions, active }) => (
                     <>
                       {index === 2 && (
-                        <div className="mx-1 h-5 w-px bg-editor-border" />
+                        <div className="mx-1 h-5 w-px bg-border" />
                       )}
                       <ToolButton
                         active={active}
@@ -49,7 +49,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
             </>
           )}
         </ToolbarRoot>
-        <div className="mx-1 h-5 w-px bg-editor-border" />
+        <div className="mx-1 h-5 w-px bg-border" />
         <ToolButton
           label="Zoom out"
           onClick={() => editor.applyZoom(120, 400, 300)}
@@ -57,7 +57,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
           <ZoomOut />
         </ToolButton>
         <Button
-          className="h-7 min-w-14 rounded-full px-2 text-ui-control tabular-nums"
+          className="h-7 min-w-14 rounded-full px-2 text-xs tabular-nums"
           onClick={() => runCommand("view.zoom100")}
           size="sm"
           type="button"

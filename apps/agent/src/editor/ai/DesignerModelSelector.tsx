@@ -48,7 +48,7 @@ export function DesignerModelSelector({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label="Choose AI model"
-        className="flex h-7 max-w-36 items-center gap-1.5 rounded-full px-2 text-ui-meta text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+        className="flex h-7 max-w-36 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
         disabled={disabled}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -70,22 +70,22 @@ export function DesignerModelSelector({
         sideOffset={8}
       >
         <Command className="flex min-h-0 flex-col bg-transparent">
-          <div className="flex h-10 items-center gap-2 border-b border-editor-border px-3">
-            <Search className="size-3.5 text-editor-text-muted" />
+          <div className="flex h-10 items-center gap-2 border-b border-border px-3">
+            <Search className="size-3.5 text-muted-foreground" />
             <Command.Input
               aria-label="Search models"
-              className="h-full min-w-0 flex-1 bg-transparent text-ui-control text-editor-text outline-none placeholder:text-editor-text-muted"
+              className="h-full min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
               placeholder="Search models…"
             />
           </div>
           <Command.List className="max-h-64 overflow-y-auto p-1.5">
-            <Command.Empty className="text-ui-small p-4 text-center text-editor-text-muted">
+            <Command.Empty className="p-4 text-center text-xs text-muted-foreground">
               No model found.
             </Command.Empty>
             <Command.Group heading="Vercel Free Tier">
               {SELECTABLE_DESIGNER_MODELS.map((model) => (
                 <Command.Item
-                  className="relative flex cursor-default items-start gap-2 rounded-editor-control px-2.5 py-2 text-left outline-none data-[selected=true]:bg-editor-control-active"
+                  className="relative flex cursor-default items-start gap-2 rounded-md px-2.5 py-2 text-left outline-none data-[selected=true]:bg-accent"
                   key={model.id}
                   keywords={[model.name, model.role]}
                   onSelect={() => {
@@ -95,18 +95,18 @@ export function DesignerModelSelector({
                   value={model.id}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline gap-1.5 text-ui-control font-medium text-editor-text">
+                    <span className="flex items-baseline gap-1.5 text-xs font-medium text-foreground">
                       {model.role}
-                      <span className="truncate text-ui-meta font-normal text-editor-text-muted">
+                      <span className="truncate text-xs font-normal text-muted-foreground">
                         {model.name}
                       </span>
                     </span>
-                    <span className="mt-0.5 block truncate text-ui-meta text-editor-text-muted">
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                       {model.description}
                     </span>
                   </span>
                   {model.id === value ? (
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-editor-text" />
+                    <Check className="mt-0.5 size-3.5 shrink-0 text-foreground" />
                   ) : null}
                 </Command.Item>
               ))}

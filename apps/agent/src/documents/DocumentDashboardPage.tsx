@@ -25,7 +25,7 @@ function NewDocumentCard() {
   return (
     <button
       aria-busy={creating}
-      className="group overflow-hidden rounded-editor-panel border border-dashed border-editor-border bg-editor-panel/55 text-left shadow-editor-panel transition-[border-color,background-color] hover:border-editor-text-muted/40 hover:bg-editor-panel disabled:pointer-events-none disabled:opacity-60"
+      className="group overflow-hidden rounded-xl border border-dashed border-border bg-panel/55 text-left shadow-md transition-[border-color,background-color] hover:border-muted-foreground/40 hover:bg-panel disabled:pointer-events-none disabled:opacity-60"
       disabled={creating}
       onClick={() => {
         setCreating(true)
@@ -35,16 +35,16 @@ function NewDocumentCard() {
       }}
       type="button"
     >
-      <span className="flex aspect-[16/10] items-center justify-center bg-editor-surface transition-colors group-hover:bg-editor-control-hover">
-        <span className="grid size-11 place-items-center rounded-full border border-editor-border bg-editor-panel text-editor-text shadow-editor-panel">
+      <span className="flex aspect-[16/10] items-center justify-center bg-background transition-colors group-hover:bg-accent">
+        <span className="grid size-11 place-items-center rounded-full border border-border bg-panel text-foreground shadow-md">
           <FilePlus2 className="size-5" />
         </span>
       </span>
       <span className="block p-4">
-        <span className="block text-ui-title font-medium text-editor-text">
+        <span className="block text-sm font-medium text-foreground">
           {creating ? "Creating…" : "New design"}
         </span>
-        <span className="mt-1 block text-ui-meta text-editor-text-muted">
+        <span className="mt-1 block text-xs text-muted-foreground">
           Start with a blank canvas
         </span>
       </span>
@@ -56,12 +56,12 @@ function DocumentCardSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel shadow-editor-panel"
+      className="overflow-hidden rounded-xl border border-border bg-panel shadow-md"
     >
-      <div className="aspect-[16/10] animate-pulse bg-editor-control" />
+      <div className="aspect-[16/10] animate-pulse bg-muted" />
       <div className="space-y-2 p-4">
-        <div className="h-3 w-2/5 animate-pulse rounded-full bg-editor-control" />
-        <div className="h-2.5 w-3/5 animate-pulse rounded-full bg-editor-control" />
+        <div className="h-3 w-2/5 animate-pulse rounded-full bg-muted" />
+        <div className="h-2.5 w-3/5 animate-pulse rounded-full bg-muted" />
       </div>
     </div>
   )
@@ -78,15 +78,13 @@ function DocumentCard({
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <article className="group overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel shadow-editor-panel transition-colors hover:border-editor-text-muted/40">
+    <article className="group overflow-hidden rounded-xl border border-border bg-panel shadow-md transition-colors hover:border-muted-foreground/40">
       <button
-        className="block aspect-[16/10] w-full bg-editor-surface transition-colors hover:bg-editor-control-hover"
+        className="block aspect-[16/10] w-full bg-background transition-colors hover:bg-accent"
         onClick={() => router.push(`/design/${document.id}`)}
         type="button"
       >
-        <span className="text-ui-title text-editor-text-muted">
-          Open design
-        </span>
+        <span className="text-sm text-muted-foreground">Open design</span>
       </button>
       <div className="flex items-center justify-between p-4">
         <button
@@ -94,26 +92,26 @@ function DocumentCard({
           onClick={() => router.push(`/design/${document.id}`)}
           type="button"
         >
-          <h2 className="truncate text-ui-title font-medium text-editor-text">
+          <h2 className="truncate text-sm font-medium text-foreground">
             {document.title}
           </h2>
-          <p className="mt-1 text-ui-meta text-editor-text-muted">
+          <p className="mt-1 text-xs text-muted-foreground">
             Updated {new Date(document.updatedAt).toLocaleString()}
           </p>
         </button>
         <div className="relative">
           <button
             aria-label={`Actions for ${document.title}`}
-            className="rounded-editor-control p-2 text-editor-text-muted transition-colors hover:bg-editor-control-hover hover:text-editor-text"
+            className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             onClick={() => setMenuOpen((value) => !value)}
             type="button"
           >
             <MoreHorizontal className="size-4" />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 z-10 mt-1 w-36 rounded-editor-section border border-editor-border bg-editor-panel p-1 text-editor-text shadow-editor-popover">
+            <div className="absolute right-0 z-10 mt-1 w-36 rounded-lg border border-border bg-panel p-1 text-foreground shadow-lg">
               <button
-                className="w-full rounded-editor-control px-3 py-2 text-left text-ui-title hover:bg-editor-control-hover"
+                className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
                 onClick={() => {
                   const title = window.prompt("Rename design", document.title)
                   setMenuOpen(false)
@@ -127,7 +125,7 @@ function DocumentCard({
                 Rename
               </button>
               <button
-                className="flex w-full items-center gap-2 rounded-editor-control px-3 py-2 text-left text-ui-title text-destructive hover:bg-destructive/10"
+                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-destructive/10"
                 onClick={() => {
                   setMenuOpen(false)
                   if (!window.confirm(`Move “${document.title}” to trash?`)) {
@@ -204,13 +202,13 @@ function Dashboard() {
   }, [])
 
   return (
-    <main className="relative min-h-dvh bg-editor-canvas text-editor-text">
+    <main className="relative min-h-dvh bg-background text-foreground">
       <div className="absolute top-4 right-4 z-20 sm:top-6 sm:right-6">
         <AccountMenu />
       </div>
       <div className="mx-auto max-w-7xl px-5 pt-20 pb-8 sm:px-6 sm:pt-24">
         {error && (
-          <div className="mb-6 rounded-editor-section border border-destructive/30 bg-destructive/10 p-4 text-ui-title text-destructive">
+          <div className="mb-6 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
             {error}
           </div>
         )}
@@ -237,7 +235,7 @@ function Dashboard() {
         </section>
         {nextCursor && (
           <button
-            className="mt-6 rounded-editor-control border border-editor-border bg-editor-panel px-4 py-2 text-ui-title hover:bg-editor-control-hover"
+            className="mt-6 rounded-md border border-border bg-panel px-4 py-2 text-sm hover:bg-accent"
             onClick={() => {
               void listCloudDocuments({ cursor: nextCursor }).then((page) => {
                 setDocuments((current) => [
@@ -257,18 +255,18 @@ function Dashboard() {
         )}
         {trash.length > 0 && (
           <section className="mt-12">
-            <h2 className="mb-3 text-ui-title font-medium text-editor-text-muted">
+            <h2 className="mb-3 text-sm font-medium text-muted-foreground">
               Trash
             </h2>
             <div className="space-y-2">
               {trash.map((document) => (
                 <div
-                  className="flex items-center justify-between rounded-editor-section border border-editor-border bg-editor-panel px-4 py-3"
+                  className="flex items-center justify-between rounded-lg border border-border bg-panel px-4 py-3"
                   key={document.id}
                 >
-                  <span className="text-ui-title">{document.title}</span>
+                  <span className="text-sm">{document.title}</span>
                   <button
-                    className="flex items-center gap-2 rounded-editor-control px-3 py-1.5 text-ui-meta text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
+                    className="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
                     onClick={() =>
                       void restoreCloudDocument(document.id).then(refresh)
                     }
@@ -282,7 +280,7 @@ function Dashboard() {
             </div>
             {trashNextCursor && (
               <button
-                className="mt-3 rounded-editor-control border border-editor-border bg-editor-panel px-3 py-1.5 text-ui-meta hover:bg-editor-control-hover"
+                className="mt-3 rounded-md border border-border bg-panel px-3 py-1.5 text-xs hover:bg-accent"
                 onClick={() => {
                   void listCloudDocuments({
                     cursor: trashNextCursor,

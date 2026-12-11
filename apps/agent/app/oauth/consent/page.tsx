@@ -47,7 +47,7 @@ export default async function OAuthConsentPage({
         subtitle="The requesting application could not be verified."
         title="Invalid authorization request"
       >
-        <p className="text-ui-control text-destructive">
+        <p className="text-xs text-destructive">
           Return to your MCP client and start the connection again.
         </p>
       </AuthShell>

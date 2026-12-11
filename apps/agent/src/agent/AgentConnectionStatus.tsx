@@ -2,14 +2,14 @@ import { useAgentBridgeStatus } from "./context"
 
 function statusClass(status: string) {
   if (status === "connected") {
-    return "bg-emerald-500"
+    return "bg-success"
   }
   if (
     status === "connecting" ||
     status === "authenticating" ||
     status === "reconnecting"
   ) {
-    return "bg-amber-500"
+    return "bg-warning"
   }
   if (status === "disabled") {
     return "bg-muted-foreground"

@@ -1,7 +1,6 @@
 import {
   AlignCenterHorizontal,
   BoxSelect,
-  ChevronDown,
   Database,
   ImageDown,
   Paintbrush,
@@ -18,7 +17,6 @@ import {
 } from "@workspace/ui/components/accordion"
 import {
   Item,
-  ItemActions,
   ItemContent,
   ItemDescription,
   ItemMedia,
@@ -91,31 +89,25 @@ export function InspectorDisclosure({
   return (
     <AccordionItem
       className={cn(
-        "overflow-hidden rounded-editor-section border border-editor-border bg-editor-surface shadow-none transition-colors duration-150 data-open:bg-editor-surface",
+        "overflow-hidden rounded-lg border border-border bg-background last:border-b",
         className
       )}
       data-testid={testId}
       value={kind}
     >
-      <AccordionTrigger className="group min-h-11 w-full p-0 text-left hover:bg-transparent hover:no-underline [&>[data-slot=accordion-trigger-icon]]:hidden">
-        <Item
-          className="min-h-11 rounded-editor-section border-0 bg-transparent px-3 py-2.5"
-          size="xs"
-        >
-          <ItemMedia className="text-editor-text-muted" variant="icon">
+      <AccordionTrigger className="min-h-11 gap-2 px-3 py-0 hover:no-underline">
+        <Item className="min-w-0 flex-1 items-center px-0 py-2.5" size="xs">
+          <ItemMedia className="text-muted-foreground" variant="icon-simple">
             <Icon className="size-4" />
           </ItemMedia>
           <ItemContent className="gap-0">
-            <ItemTitle className="text-ui-title font-semibold text-editor-text">
+            <ItemTitle className="text-sm font-medium text-foreground">
               {title}
             </ItemTitle>
-            <ItemDescription className="text-ui-meta text-editor-text-muted">
+            <ItemDescription className="text-xs text-muted-foreground">
               {meta.description}
             </ItemDescription>
           </ItemContent>
-          <ItemActions>
-            <ChevronDown className="size-3.5 text-editor-text-muted transition-transform duration-150 group-aria-expanded/accordion-trigger:rotate-180" />
-          </ItemActions>
         </Item>
       </AccordionTrigger>
       <AccordionContent className="px-3 pb-3">{children}</AccordionContent>

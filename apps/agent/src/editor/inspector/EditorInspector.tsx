@@ -82,7 +82,7 @@ function EditableDocumentTitle({
     return (
       <Input
         aria-label="File name"
-        className="h-7 text-ui-title font-medium"
+        className="h-7 text-sm font-medium"
         onBlur={commit}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
@@ -104,7 +104,7 @@ function EditableDocumentTitle({
   return (
     <Button
       aria-label="Edit file name"
-      className="h-7 max-w-full min-w-0 justify-start bg-transparent px-2 text-left text-ui-title font-medium text-editor-text hover:bg-editor-control-hover"
+      className="h-7 max-w-full min-w-0 justify-start bg-transparent px-2 text-left text-sm font-medium text-foreground hover:bg-accent"
       onClick={() => {
         setDraft(value)
         setEditing(true)
@@ -156,8 +156,8 @@ export function EditorInspector({
         <aside
           className={
             compactEmbedded
-              ? "absolute top-14 left-2 z-20 flex w-[18.5rem] [zoom:0.58] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
-              : "fixed top-20 left-4 z-20 flex max-h-[calc(100dvh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/96 text-editor-text shadow-editor-panel backdrop-blur-xl"
+              ? "absolute top-14 left-2 z-20 flex w-[18.5rem] [zoom:0.58] flex-col overflow-hidden rounded-xl border border-border bg-panel/96 text-foreground shadow-md backdrop-blur-xl"
+              : "fixed top-20 left-4 z-20 flex max-h-[calc(100dvh-6rem)] w-[18.5rem] flex-col overflow-hidden rounded-xl border border-border bg-panel/96 text-foreground shadow-md backdrop-blur-xl"
           }
           data-testid="editor-inspector"
           style={
@@ -166,7 +166,7 @@ export function EditorInspector({
               : undefined
           }
         >
-          <div className="flex h-12 shrink-0 items-center gap-3 border-b border-editor-border px-4">
+          <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
             <div className="min-w-0 flex-1">
               <EditableDocumentTitle
                 onCommit={onDocumentTitleCommit}
@@ -209,11 +209,11 @@ export function EditorInspector({
           </div>
 
           <div
-            className="min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--editor-border)_transparent] overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-editor-border [&::-webkit-scrollbar-track]:bg-transparent"
+            className="min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent"
             data-testid="inspector-properties-scroll"
           >
             <Accordion
-              className="gap-2 border-0 px-3 pt-2 pb-3"
+              className="flex flex-col gap-2 px-3 pt-2 pb-3"
               multiple
               onValueChange={inspectorFocus.onOpenSectionsChange}
               value={inspectorFocus.openSections}
@@ -233,14 +233,14 @@ export function EditorInspector({
             </Accordion>
           </div>
 
-          <div className="z-10 shrink-0 border-t border-editor-border bg-editor-panel/98 px-3 py-2.5 backdrop-blur-xl">
+          <div className="z-10 shrink-0 border-t border-border bg-panel/98 px-3 py-2.5 backdrop-blur-xl">
             <div
               aria-label="Selection actions"
               className="flex items-center justify-between gap-2"
               role="toolbar"
             >
               <InspectorIconButton
-                className="bg-editor-control"
+                className="bg-muted"
                 disabled={!undoCommand.enabled}
                 label="Undo"
                 onClick={() => runCommand("edit.undo")}
@@ -249,7 +249,7 @@ export function EditorInspector({
                 <Undo2 />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-editor-control"
+                className="bg-muted"
                 disabled={!redoCommand.enabled}
                 label="Redo"
                 onClick={() => runCommand("edit.redo")}
@@ -258,7 +258,7 @@ export function EditorInspector({
                 <Redo2 />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-editor-control"
+                className="bg-muted"
                 disabled={!duplicateCommand.enabled}
                 label="Duplicate"
                 onClick={() => runCommand("selection.duplicate")}
@@ -267,7 +267,7 @@ export function EditorInspector({
                 <Copy />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-editor-control"
+                className="bg-muted"
                 disabled={!frontCommand.enabled}
                 label="Bring to front"
                 onClick={() => runCommand("selection.bringToFront")}
@@ -276,7 +276,7 @@ export function EditorInspector({
                 <BringToFront />
               </InspectorIconButton>
               <InspectorIconButton
-                className="bg-editor-control"
+                className="bg-muted"
                 disabled={!backCommand.enabled}
                 label="Send to back"
                 onClick={() => runCommand("selection.sendToBack")}
@@ -307,7 +307,7 @@ export function EditorInspector({
                   Manage reusable color and number bindings for the selection.
                 </SheetDescription>
               </SheetHeader>
-              <ScrollArea className="min-h-0 flex-1 px-6 pb-6">
+              <ScrollArea className="min-h-0 w-full flex-1" variant="unstyled">
                 <VariablesPanelContent />
               </ScrollArea>
             </SheetContent>

@@ -24,7 +24,11 @@ import {
   PopoverTrigger,
 } from "@workspace/ui/components/popover"
 import { ScrollArea } from "@workspace/ui/components/scroll-area"
-import { Tooltip } from "@workspace/ui/components/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { DEMO_FONT_FAMILIES } from "../../constants"
@@ -82,23 +86,28 @@ function TextAlignmentButton({
   testId: string
 }) {
   return (
-    <Tooltip content={label}>
-      <Button
-        aria-label={label}
-        aria-pressed={active}
-        className={cn(
-          "rounded-editor-control",
-          active &&
-            "border-editor-border/50 bg-editor-control-active text-editor-text shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-editor-control-active"
-        )}
-        data-testid={testId}
-        onClick={onClick}
-        size="icon-xs"
-        type="button"
-        variant="ghost"
-      >
-        <Icon className="size-4" />
-      </Button>
+    <Tooltip withProvider={false}>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label={label}
+            aria-pressed={active}
+            className={cn(
+              "rounded-md",
+              active &&
+                "border-border/50 bg-accent text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-accent"
+            )}
+            data-testid={testId}
+            onClick={onClick}
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+          >
+            <Icon className="size-4" />
+          </Button>
+        }
+      />
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
 }
@@ -173,12 +182,9 @@ export function TypographySection() {
                         placeholder="Search fonts"
                         value={searchTerm}
                       />
-                      <ScrollArea
-                        className="h-48"
-                        scrollbarClassName="data-vertical:w-1.5 data-vertical:border-l-0"
-                      >
+                      <ScrollArea className="h-48" variant="unstyled">
                         {loading ? (
-                          <div className="p-2 text-ui-control text-editor-text-muted">
+                          <div className="p-2 text-xs text-muted-foreground">
                             Loading fonts...
                           </div>
                         ) : filtered.length ? (
@@ -197,7 +203,7 @@ export function TypographySection() {
                             </Button>
                           ))
                         ) : (
-                          <div className="p-2 text-ui-control text-editor-text-muted">
+                          <div className="p-2 text-xs text-muted-foreground">
                             No fonts found
                           </div>
                         )}
@@ -227,11 +233,11 @@ export function TypographySection() {
                 value={fontWeight}
               />
               <div className="space-y-1.5">
-                <p className="text-ui-meta font-medium text-editor-text-muted">
+                <p className="text-xs font-medium text-muted-foreground">
                   Text alignment
                 </p>
                 <div
-                  className="flex items-center gap-1.5 rounded-editor-section bg-editor-control p-1"
+                  className="flex items-center gap-1.5 rounded-lg bg-muted p-1"
                   data-testid="text-alignment-controls"
                 >
                   <div
@@ -259,7 +265,7 @@ export function TypographySection() {
                   </div>
                   <div
                     aria-hidden="true"
-                    className="h-5 w-px shrink-0 bg-editor-border"
+                    className="h-5 w-px shrink-0 bg-border"
                   />
                   <div
                     aria-label="Vertical text alignment"
@@ -286,7 +292,7 @@ export function TypographySection() {
                   </div>
                 </div>
               </div>
-              <div className="flex gap-1 rounded-editor-section bg-editor-control p-1">
+              <div className="flex gap-1 rounded-lg bg-muted p-1">
                 <ToggleButton
                   active={activeFormatting.bold === true}
                   onClick={actions.toggleBold}

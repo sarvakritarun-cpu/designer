@@ -72,12 +72,12 @@ function FormMessage({
         <motion.div
           animate={{ height: "auto", opacity: 1, y: 0 }}
           aria-live={tone === "error" ? "assertive" : "polite"}
-          className={`flex items-start gap-2 overflow-hidden rounded-editor-control border px-3 py-2.5 text-ui-control leading-5 ${
+          className={`flex items-start gap-2 overflow-hidden rounded-md border px-3 py-2.5 text-xs leading-5 ${
             tone === "error"
               ? "border-destructive/25 bg-destructive/8 text-destructive"
               : tone === "success"
                 ? "border-agent-export/25 bg-agent-export/8 text-agent-export"
-                : "border-editor-border bg-editor-surface text-editor-text-muted"
+                : "border-border bg-background text-muted-foreground"
           }`}
           exit={
             reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0, y: -4 }
@@ -118,10 +118,7 @@ function AuthField({
   return (
     <div className="space-y-1.5">
       <div className="flex min-h-4 items-center justify-between gap-3">
-        <label
-          className="text-ui-control font-medium text-editor-text"
-          htmlFor={id}
-        >
+        <label className="text-xs font-medium text-foreground" htmlFor={id}>
           {label}
         </label>
         {labelAction}
@@ -129,10 +126,10 @@ function AuthField({
       <div className="relative">
         <Icon
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-editor-text-muted"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         />
         <Input
-          className={`h-10 pr-3 pl-9 placeholder:text-editor-text-muted/75 ${className}`}
+          className={`h-10 pr-3 pl-9 placeholder:text-muted-foreground/75 ${className}`}
           id={id}
           {...props}
         />
@@ -159,10 +156,7 @@ function PasswordField({
   return (
     <div className="space-y-1.5">
       <div className="flex min-h-4 items-center justify-between gap-3">
-        <label
-          className="text-ui-control font-medium text-editor-text"
-          htmlFor={id}
-        >
+        <label className="text-xs font-medium text-foreground" htmlFor={id}>
           {label}
         </label>
         {labelAction}
@@ -170,18 +164,18 @@ function PasswordField({
       <div className="relative">
         <LockKeyhole
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-editor-text-muted"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         />
         <Input
           {...props}
-          className={`h-10 pr-10 pl-9 placeholder:text-editor-text-muted/75 ${className}`}
+          className={`h-10 pr-10 pl-9 placeholder:text-muted-foreground/75 ${className}`}
           id={id}
           type={visible ? "text" : "password"}
         />
         <button
           aria-label={`${visible ? "Hide" : "Show"} ${revealLabel}`}
           aria-pressed={visible}
-          className="absolute inset-y-px right-px grid w-9 place-items-center rounded-editor-control text-editor-text-muted transition-colors hover:bg-editor-control-hover hover:text-editor-text focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-editor-focus/30 focus-visible:outline-none"
+          className="absolute inset-y-px right-px grid w-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
           onClick={() => setVisible((current) => !current)}
           type="button"
         >
@@ -241,9 +235,9 @@ function GoogleMark() {
 function FormDivider() {
   return (
     <div className="flex items-center gap-3" role="separator">
-      <span className="h-px flex-1 bg-editor-border" />
-      <span className="text-ui-meta text-editor-text-muted">or</span>
-      <span className="h-px flex-1 bg-editor-border" />
+      <span className="h-px flex-1 bg-border" />
+      <span className="text-xs text-muted-foreground">or</span>
+      <span className="h-px flex-1 bg-border" />
     </div>
   )
 }
@@ -317,7 +311,7 @@ function AuthCompletion({
   return (
     <motion.div
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      className="rounded-editor-panel border border-editor-border bg-editor-surface p-5 text-center"
+      className="rounded-xl border border-border bg-background p-5 text-center"
       initial={reduceMotion ? false : { opacity: 0, scale: 0.98, y: 8 }}
       transition={{
         duration: reduceMotion ? 0 : 0.3,
@@ -327,10 +321,8 @@ function AuthCompletion({
       <span className="mx-auto grid size-11 place-items-center rounded-full bg-agent-export/10 text-agent-export">
         <Check className="size-5" aria-hidden="true" />
       </span>
-      <h2 className="mt-4 text-ui-title font-semibold text-editor-text">
-        {title}
-      </h2>
-      <p className="mx-auto mt-2 max-w-xs text-ui-control leading-5 text-editor-text-muted">
+      <h2 className="mt-4 text-sm font-medium text-foreground">{title}</h2>
+      <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-muted-foreground">
         {body}
       </p>
       <Link
@@ -434,7 +426,7 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
           label="Password"
           labelAction={
             <Link
-              className="text-ui-meta text-editor-text-muted hover:text-editor-text"
+              className="text-xs text-muted-foreground hover:text-foreground"
               href="/forgot-password"
             >
               Forgot password?
@@ -450,10 +442,10 @@ export function SignInForm({ googleEnabled }: { googleEnabled: boolean }) {
       {!googleEnabled ? (
         <FormMessage message="Google sign-in is not configured for this environment." />
       ) : null}
-      <p className="text-center text-ui-control text-editor-text-muted">
+      <p className="text-center text-xs text-muted-foreground">
         New to Sarvakrit?{" "}
         <Link
-          className="font-medium text-editor-text hover:underline"
+          className="font-medium text-foreground hover:underline"
           href="/sign-up"
         >
           Create an account
@@ -567,10 +559,10 @@ export function SignUpForm({ googleEnabled }: { googleEnabled: boolean }) {
       {!googleEnabled ? (
         <FormMessage message="Google sign-in is not configured for this environment." />
       ) : null}
-      <p className="text-center text-ui-control text-editor-text-muted">
+      <p className="text-center text-xs text-muted-foreground">
         Already have an account?{" "}
         <Link
-          className="font-medium text-editor-text hover:underline"
+          className="font-medium text-foreground hover:underline"
           href="/sign-in"
         >
           Sign in
@@ -632,7 +624,7 @@ export function ForgotPasswordForm() {
       </form>
       <FormMessage message={message} tone="error" />
       <Link
-        className="flex items-center justify-center gap-1.5 text-ui-control font-medium text-editor-text-muted hover:text-editor-text"
+        className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         href="/sign-in"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
@@ -720,7 +712,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       </form>
       <FormMessage message={message} tone="error" />
       <Link
-        className="flex items-center justify-center gap-1.5 text-ui-control font-medium text-editor-text-muted hover:text-editor-text"
+        className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         href="/sign-in"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />

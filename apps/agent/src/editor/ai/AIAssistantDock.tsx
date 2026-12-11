@@ -30,11 +30,11 @@ class AssistantErrorBoundary extends Component<
   render() {
     if (this.state.error) {
       return (
-        <div className="fixed right-4 bottom-4 z-50 flex w-72 items-start gap-2 rounded-editor-panel border border-destructive/30 bg-editor-panel p-3 text-destructive shadow-editor-panel">
+        <div className="fixed right-4 bottom-4 z-50 flex w-72 items-start gap-2 rounded-xl border border-destructive/30 bg-panel p-3 text-destructive shadow-md">
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
           <div>
-            <p className="text-ui-title font-medium">Assistant unavailable</p>
-            <p className="text-ui-small mt-0.5 text-editor-text-muted">
+            <p className="text-sm font-medium">Assistant unavailable</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Reload the editor to try again.
             </p>
           </div>
@@ -53,7 +53,7 @@ export function AIAssistantDock() {
         fallback={
           <div
             aria-label="Loading Designer AI"
-            className="fixed right-4 bottom-4 z-40 grid size-12 place-items-center rounded-full border border-editor-border bg-editor-panel text-editor-text-muted shadow-editor-panel"
+            className="fixed right-4 bottom-4 z-40 grid size-12 place-items-center rounded-full border border-border bg-panel text-muted-foreground shadow-md"
           >
             <LoaderCircle className="size-4 animate-spin" />
           </div>

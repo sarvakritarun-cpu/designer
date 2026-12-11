@@ -42,8 +42,8 @@ export default async function AdminUsersPage({
     <main className="mx-auto w-full max-w-7xl px-3 py-5 sm:px-5 sm:py-6">
       <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-lg font-semibold text-editor-text">Users</h1>
-          <p className="mt-0.5 text-ui-control text-editor-text-muted">
+          <h1 className="text-lg font-medium text-foreground">Users</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Manage account access and administrator roles.
           </p>
         </div>

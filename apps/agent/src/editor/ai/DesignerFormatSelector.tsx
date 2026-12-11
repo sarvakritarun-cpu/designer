@@ -46,7 +46,7 @@ export function DesignerFormatSelector({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label="Choose graphic format"
-        className="flex h-7 max-w-28 items-center gap-1.5 rounded-full px-2 text-ui-meta text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+        className="flex h-7 max-w-28 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
         disabled={disabled}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -72,7 +72,7 @@ export function DesignerFormatSelector({
           {FORMAT_OPTIONS.map((format) => (
             <button
               aria-selected={format.id === value}
-              className="flex w-full items-start gap-2 rounded-editor-control px-2.5 py-2 text-left transition-colors outline-none hover:bg-editor-control-hover focus-visible:bg-editor-control-active"
+              className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:bg-accent"
               key={format.id}
               onClick={() => {
                 onValueChange(format.id)
@@ -82,15 +82,15 @@ export function DesignerFormatSelector({
               type="button"
             >
               <span className="min-w-0 flex-1">
-                <span className="block text-ui-control font-medium text-editor-text">
+                <span className="block text-xs font-medium text-foreground">
                   {format.label}
                 </span>
-                <span className="mt-0.5 block text-ui-meta text-editor-text-muted">
+                <span className="mt-0.5 block text-xs text-muted-foreground">
                   {format.description}
                 </span>
               </span>
               {format.id === value ? (
-                <Check className="mt-0.5 size-3.5 shrink-0 text-editor-text" />
+                <Check className="mt-0.5 size-3.5 shrink-0 text-foreground" />
               ) : null}
             </button>
           ))}

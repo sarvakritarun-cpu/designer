@@ -7,8 +7,9 @@ import { EditorCanvas } from "./canvas/EditorCanvas"
 import { EditorInspector } from "./inspector/EditorInspector"
 import { EditorToolbar } from "./toolbar/EditorToolbar"
 
-const CREAM_CANVAS_COLOR = { r: 247 / 255, g: 244 / 255, b: 237 / 255, a: 1 }
-const DARK_CANVAS_COLOR = { r: 21 / 255, g: 20 / 255, b: 19 / 255, a: 1 }
+// CanvasKit cannot read CSS: keep in step with --background in theme.css.
+const LIGHT_CANVAS_COLOR = { r: 245 / 255, g: 245 / 255, b: 244 / 255, a: 1 }
+const DARK_CANVAS_COLOR = { r: 15 / 255, g: 15 / 255, b: 15 / 255, a: 1 }
 
 function EditorThemeSync({ editor }: { editor: Editor }) {
   const { resolvedTheme } = useTheme()
@@ -16,7 +17,7 @@ function EditorThemeSync({ editor }: { editor: Editor }) {
   useEffect(() => {
     const syncCanvasTheme = () => {
       const color =
-        resolvedTheme === "dark" ? DARK_CANVAS_COLOR : CREAM_CANVAS_COLOR
+        resolvedTheme === "dark" ? DARK_CANVAS_COLOR : LIGHT_CANVAS_COLOR
       editor.setPageColor({ ...color })
     }
     const handlePageChanged = () => {
@@ -53,8 +54,8 @@ export function EditorShell({
       <div
         className={
           embedded
-            ? "relative size-full overflow-hidden bg-editor-canvas text-editor-text"
-            : "relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text"
+            ? "relative size-full overflow-hidden bg-background text-foreground"
+            : "relative h-dvh w-dvw overflow-hidden bg-background text-foreground"
         }
         data-editor-density={density}
         data-editor-mode={mode}

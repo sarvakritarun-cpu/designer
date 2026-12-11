@@ -77,31 +77,31 @@ function AssistantHeader({
     <div className="flex h-12 shrink-0 items-center justify-end px-3">
       <button
         aria-label="Close assistant"
-        className="group flex size-5 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-editor-focus focus-visible:outline-none"
+        className="group flex size-5 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         onClick={onClose}
         title="Close assistant"
         type="button"
       >
-        <span className="grid size-3.5 place-items-center rounded-full bg-editor-window-close">
-          <X className="size-2 text-editor-window-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+        <span className="grid size-3.5 place-items-center rounded-full bg-window-close">
+          <X className="size-2 text-window-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </span>
       </button>
       <button
         aria-label={
           mode === "modal" ? "Expand assistant" : "Collapse assistant"
         }
-        className="group hidden size-5 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-editor-focus focus-visible:outline-none md:flex"
+        className="group hidden size-5 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:flex"
         onClick={onToggleMode}
         title={mode === "modal" ? "Expand assistant" : "Collapse assistant"}
         type="button"
       >
         {mode === "modal" ? (
-          <span className="grid size-3.5 place-items-center rounded-full bg-editor-window-maximize">
-            <Maximize2 className="size-2 text-editor-window-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+          <span className="grid size-3.5 place-items-center rounded-full bg-window-maximize">
+            <Maximize2 className="size-2 text-window-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           </span>
         ) : (
-          <span className="grid size-3.5 place-items-center rounded-full bg-editor-window-minimize">
-            <Minimize2 className="size-2 text-editor-window-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+          <span className="grid size-3.5 place-items-center rounded-full bg-window-minimize">
+            <Minimize2 className="size-2 text-window-icon opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           </span>
         )}
       </button>
@@ -136,7 +136,7 @@ function AssistantPanel({
 }) {
   return (
     <div
-      className="flex size-full min-h-0 flex-col overflow-hidden bg-editor-panel/98 text-editor-text backdrop-blur-xl"
+      className="flex size-full min-h-0 flex-col overflow-hidden bg-panel/98 text-foreground backdrop-blur-xl"
       ref={panelRef}
     >
       <AssistantHeader
@@ -273,7 +273,7 @@ export function DesignerAssistantSurface({
             <AssistantModalPrimitive.Trigger asChild>
               <button
                 aria-label="Open Designer AI"
-                className="group relative grid size-12 place-items-center rounded-full border border-editor-border bg-editor-text text-editor-panel shadow-editor-panel transition-[transform,box-shadow] duration-200 hover:scale-105 hover:shadow-editor-popover focus-visible:ring-3 focus-visible:ring-editor-focus/40 focus-visible:outline-none active:scale-95"
+                className="group relative grid size-12 place-items-center rounded-full border border-border bg-foreground text-panel shadow-md transition-[transform,box-shadow] duration-200 hover:scale-105 hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none active:scale-95"
                 type="button"
               >
                 <Sparkles className="absolute size-5 transition-[transform,opacity] duration-200 group-data-[state=open]:scale-50 group-data-[state=open]:rotate-90 group-data-[state=open]:opacity-0" />
@@ -283,7 +283,7 @@ export function DesignerAssistantSurface({
           </AssistantModalPrimitive.Anchor>
           <AssistantModalPrimitive.Content
             align="end"
-            className="z-50 h-[min(680px,calc(100dvh-6rem))] w-[min(416px,calc(100vw-2rem))] origin-bottom-right overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel p-0 shadow-editor-popover outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-2 max-sm:h-[calc(100dvh-4.75rem)] max-sm:w-[calc(100vw-1rem)]"
+            className="z-50 h-[min(680px,calc(100dvh-6rem))] w-[min(416px,calc(100vw-2rem))] origin-bottom-right overflow-hidden rounded-xl border border-border bg-panel p-0 shadow-lg outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-2 max-sm:h-[calc(100dvh-4.75rem)] max-sm:w-[calc(100vw-1rem)]"
             dissmissOnInteractOutside={false}
             onOpenAutoFocus={(event) => {
               event.preventDefault()
@@ -312,7 +312,7 @@ export function DesignerAssistantSurface({
       {surfaceMode === "dock" ? (
         <aside
           aria-label="Designer AI"
-          className="fixed top-20 right-4 bottom-4 z-20 flex min-h-0 overflow-hidden rounded-editor-panel border border-editor-border bg-editor-panel/98 shadow-editor-panel backdrop-blur-xl max-md:top-16 max-md:right-2 max-md:bottom-2 max-md:left-2 max-md:w-auto!"
+          className="fixed top-20 right-4 bottom-4 z-20 flex min-h-0 overflow-hidden rounded-xl border border-border bg-panel/98 shadow-md backdrop-blur-xl max-md:top-16 max-md:right-2 max-md:bottom-2 max-md:left-2 max-md:w-auto!"
           style={{ width: dockWidth }}
         >
           <div
@@ -335,7 +335,7 @@ export function DesignerAssistantSurface({
             role="separator"
             tabIndex={0}
           >
-            <span className="h-12 w-1 rounded-full bg-editor-border transition-colors group-hover:bg-editor-text-muted group-focus:bg-editor-text-muted" />
+            <span className="h-12 w-1 rounded-full bg-border transition-colors group-hover:bg-muted-foreground group-focus:bg-muted-foreground" />
           </div>
           <AssistantPanel
             approvalErrorVersion={approvalErrorVersion}

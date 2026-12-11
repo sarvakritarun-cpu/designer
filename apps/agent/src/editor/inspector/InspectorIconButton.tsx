@@ -1,7 +1,11 @@
 import type { ReactNode } from "react"
 
 import { Button } from "@workspace/ui/components/button"
-import { Tooltip } from "@workspace/ui/components/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip"
 import { cn } from "@workspace/ui/lib/utils"
 
 export function InspectorIconButton({
@@ -26,22 +30,27 @@ export function InspectorIconButton({
   tooltip?: ReactNode
 }) {
   return (
-    <Tooltip content={tooltip ?? label}>
-      <Button
-        aria-label={label}
-        className={cn(
-          destructive && "text-destructive hover:bg-destructive/10",
-          className
-        )}
-        disabled={disabled}
-        data-testid={testId}
-        onClick={onClick}
-        size={size}
-        type="button"
-        variant="ghost"
-      >
-        {children}
-      </Button>
+    <Tooltip withProvider={false}>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label={label}
+            className={cn(
+              destructive && "text-destructive hover:bg-destructive/10",
+              className
+            )}
+            disabled={disabled}
+            data-testid={testId}
+            onClick={onClick}
+            size={size}
+            type="button"
+            variant="ghost"
+          >
+            {children}
+          </Button>
+        }
+      />
+      <TooltipContent>{tooltip ?? label}</TooltipContent>
     </Tooltip>
   )
 }

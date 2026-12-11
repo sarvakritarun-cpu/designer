@@ -58,7 +58,7 @@ export function AdminUsersTable({
   const end = Math.min(query.page * ADMIN_USERS_PAGE_SIZE, total)
 
   return (
-    <Card className="overflow-hidden shadow-none">
+    <Card>
       {users.length ? (
         <Table>
           <TableHeader>
@@ -89,16 +89,16 @@ export function AdminUsersTable({
                         ) : null}
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="max-w-48 truncate text-ui-control font-medium text-editor-text">
+                        <p className="max-w-48 truncate text-xs font-medium text-foreground">
                           {displayName}
                         </p>
-                        <p className="max-w-48 truncate text-ui-meta text-editor-text-muted">
+                        <p className="max-w-48 truncate text-xs text-muted-foreground">
                           {user.id}
                         </p>
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="text-editor-text-muted">
+                  <TableCell className="text-muted-foreground">
                     {user.email}
                   </TableCell>
                   <TableCell>
@@ -112,12 +112,14 @@ export function AdminUsersTable({
                   <TableCell>
                     <Badge
                       title={user.banReason ?? undefined}
-                      variant={user.banned ? "destructive" : "success"}
+                      variant={
+                        user.banned ? "destructive-light" : "success-light"
+                      }
                     >
                       {user.banned ? "Banned" : "Active"}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-editor-text-muted">
+                  <TableCell className="text-muted-foreground">
                     {dateFormatter.format(new Date(user.createdAt))}
                   </TableCell>
                   <TableCell className="text-right">
@@ -143,13 +145,13 @@ export function AdminUsersTable({
         </Table>
       ) : (
         <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
-          <span className="grid size-10 place-items-center rounded-editor-control bg-editor-control text-editor-text-muted">
+          <span className="grid size-10 place-items-center rounded-md bg-muted text-muted-foreground">
             <Users className="size-5" />
           </span>
-          <h2 className="mt-3 text-ui-title font-semibold">
+          <h2 className="mt-3 text-sm font-medium">
             {query.q ? "No matching users" : "No users yet"}
           </h2>
-          <p className="mt-1 max-w-sm text-ui-control text-editor-text-muted">
+          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
             {query.q
               ? `No ${query.field} contains “${query.q}”.`
               : "Users will appear here after they create an account."}
@@ -165,8 +167,8 @@ export function AdminUsersTable({
           ) : null}
         </div>
       )}
-      <footer className="flex min-h-12 flex-col items-center justify-between gap-2 border-t border-editor-border px-3 py-2 sm:flex-row">
-        <p className="text-ui-meta text-editor-text-muted">
+      <footer className="flex min-h-12 flex-col items-center justify-between gap-2 border-t border-border px-3 py-2 sm:flex-row">
+        <p className="text-xs text-muted-foreground">
           Showing {start}-{end} of {total}
         </p>
         <div className="flex items-center gap-1">
@@ -189,7 +191,7 @@ export function AdminUsersTable({
               <ChevronLeft />
             </Button>
           )}
-          <span className="min-w-20 text-center text-ui-meta text-editor-text-muted">
+          <span className="min-w-20 text-center text-xs text-muted-foreground">
             Page {query.page} of {totalPages}
           </span>
           {query.page < totalPages ? (

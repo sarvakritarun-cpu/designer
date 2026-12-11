@@ -151,9 +151,9 @@ test.describe("production editor theme system", () => {
         )
       )
       .toMatchObject({
-        r: expect.closeTo(21 / 255, 3),
-        g: expect.closeTo(20 / 255, 3),
-        b: expect.closeTo(19 / 255, 3),
+        r: expect.closeTo(15 / 255, 3),
+        g: expect.closeTo(15 / 255, 3),
+        b: expect.closeTo(15 / 255, 3),
         a: 1,
       })
 
@@ -167,9 +167,9 @@ test.describe("production editor theme system", () => {
         )
       )
       .toMatchObject({
-        r: expect.closeTo(21 / 255, 3),
-        g: expect.closeTo(20 / 255, 3),
-        b: expect.closeTo(19 / 255, 3),
+        r: expect.closeTo(15 / 255, 3),
+        g: expect.closeTo(15 / 255, 3),
+        b: expect.closeTo(15 / 255, 3),
         a: 1,
       })
 
@@ -186,9 +186,9 @@ test.describe("production editor theme system", () => {
         )
       )
       .toMatchObject({
-        r: expect.closeTo(247 / 255, 3),
-        g: expect.closeTo(244 / 255, 3),
-        b: expect.closeTo(237 / 255, 3),
+        r: expect.closeTo(245 / 255, 3),
+        g: expect.closeTo(245 / 255, 3),
+        b: expect.closeTo(244 / 255, 3),
         a: 1,
       })
   })
