@@ -2,8 +2,8 @@ import type { Metadata } from "next"
 import type { ReactNode } from "react"
 
 export const metadata: Metadata = {
-  title: "Designer canvas | Sarvakrit",
-  description: "Create and refine editable graphics with Designer AI.",
+  title: "Editor | Sarvakrit Designer",
+  description: "Design thumbnails, social posts and ads in your browser.",
   robots: {
     follow: false,
     index: false,

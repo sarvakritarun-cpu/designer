@@ -1,31 +1,15 @@
 import { DesignerAppPage } from "@/DesignerAppPage"
-import { DocumentDashboardPage } from "@/documents/DocumentDashboardPage"
-import { requirePageAuth } from "@/lib/auth-server"
-import { getDocumentStorageMode } from "@/storage/r2"
-
-const e2eUser = {
-  email: "designer-e2e@sarvakrit.test",
-  id: "designer-e2e",
-  name: "Designer E2E",
-} as const
 
 export default async function DesignPage({
   searchParams,
 }: {
   searchParams: Promise<{ test?: string }>
 }) {
-  if (
-    process.env.DESIGNER_E2E_BYPASS_AUTH === "1" &&
-    "test" in (await searchParams)
-  ) {
-    return <DesignerAppPage user={e2eUser} />
+  // Spelled out so the build can drop the dashboard: see app/page.tsx.
+  if (process.env.NEXT_PUBLIC_DESIGNER_ACCOUNTS_AND_AI === "1") {
+    const { AccountDesignPage } = await import("@/documents/AccountDesignPage")
+    return <AccountDesignPage searchParams={searchParams} />
   }
 
-  const session = await requirePageAuth()
-
-  return getDocumentStorageMode() === "indexeddb" ? (
-    <DesignerAppPage user={session.user} />
-  ) : (
-    <DocumentDashboardPage user={session.user} />
-  )
+  return <DesignerAppPage />
 }

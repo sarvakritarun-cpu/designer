@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { fontManager } from "@open-pencil/core/text"
 
 import { OpenPencilProvider, type Editor } from "@workspace/open-pencil-react"
-import { AgentBridgeProvider } from "@/agent/AgentBridgeProvider"
-import { AccountMenu } from "@/auth/AccountMenu"
 import { EditorApp } from "@/editor/EditorApp"
 import { CanvasSkeleton } from "@/editor/canvas/EditorCanvas"
 import { setEditorDocumentTitle } from "@/editor/create-editor"
@@ -30,6 +28,11 @@ import {
   StorageUnavailableScreen,
 } from "@/editor/persistence/StartupScreen"
 import { useDocumentPersistence } from "@/editor/persistence/use-document-persistence"
+import { ACCOUNTS_AND_AI_ENABLED } from "@/lib/features"
+
+const AccountFeatures = lazy(() =>
+  import("@/AccountFeatures").then((mod) => ({ default: mod.AccountFeatures }))
+)
 
 declare global {
   interface Window {
@@ -53,6 +56,14 @@ type AppState =
       error: Error
       lock: DocumentLock
     }
+
+function LoadingScreen() {
+  return (
+    <main className="relative h-dvh w-dvw overflow-hidden bg-background text-foreground">
+      <CanvasSkeleton />
+    </main>
+  )
+}
 
 function EditorSession({ session }: { session: ReadyDocumentSession }) {
   const [title, setTitle] = useState(session.title)
@@ -83,20 +94,29 @@ function EditorSession({ session }: { session: ReadyDocumentSession }) {
     }
   }, [session.editor])
 
+  const editorApp = (
+    <EditorApp
+      documentTitle={title}
+      editor={session.editor}
+      onDocumentTitleCommit={handleDocumentTitleCommit}
+    />
+  )
+
   return (
     <OpenPencilProvider editor={session.editor}>
-      <AgentBridgeProvider
-        editor={session.editor}
-        roomId={session.roomId}
-        roomIsEphemeral={session.roomIsEphemeral}
-      >
-        <EditorApp
-          documentTitle={title}
-          editor={session.editor}
-          onDocumentTitleCommit={handleDocumentTitleCommit}
-        />
-        <AccountMenu />
-      </AgentBridgeProvider>
+      {ACCOUNTS_AND_AI_ENABLED ? (
+        <Suspense fallback={<LoadingScreen />}>
+          <AccountFeatures
+            editor={session.editor}
+            roomId={session.roomId}
+            roomIsEphemeral={session.roomIsEphemeral}
+          >
+            {editorApp}
+          </AccountFeatures>
+        </Suspense>
+      ) : (
+        editorApp
+      )}
     </OpenPencilProvider>
   )
 }
@@ -175,11 +195,7 @@ export function App() {
   }, [acquireAndLoad])
 
   if (state.kind === "loading") {
-    return (
-      <main className="relative h-dvh w-dvw overflow-hidden bg-background text-foreground">
-        <CanvasSkeleton />
-      </main>
-    )
+    return <LoadingScreen />
   }
   if (state.kind === "locked") {
     return <LockedScreen onRetry={() => void acquireAndLoad()} />

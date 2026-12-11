@@ -2,6 +2,29 @@ import { getSessionCookie } from "better-auth/cookies"
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 
+import { ACCOUNTS_AND_AI_ENABLED } from "@/lib/features"
+
+// While accounts and AI are hidden, these pages lead to the editor...
+const ACCOUNT_PAGE_PREFIXES = [
+  "/admin",
+  "/forgot-password",
+  "/oauth",
+  "/reset-password",
+  "/sign-in",
+  "/sign-up",
+  "/verify-email",
+] as const
+
+// ...and these endpoints are closed.
+const ACCOUNT_AND_AI_ENDPOINT_PREFIXES = [
+  "/agent-bridge",
+  "/api/admin",
+  "/api/agent",
+  "/api/agent-bridge",
+  "/api/auth",
+  "/mcp",
+] as const
+
 const PUBLIC_PATH_PREFIXES = [
   "/.well-known",
   "/agent-bridge",
@@ -20,18 +43,34 @@ const PUBLIC_PATH_PREFIXES = [
 const PUBLIC_FILE_PATTERN =
   /^\/(?:apple-touch-icon|favicon|favicon-96x96|site\.webmanifest|logo|Inter-|NotoNaskhArabic-|canvaskit)/
 
+function matchesPrefix(pathname: string, prefixes: readonly string[]) {
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  )
+}
+
 function isPublicPath(pathname: string) {
   return (
     pathname === "/" ||
-    PUBLIC_PATH_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-    ) ||
+    matchesPrefix(pathname, PUBLIC_PATH_PREFIXES) ||
     PUBLIC_FILE_PATTERN.test(pathname)
   )
 }
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+  if (!ACCOUNTS_AND_AI_ENABLED) {
+    if (matchesPrefix(pathname, ACCOUNT_AND_AI_ENDPOINT_PREFIXES)) {
+      return Response.json({ error: "Not found." }, { status: 404 })
+    }
+    if (
+      matchesPrefix(pathname, ACCOUNT_PAGE_PREFIXES) ||
+      pathname.startsWith("/design/")
+    ) {
+      return NextResponse.redirect(new URL("/design", request.url))
+    }
+    if (!pathname.startsWith("/api/")) return NextResponse.next()
+  }
   if (isPublicPath(pathname)) {
     return NextResponse.next()
   }
@@ -75,5 +114,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!.*\\.).*)", "/api/:path*"],
+  // The home page needs no checks, so it skips the proxy and is served from cache.
+  matcher: ["/((?!.*\\.).+)", "/api/:path*"],
 }
