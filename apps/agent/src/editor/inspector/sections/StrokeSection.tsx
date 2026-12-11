@@ -28,7 +28,7 @@ export function StrokeSection() {
               testId="inspector-stroke"
               title={panelMessages.stroke}
             >
-              <div className="rounded-editor-section border border-dashed border-editor-border p-3 text-ui-control text-editor-text-muted">
+              <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
                 Mixed stroke values.
               </div>
             </InspectorDisclosure>
@@ -85,9 +85,9 @@ export function StrokeSection() {
                     } as Partial<Stroke>)
                   }
                 />
-                <div className="min-w-0 flex-1 text-ui-control">
+                <div className="min-w-0 flex-1 text-xs">
                   <div className="font-medium">{panelMessages.color}</div>
-                  <div className="text-editor-text-muted">
+                  <div className="text-muted-foreground">
                     {firstStroke.visible ? "Visible" : "Hidden"}
                   </div>
                 </div>

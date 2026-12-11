@@ -106,7 +106,7 @@ export function AlignmentSection() {
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <label
-                  className="text-ui-meta font-medium text-editor-text-muted"
+                  className="text-xs font-medium text-muted-foreground"
                   htmlFor="alignment-reference"
                 >
                   Align relative to
@@ -162,7 +162,7 @@ export function AlignmentSection() {
                   </Select>
                 )}
                 <p
-                  className="min-h-4 truncate text-ui-meta text-editor-text-muted"
+                  className="min-h-4 truncate text-xs text-muted-foreground"
                   data-testid="alignment-reference-status"
                   title={capability.reason ?? undefined}
                 >
@@ -177,13 +177,13 @@ export function AlignmentSection() {
               </div>
 
               <div>
-                <p className="mb-1.5 text-ui-meta font-medium text-editor-text-muted">
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">
                   Align
                 </p>
-                <div className="grid grid-cols-6 gap-1 rounded-editor-section bg-editor-control p-1">
+                <div className="grid grid-cols-6 gap-1 rounded-lg bg-muted p-1">
                   {ALIGN_ACTIONS.map(({ icon: Icon, label, operation }) => (
                     <InspectorIconButton
-                      className="w-full hover:bg-editor-control-hover"
+                      className="w-full hover:bg-accent"
                       disabled={!capability.enabled}
                       key={operation}
                       label={label}
@@ -201,13 +201,13 @@ export function AlignmentSection() {
               </div>
 
               <div>
-                <p className="mb-1.5 text-ui-meta font-medium text-editor-text-muted">
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">
                   Distribute spacing
                 </p>
-                <div className="grid grid-cols-2 gap-1 rounded-editor-section bg-editor-control p-1">
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
                   {DISTRIBUTE_ACTIONS.map(({ axis, icon: Icon, label }) => (
                     <InspectorIconButton
-                      className="w-full hover:bg-editor-control-hover"
+                      className="w-full hover:bg-accent"
                       disabled={!distributeCapability.enabled}
                       key={axis}
                       label={label}

@@ -76,9 +76,9 @@ describe("auth form presentation", () => {
 
     const card = screen.getByTestId("auth-card")
     expect(card.getAttribute("data-motion-panel")).toBe("true")
-    expect(card.className).toContain("border-editor-border")
-    expect(card.className).toContain("bg-editor-panel")
-    expect(card.className).toContain("shadow-editor-panel")
+    expect(card.className).toContain("border-border")
+    expect(card.className).toContain("bg-panel")
+    expect(card.className).toContain("shadow-md")
     expect(
       screen
         .getByRole("link", { name: "Sarvakrit Designer home" })

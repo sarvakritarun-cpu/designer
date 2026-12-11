@@ -50,7 +50,7 @@ export function OAuthConsentForm({
 
   return (
     <div className="space-y-4">
-      <ul className="space-y-2 rounded-xl border border-editor-border bg-editor-panel p-4 text-ui-control">
+      <ul className="space-y-2 rounded-xl border border-border bg-panel p-4 text-xs">
         {scopes.includes("designer:read") && (
           <li>View connected designs and inspect their canvas content.</li>
         )}
@@ -61,7 +61,7 @@ export function OAuthConsentForm({
           <li>Stay connected until you revoke this application.</li>
         )}
       </ul>
-      {error && <p className="text-ui-control text-destructive">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-3">
         <Button
           className="flex-1"

@@ -15,8 +15,8 @@
 
 .editor-color-picker .rc-color-picker-select .rc-color-picker-palette {
   min-height: 156px;
-  border: 1px solid var(--editor-border);
-  border-radius: var(--radius-editor-control);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .editor-color-picker .rc-color-picker-slider {
@@ -25,7 +25,7 @@
 
 .editor-color-picker .rc-color-picker-slider .rc-color-picker-palette {
   height: 10px;
-  border: 1px solid color-mix(in srgb, var(--editor-border) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: 999px;
 }
 
@@ -47,11 +47,11 @@
   width: 32px;
   height: 32px;
   margin-left: 10px;
-  border: 1px solid var(--editor-border);
-  border-radius: var(--radius-editor-control);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .editor-color-picker .rc-color-picker-color-block-inner {
-  border-color: color-mix(in srgb, var(--editor-border) 70%, transparent);
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: inherit;
 }

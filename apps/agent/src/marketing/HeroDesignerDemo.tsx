@@ -135,7 +135,7 @@ function PromptAttachments() {
     >
       {NIKE_DEMO_ASSETS.map((asset, index) => (
         <div
-          className="min-w-0 rounded-lg border border-editor-border bg-editor-panel p-1"
+          className="min-w-0 rounded-lg border border-border bg-panel p-1"
           key={asset.src}
           title={asset.label}
         >
@@ -149,7 +149,7 @@ function PromptAttachments() {
               unoptimized={index === 2}
             />
           </div>
-          <p className="mt-1 truncate text-[0.48rem] leading-none text-editor-text-muted">
+          <p className="mt-1 truncate text-[0.48rem] leading-none text-muted-foreground">
             {index === 2 ? "Logo" : `Shoe ${index + 1}`}
           </p>
         </div>
@@ -180,9 +180,9 @@ function HeroAgentPanel({
   return (
     <aside
       aria-label="AI design demo"
-      className="relative flex min-h-[31rem] flex-col overflow-hidden rounded-xl border border-editor-border bg-editor-panel text-editor-text shadow-editor-panel lg:min-h-0"
+      className="relative flex min-h-[31rem] flex-col overflow-hidden rounded-xl border border-border bg-panel text-foreground shadow-md lg:min-h-0"
     >
-      <div className="flex h-14 shrink-0 items-center border-b border-editor-border px-4">
+      <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
         <span className="grid size-8 place-items-center">
           <Image
             alt="Claude"
@@ -195,46 +195,46 @@ function HeroAgentPanel({
         </span>
         <span
           className={`ml-auto size-2 rounded-full ${
-            running ? "animate-pulse bg-[#ed6a43]" : "bg-emerald-500"
+            running ? "animate-pulse bg-warning" : "bg-success"
           }`}
         />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {promptVisible ? (
-          <div className="ml-auto max-w-[94%] animate-in rounded-2xl rounded-br-sm bg-editor-surface px-3.5 py-3 text-[0.7rem] leading-[1.15rem] duration-300 fade-in slide-in-from-bottom-2">
+          <div className="ml-auto max-w-[94%] animate-in rounded-2xl rounded-br-sm bg-background px-3.5 py-3 text-[0.7rem] leading-[1.15rem] duration-300 fade-in slide-in-from-bottom-2">
             <span>{NIKE_DEMO_PROMPT.slice(0, promptLength)}</span>
             {stage === "typing" ? (
-              <span className="ml-0.5 inline-block h-3 w-px animate-pulse bg-editor-text" />
+              <span className="ml-0.5 inline-block h-3 w-px animate-pulse bg-foreground" />
             ) : null}
             <PromptAttachments />
           </div>
         ) : (
           <div className="grid flex-1 place-items-center">
-            <p className="text-[0.68rem] text-editor-text-muted">
+            <p className="text-[0.68rem] text-muted-foreground">
               Waiting for a creative brief…
             </p>
           </div>
         )}
 
         {stage === "submitted" ? (
-          <div className="flex animate-in items-center gap-2 px-1 text-[0.62rem] text-editor-text-muted duration-200 fade-in">
-            <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+          <div className="flex animate-in items-center gap-2 px-1 text-[0.62rem] text-muted-foreground duration-200 fade-in">
+            <Check className="size-3 text-success" />
             Brief received
           </div>
         ) : null}
 
         {plannerVisible ? (
-          <div className="animate-in rounded-2xl border border-editor-border bg-editor-surface p-3 duration-300 fade-in slide-in-from-bottom-3">
+          <div className="animate-in rounded-2xl border border-border bg-background p-3 duration-300 fade-in slide-in-from-bottom-3">
             <div className="mb-2.5 flex items-center gap-2">
               {stage === "complete" ? (
-                <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Check className="size-3.5 text-success" />
               ) : paused ? (
-                <CirclePause className="size-3.5 text-[#ed6a43]" />
+                <CirclePause className="size-3.5 text-warning" />
               ) : (
-                <LoaderCircle className="size-3.5 animate-spin text-[#ed6a43]" />
+                <LoaderCircle className="size-3.5 animate-spin text-warning" />
               )}
-              <p className="text-[0.68rem] font-semibold">
+              <p className="text-[0.68rem] font-medium">
                 {stage === "complete"
                   ? "Two editable posts created"
                   : paused
@@ -258,18 +258,18 @@ function HeroAgentPanel({
                     <div
                       className={`flex min-h-8 animate-in items-center gap-2 rounded-lg px-2 text-[0.62rem] transition-colors duration-200 fade-in slide-in-from-left-2 ${
                         state === "active"
-                          ? "bg-editor-panel text-editor-text shadow-editor-panel"
-                          : "text-editor-text-muted"
+                          ? "bg-panel text-foreground shadow-md"
+                          : "text-muted-foreground"
                       }`}
                       key={activity.stage}
                     >
                       <span
                         className={`grid size-5 place-items-center rounded-md ${
                           state === "complete"
-                            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                            ? "bg-success-bg text-success-foreground"
                             : state === "active"
-                              ? "bg-[#ed6a43]/10 text-[#ed6a43] dark:bg-[#ed6a43]/15 dark:text-[#ff8b66]"
-                              : "bg-editor-control text-editor-text-muted"
+                              ? "bg-warning-bg text-warning-foreground"
+                              : "bg-muted text-muted-foreground"
                         }`}
                       >
                         {state === "complete" ? (
@@ -330,7 +330,7 @@ function HeroEditorSession({
 
   return (
     <div
-      className="relative min-h-[31rem] overflow-hidden rounded-xl border border-editor-border bg-editor-canvas shadow-[0_1px_0_rgba(28,28,28,0.03)] lg:min-h-0"
+      className="relative min-h-[31rem] overflow-hidden rounded-xl border border-border bg-background shadow-[0_1px_0_rgba(28,28,28,0.03)] lg:min-h-0"
       data-testid="hero-editor-demo"
       onKeyDownCapture={() => onStageChange("paused")}
       onPointerDownCapture={() => onStageChange("paused")}

@@ -33,7 +33,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { Tooltip } from "@workspace/ui/components/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip"
 import { cn } from "@workspace/ui/lib/utils"
 import type { Fill } from "@open-pencil/core/scene-graph"
 
@@ -145,7 +149,7 @@ function GradientFillPopover({
         render={
           <button
             aria-label={`Edit ${fillTypeLabel(fill)} fill`}
-            className="relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-editor-control border border-editor-border outline-none focus-visible:border-editor-focus focus-visible:ring-3 focus-visible:ring-editor-focus/25"
+            className="relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-md border border-border outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
             style={CHECKERBOARD}
             type="button"
           />
@@ -153,7 +157,7 @@ function GradientFillPopover({
       >
         <span
           aria-hidden="true"
-          className="absolute inset-0.5 rounded-[calc(var(--radius-editor-control)-2px)]"
+          className="absolute inset-0.5 rounded-[calc(var(--radius-md)-2px)]"
           style={{ background: fillSwatch(fill) }}
         />
       </PopoverTrigger>
@@ -206,32 +210,42 @@ function GradientFillPopover({
                     ))}
                   </SelectContent>
                 </Select>
-                <Tooltip content="Reverse gradient">
-                  <Button
-                    aria-label="Reverse gradient"
-                    onClick={gradientActions.reverseStops}
-                    size="icon-sm"
-                    type="button"
-                    variant="secondary"
-                  >
-                    <FlipHorizontal2 />
-                  </Button>
+                <Tooltip withProvider={false}>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        aria-label="Reverse gradient"
+                        onClick={gradientActions.reverseStops}
+                        size="icon-sm"
+                        type="button"
+                        variant="secondary"
+                      >
+                        <FlipHorizontal2 />
+                      </Button>
+                    }
+                  />
+                  <TooltipContent>Reverse gradient</TooltipContent>
                 </Tooltip>
-                <Tooltip content="Add gradient stop">
-                  <Button
-                    aria-label="Add gradient stop"
-                    onClick={gradientActions.addStop}
-                    size="icon-sm"
-                    type="button"
-                    variant="secondary"
-                  >
-                    <Plus />
-                  </Button>
+                <Tooltip withProvider={false}>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        aria-label="Add gradient stop"
+                        onClick={gradientActions.addStop}
+                        size="icon-sm"
+                        type="button"
+                        variant="secondary"
+                      >
+                        <Plus />
+                      </Button>
+                    }
+                  />
+                  <TooltipContent>Add gradient stop</TooltipContent>
                 </Tooltip>
               </div>
 
               <div className="pt-2 pb-1">
-                <GradientEditorBar className="relative h-8 rounded-editor-control border border-editor-border">
+                <GradientEditorBar className="relative h-8 rounded-md border border-border">
                   {({ actions: barActions, removalPending }) => (
                     <>
                       {stops.map((stop, stopIndex) => (
@@ -239,7 +253,7 @@ function GradientFillPopover({
                           aria-label={`Gradient stop ${stopIndex + 1}`}
                           aria-pressed={activeStopIndex === stopIndex}
                           className={cn(
-                            "absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-sm transition-[opacity,transform,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-editor-focus",
+                            "absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-sm transition-[opacity,transform,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             activeStopIndex === stopIndex
                               ? "z-10 scale-110 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.7)]"
                               : "border-white shadow-[0_0_0_1px_rgba(0,0,0,0.25)]",
@@ -290,7 +304,7 @@ function GradientFillPopover({
                     </>
                   )}
                 </GradientEditorBar>
-                <p className="mt-1.5 text-ui-meta text-editor-text-muted">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   Click the track to add. Drag away to remove.
                 </p>
               </div>
@@ -320,7 +334,7 @@ function GradientFillPopover({
                         />
                       </div>
                       <label className="min-w-0 space-y-1">
-                        <span className="block text-ui-meta text-editor-text-muted">
+                        <span className="block text-xs text-muted-foreground">
                           Position
                         </span>
                         <Input
@@ -342,7 +356,7 @@ function GradientFillPopover({
                         />
                       </label>
                       <label className="min-w-0 space-y-1">
-                        <span className="block text-ui-meta text-editor-text-muted">
+                        <span className="block text-xs text-muted-foreground">
                           Opacity
                         </span>
                         <Input
@@ -415,9 +429,9 @@ function FillRow({
   return (
     <div
       className={cn(
-        "space-y-1 rounded-editor-control py-1 transition-[background-color,opacity]",
+        "space-y-1 rounded-md py-1 transition-[background-color,opacity]",
         dragIndex === index && "opacity-45",
-        dragIndex !== null && dragIndex !== index && "hover:bg-editor-control"
+        dragIndex !== null && dragIndex !== index && "hover:bg-muted"
       )}
       data-testid={`fill-row-${index}`}
       onDragOver={(event) => {
@@ -439,17 +453,22 @@ function FillRow({
         )}
       >
         {total > 1 && (
-          <Tooltip content="Drag to reorder fill">
-            <button
-              aria-label={`Reorder fill ${index + 1}`}
-              className="grid size-4 cursor-grab place-items-center text-editor-text-muted outline-none focus-visible:text-editor-text active:cursor-grabbing"
-              draggable
-              onDragEnd={onDragEnd}
-              onDragStart={(event) => onDragStart(index, event)}
-              type="button"
-            >
-              <GripVertical className="size-3.5" />
-            </button>
+          <Tooltip withProvider={false}>
+            <TooltipTrigger
+              render={
+                <button
+                  aria-label={`Reorder fill ${index + 1}`}
+                  className="grid size-4 cursor-grab place-items-center text-muted-foreground outline-none focus-visible:text-foreground active:cursor-grabbing"
+                  draggable
+                  onDragEnd={onDragEnd}
+                  onDragStart={(event) => onDragStart(index, event)}
+                  type="button"
+                >
+                  <GripVertical className="size-3.5" />
+                </button>
+              }
+            />
+            <TooltipContent>Drag to reorder fill</TooltipContent>
           </Tooltip>
         )}
 
@@ -480,7 +499,7 @@ function FillRow({
         ) : (
           <span
             aria-label={`${fillTypeLabel(fill)} fill preview`}
-            className="size-7 rounded-editor-control border border-editor-border"
+            className="size-7 rounded-md border border-border"
             style={{ background: fillSwatch(fill) }}
           />
         )}
@@ -497,7 +516,10 @@ function FillRow({
             >
               <SelectValue>{fillTypeLabel(fill)}</SelectValue>
             </SelectTrigger>
-            <SelectContent align="start" popupScale={popupScale}>
+            <SelectContent
+              align="start"
+              style={popupScale === 1 ? undefined : { zoom: popupScale }}
+            >
               {FILL_TYPES.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
@@ -506,7 +528,7 @@ function FillRow({
             </SelectContent>
           </Select>
         ) : (
-          <span className="truncate px-2 text-ui-control text-editor-text-muted capitalize">
+          <span className="truncate px-2 text-xs text-muted-foreground capitalize">
             {fillTypeLabel(fill)}
           </span>
         )}
@@ -599,7 +621,7 @@ export function FillSection({ popupScale = 1 }: { popupScale?: number }) {
               title={panelMessages.fill}
             >
               <div className="space-y-2">
-                <div className="rounded-editor-section border border-dashed border-editor-border p-3 text-ui-control text-editor-text-muted">
+                <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
                   The selected layers have different fills.
                 </div>
                 <Button

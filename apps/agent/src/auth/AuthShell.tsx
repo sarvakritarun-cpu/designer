@@ -18,10 +18,10 @@ export function AuthShell({
   const reduceMotion = useReducedMotion()
 
   return (
-    <main className="relative flex min-h-dvh overflow-hidden bg-editor-canvas px-4 py-20 text-editor-text sm:px-6">
+    <main className="relative flex min-h-dvh overflow-hidden bg-background px-4 py-20 text-foreground sm:px-6">
       <Link
         aria-label="Sarvakrit Designer home"
-        className="absolute top-5 left-5 z-10 flex items-center gap-2.5 rounded-full border border-transparent py-1 pr-3 pl-1 text-ui-title font-medium transition-colors hover:border-editor-border hover:bg-editor-panel focus-visible:border-editor-focus focus-visible:ring-3 focus-visible:ring-editor-focus/25 focus-visible:outline-none sm:top-7 sm:left-8"
+        className="absolute top-5 left-5 z-10 flex items-center gap-2.5 rounded-full border border-transparent py-1 pr-3 pl-1 text-sm font-medium transition-colors hover:border-border hover:bg-panel focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none sm:top-7 sm:left-8"
         href="/"
       >
         <Image
@@ -46,7 +46,7 @@ export function AuthShell({
         }}
       >
         <motion.section
-          className="rounded-editor-panel border border-editor-border bg-editor-panel p-5 shadow-editor-panel sm:p-7"
+          className="rounded-xl border border-border bg-panel p-5 shadow-md sm:p-7"
           data-motion-panel="true"
           data-testid="auth-card"
           layout={!reduceMotion}
@@ -58,10 +58,10 @@ export function AuthShell({
           }}
         >
           <header className="mb-6">
-            <h1 className="text-[1.55rem] leading-tight font-semibold tracking-[-0.025em]">
+            <h1 className="text-[1.55rem] leading-tight font-medium tracking-[-0.025em]">
               {title}
             </h1>
-            <p className="mt-2 max-w-sm text-ui-control leading-5 text-editor-text-muted">
+            <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
               {subtitle}
             </p>
           </header>
@@ -70,7 +70,7 @@ export function AuthShell({
 
         <motion.p
           animate={{ opacity: 1, y: 0 }}
-          className="mt-4 flex items-center justify-center gap-1.5 text-ui-meta text-editor-text-muted"
+          className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"
           initial={reduceMotion ? false : { opacity: 0, y: 6 }}
           transition={{
             delay: reduceMotion ? 0 : 0.18,

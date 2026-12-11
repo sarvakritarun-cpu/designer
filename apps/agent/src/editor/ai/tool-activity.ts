@@ -38,15 +38,15 @@ export type ToolActivityPresentation = {
 }
 
 const CATEGORY_CLASSES: Record<AgentActivityCategory, string> = {
-  system: "bg-agent-system/10 text-agent-system",
-  inspect: "bg-agent-inspect/10 text-agent-inspect",
-  search: "bg-agent-search/10 text-agent-search",
-  create: "bg-agent-create/10 text-agent-create",
-  edit: "bg-agent-edit/10 text-agent-edit",
-  review: "bg-agent-review/10 text-agent-review",
-  export: "bg-agent-export/10 text-agent-export",
-  recovery: "bg-agent-recovery/10 text-agent-recovery",
-  destructive: "bg-destructive/10 text-destructive",
+  system: "text-agent-system",
+  inspect: "text-agent-inspect",
+  search: "text-agent-search",
+  create: "text-agent-create",
+  edit: "text-agent-edit",
+  review: "text-agent-review",
+  export: "text-agent-export",
+  recovery: "text-agent-recovery",
+  destructive: "text-destructive",
 }
 
 const TOOL_PRESENTATIONS: Record<string, ToolActivityPresentation> = {

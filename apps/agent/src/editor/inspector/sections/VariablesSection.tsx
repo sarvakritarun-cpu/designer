@@ -106,7 +106,7 @@ export function VariablesPanelContent() {
 
             {activeCollection && (
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-ui-meta text-editor-text-muted uppercase">
+                <div className="flex items-center justify-between text-xs text-muted-foreground uppercase">
                   <span>Modes</span>
                   <Button
                     onClick={actions.addMode}
@@ -140,7 +140,7 @@ export function VariablesPanelContent() {
 
             <div className="space-y-2">
               {rows.length === 0 ? (
-                <div className="rounded-editor-section border border-dashed border-editor-border p-3 text-center text-ui-control text-editor-text-muted">
+                <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
                   {collections.length === 0
                     ? "Add a collection to start."
                     : "No variables."}
@@ -148,7 +148,7 @@ export function VariablesPanelContent() {
               ) : (
                 rows.map((row) => (
                   <div
-                    className="rounded-editor-section border border-editor-border bg-editor-surface p-2"
+                    className="rounded-lg border border-border bg-background p-2"
                     key={row.id}
                   >
                     <div className="flex items-center gap-2">
@@ -163,7 +163,7 @@ export function VariablesPanelContent() {
                           )
                         }
                       />
-                      <span className="text-ui-meta text-editor-text-muted">
+                      <span className="text-xs text-muted-foreground">
                         {row.variable.type}
                       </span>
                       <InspectorIconButton
@@ -182,8 +182,8 @@ export function VariablesPanelContent() {
                           variableId={row.variable.id}
                         >
                           {({ actions: cellActions, formattedValue }) => (
-                            <label className="grid grid-cols-[4rem_1fr] items-center gap-2 text-ui-control">
-                              <span className="truncate text-editor-text-muted">
+                            <label className="grid grid-cols-[4rem_1fr] items-center gap-2 text-xs">
+                              <span className="truncate text-muted-foreground">
                                 {mode.name}
                               </span>
                               <Input
@@ -204,7 +204,7 @@ export function VariablesPanelContent() {
               )}
             </div>
 
-            <div className="space-y-2 border-t border-editor-border pt-2">
+            <div className="space-y-2 border-t border-border pt-2">
               <ColorVariableBindingRoot path="fills/0/color">
                 {({
                   actions: bindingActions,
@@ -214,7 +214,7 @@ export function VariablesPanelContent() {
                   boundVariable,
                 }) => (
                   <div className="space-y-1">
-                    <div className="text-ui-control text-editor-text-muted">
+                    <div className="text-xs text-muted-foreground">
                       Fill color: {bindingState}
                     </div>
                     <Select
@@ -282,7 +282,7 @@ export function VariablesPanelContent() {
                   boundVariable,
                 }) => (
                   <div className="space-y-1">
-                    <div className="text-ui-control text-editor-text-muted">
+                    <div className="text-xs text-muted-foreground">
                       Width: {bindingState}
                     </div>
                     <Select

@@ -96,7 +96,7 @@ export function AdminUserSearch({
         {searchQuery ? (
           <Button
             aria-label="Clear user search"
-            className="-ml-px rounded-none border-editor-border"
+            className="-ml-px rounded-none border-border"
             onClick={() => {
               setSearchQuery("")
               router.push(
@@ -166,7 +166,7 @@ export function AdminRoleControl({
         </Select>
         {state.status === "error" ? (
           <p
-            className="mt-1 max-w-48 text-ui-meta whitespace-normal text-destructive"
+            className="mt-1 max-w-48 text-xs whitespace-normal text-destructive"
             role="alert"
           >
             {state.message}
@@ -221,11 +221,14 @@ export function AdminBanControl({
         <MoreHorizontal />
       </Button>
       <SheetContent className="sm:max-w-md" side="right">
-        <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+        <form
+          action={formAction}
+          className="flex min-h-0 w-full flex-1 flex-col gap-4"
+        >
           <input name="action" type="hidden" value={banned ? "unban" : "ban"} />
           <input name="userId" type="hidden" value={userId} />
           <SheetHeader>
-            <div className="mb-2 grid size-9 place-items-center rounded-editor-control bg-destructive/10 text-destructive">
+            <div className="mb-2 grid size-9 place-items-center rounded-md bg-destructive/10 text-destructive">
               {banned ? (
                 <ShieldOff className="size-4" />
               ) : (
@@ -240,10 +243,10 @@ export function AdminBanControl({
             </SheetDescription>
           </SheetHeader>
           {!banned ? (
-            <div className="space-y-2 px-6">
+            <div className="space-y-2">
               <Label htmlFor={`ban-reason-${userId}`}>Reason (optional)</Label>
               <textarea
-                className="min-h-24 w-full resize-y rounded-editor-control border border-editor-border bg-editor-control px-2.5 py-2 text-ui-control text-editor-text outline-none placeholder:text-editor-text-muted focus-visible:border-editor-focus focus-visible:ring-1 focus-visible:ring-editor-focus/25"
+                className="min-h-24 w-full resize-y rounded-md border border-border bg-muted px-2.5 py-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/25"
                 id={`ban-reason-${userId}`}
                 maxLength={500}
                 name="banReason"
@@ -254,10 +257,7 @@ export function AdminBanControl({
             <input name="banReason" type="hidden" value="" />
           )}
           {state.status === "error" ? (
-            <p
-              className="mx-6 mt-3 text-ui-control text-destructive"
-              role="alert"
-            >
+            <p className="text-xs text-destructive" role="alert">
               {state.message}
             </p>
           ) : null}
@@ -377,9 +377,12 @@ export function AdminImpersonateControl({
         <UserRoundCheck />
       </Button>
       <SheetContent className="sm:max-w-md" side="right">
-        <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
+        <form
+          className="flex min-h-0 w-full flex-1 flex-col gap-4"
+          onSubmit={handleSubmit}
+        >
           <SheetHeader>
-            <div className="mb-2 grid size-9 place-items-center rounded-editor-control bg-editor-control text-editor-text">
+            <div className="mb-2 grid size-9 place-items-center rounded-md bg-muted text-foreground">
               <UserRoundCheck className="size-4" />
             </div>
             <SheetTitle>Impersonate user</SheetTitle>
@@ -387,10 +390,10 @@ export function AdminImpersonateControl({
               You will be signed in as {userName}. This action is audited.
             </SheetDescription>
           </SheetHeader>
-          <div className="space-y-2 px-6">
+          <div className="space-y-2">
             <Label htmlFor={`impersonation-reason-${userId}`}>Reason</Label>
             <textarea
-              className="min-h-28 w-full resize-y rounded-editor-control border border-editor-border bg-editor-control px-2.5 py-2 text-ui-control text-editor-text outline-none placeholder:text-editor-text-muted focus-visible:border-editor-focus focus-visible:ring-1 focus-visible:ring-editor-focus/25"
+              className="min-h-28 w-full resize-y rounded-md border border-border bg-muted px-2.5 py-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/25"
               id={`impersonation-reason-${userId}`}
               maxLength={1000}
               onChange={(event) => setReason(event.target.value)}
@@ -400,10 +403,7 @@ export function AdminImpersonateControl({
             />
           </div>
           {error ? (
-            <p
-              className="mx-6 mt-3 text-ui-control text-destructive"
-              role="alert"
-            >
+            <p className="text-xs text-destructive" role="alert">
               {error}
             </p>
           ) : null}

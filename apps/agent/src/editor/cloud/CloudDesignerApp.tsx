@@ -3,10 +3,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { X } from "lucide-react"
 import { parseFigFile } from "@open-pencil/core/io/formats/fig"
 import { fontManager } from "@open-pencil/core/text"
 
 import { OpenPencilProvider, type Editor } from "@workspace/open-pencil-react"
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogText,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import type {
   DesignerDocumentCodec,
   DesignerDocumentDetail,
@@ -419,67 +431,57 @@ function ReadyEditor({ initial }: { initial: ReadyState }) {
         editor
       )}
       {leaseConflict && !leasePending && (
-        <div className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-3 rounded-2xl border border-amber-400/20 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 shadow-xl">
+        <div className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-3 rounded-lg bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg">
           <span>This design is open in another tab or device.</span>
-          <button
-            className="rounded-lg bg-amber-300 px-3 py-1.5 font-semibold text-black"
-            onClick={() => void takeOver()}
-            type="button"
-          >
+          <Button onClick={() => void takeOver()} size="sm" type="button">
             Take over editing
-          </button>
+          </Button>
         </div>
       )}
-      {revisionConflict && (
-        <div
-          aria-labelledby="revision-conflict-title"
-          aria-modal="true"
-          className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-sm"
-          role="dialog"
-        >
-          <div className="w-full max-w-lg rounded-2xl border border-amber-400/20 bg-zinc-950 p-6 text-zinc-100 shadow-2xl">
-            <h2 className="text-lg font-semibold" id="revision-conflict-title">
-              This design changed in the cloud
-            </h2>
-            <p className="mt-2 text-sm text-zinc-300">
-              Your local checkpoint was preserved and will not overwrite the
-              newer cloud version. Choose how you want to recover it.
-            </p>
-            {recoveryError && (
-              <p className="mt-3 text-sm text-red-300">{recoveryError}</p>
-            )}
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button
-                className="rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-white/10 hover:text-white"
-                onClick={() => void downloadRecovery()}
-                type="button"
-              >
-                Download recovery
-              </button>
-              <button
-                className="rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50"
-                disabled={recoveryPending}
-                onClick={() => void saveRecoveryAsCopy()}
-                type="button"
-              >
-                {recoveryPending ? "Saving copy…" : "Save local as new design"}
-              </button>
-              <button
-                className="rounded-lg bg-amber-300 px-3 py-2 text-sm font-semibold text-black"
-                onClick={() => window.location.reload()}
-                type="button"
-              >
-                Reload remote
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AlertDialog open={Boolean(revisionConflict)}>
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogMedia />
+            <AlertDialogText>
+              <AlertDialogTitle>
+                This design changed in the cloud
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Your local checkpoint was preserved and will not overwrite the
+                newer cloud version. Choose how you want to recover it.
+              </AlertDialogDescription>
+              {recoveryError && (
+                <p className="text-sm text-destructive">{recoveryError}</p>
+              )}
+            </AlertDialogText>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-wrap">
+            <Button
+              onClick={() => void downloadRecovery()}
+              type="button"
+              variant="ghost"
+            >
+              Download recovery
+            </Button>
+            <Button
+              disabled={recoveryPending}
+              onClick={() => void saveRecoveryAsCopy()}
+              type="button"
+              variant="outline"
+            >
+              {recoveryPending ? "Saving copy…" : "Save local as new design"}
+            </Button>
+            <Button onClick={() => window.location.reload()} type="button">
+              Reload remote
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {initial.previewVersionId && (
-        <div className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-3 rounded-2xl border border-sky-400/20 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 shadow-xl">
+        <div className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-3 rounded-lg bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg">
           <span>Viewing a read-only historical version.</span>
           <Link
-            className="rounded-lg bg-sky-300 px-3 py-1.5 font-semibold text-black"
+            className={buttonVariants({ size: "sm" })}
             href={`/design/${document.id}`}
           >
             Back to current
@@ -487,20 +489,21 @@ function ReadyEditor({ initial }: { initial: ReadyState }) {
         </div>
       )}
       {legacyNotice && !initial.previewVersionId && (
-        <div className="fixed top-20 left-1/2 z-40 flex max-w-xl -translate-x-1/2 items-start gap-3 rounded-2xl border border-sky-400/20 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 shadow-xl">
+        <div className="fixed top-20 left-1/2 z-40 flex max-w-xl -translate-x-1/2 items-start gap-3 rounded-lg bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg">
           <p>
             This legacy .fig revision is being migrated to lossless native
             storage. Migration prevents future loss, but properties already
             missing from the old snapshot cannot be reconstructed.
           </p>
-          <button
+          <Button
             aria-label="Dismiss migration notice"
-            className="shrink-0 text-zinc-400 hover:text-white"
             onClick={() => setLegacyNotice(false)}
+            size="icon-xs"
             type="button"
+            variant="ghost-muted"
           >
-            ×
-          </button>
+            <X />
+          </Button>
         </div>
       )}
     </>
@@ -544,17 +547,17 @@ export function CloudDesignerApp({
 
   if (state.kind === "loading") {
     return (
-      <main className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
+      <main className="relative h-dvh w-dvw overflow-hidden bg-background text-foreground">
         <CanvasSkeleton />
       </main>
     )
   }
   if (state.kind === "error") {
     return (
-      <main className="flex h-dvh items-center justify-center bg-zinc-950 p-6 text-zinc-100">
-        <div className="max-w-md rounded-2xl border border-red-400/20 bg-red-950/20 p-6">
-          <h1 className="text-lg font-semibold">Couldn’t open this design</h1>
-          <p className="mt-2 text-sm text-zinc-300">{state.error}</p>
+      <main className="flex h-dvh items-center justify-center bg-background p-6 text-foreground">
+        <div className="max-w-md rounded-xl border border-border bg-card p-6">
+          <h1 className="text-lg font-medium">Couldn’t open this design</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{state.error}</p>
           <Link className="mt-4 inline-block underline" href="/">
             Return to designs
           </Link>

@@ -98,7 +98,7 @@ function NumericChannel({
 
   return (
     <label className="min-w-0 space-y-1">
-      <span className="block text-center text-ui-meta text-editor-text-muted">
+      <span className="block text-center text-xs text-muted-foreground">
         {label}
       </span>
       <Input
@@ -268,7 +268,7 @@ export function ColorSwatchInput({
         render={
           <button
             aria-label={label}
-            className="relative grid size-7 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-editor-control border border-editor-border transition-[border-color,box-shadow] duration-150 outline-none focus-visible:border-editor-focus focus-visible:ring-3 focus-visible:ring-editor-focus/25"
+            className="relative grid size-7 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-border transition-[border-color,box-shadow] duration-150 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
             style={CHECKERBOARD}
             type="button"
           />
@@ -276,7 +276,7 @@ export function ColorSwatchInput({
       >
         <span
           aria-hidden="true"
-          className="absolute inset-0.5 rounded-[calc(var(--radius-editor-control)-2px)]"
+          className="absolute inset-0.5 rounded-[calc(var(--radius-md)-2px)]"
           style={{ backgroundColor: cssColor(normalized) }}
         />
       </PopoverTrigger>
@@ -315,7 +315,7 @@ export function ColorSwatchInput({
           </Select>
           {mode === "HEX" ? (
             <label className="relative min-w-0">
-              <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ui-control text-editor-text-muted">
+              <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-xs text-muted-foreground">
                 #
               </span>
               <Input

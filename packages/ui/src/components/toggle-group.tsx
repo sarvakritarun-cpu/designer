@@ -1,89 +1,168 @@
-"use client"
+/**
+ * Redesigned ToggleGroup (Figma UI Refresh).
+ *
+ * Kept separate from `src/components/ui/toggle-group.tsx` so the legacy
+ * segmented-control styling and current consumers are not affected. The motion
+ * indicator from the legacy component is available through `indicator`.
+ */
+import * as React from 'react'
+import { type VariantProps, cva } from 'class-variance-authority'
+import { motion } from 'motion/react'
+import { Toggle } from '@base-ui/react/toggle'
+import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group'
+import { useActiveRect } from '../hooks/use-active-rect'
+import { springs } from '../lib/animation'
+import { cn } from '../lib/cn'
 
-import * as React from "react"
-import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
-import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group"
-import { type VariantProps } from "class-variance-authority"
-
-import { cn } from "@workspace/ui/lib/utils"
-import { toggleVariants } from "@workspace/ui/components/toggle"
-
-const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }
->({
-  size: "default",
-  variant: "default",
-  spacing: 2,
-  orientation: "horizontal",
+const toggleGroupVariants = cva('flex w-fit items-stretch', {
+	variants: {
+		variant: {
+			default: '',
+			spaced: '',
+			fill: 'w-full'
+		},
+		orientation: {
+			horizontal: '',
+			vertical: 'flex-col items-start'
+		}
+	},
+	compoundVariants: [
+		{
+			variant: 'default',
+			orientation: 'horizontal',
+			className:
+				'[&>[data-slot=toggle-group-item]:not(:first-child)]:rounded-l-none [&>[data-slot=toggle-group-item]:not(:first-child)]:border-l-0 [&>[data-slot=toggle-group-item]:not(:last-child)]:rounded-r-none'
+		},
+		{
+			variant: 'default',
+			orientation: 'vertical',
+			className:
+				'[&>[data-slot=toggle-group-item]:not(:first-child)]:rounded-t-none [&>[data-slot=toggle-group-item]:not(:first-child)]:border-t-0 [&>[data-slot=toggle-group-item]:not(:last-child)]:rounded-b-none'
+		},
+		{
+			variant: 'spaced',
+			orientation: 'horizontal',
+			className: 'gap-2'
+		},
+		{
+			variant: 'spaced',
+			orientation: 'vertical',
+			className: 'gap-1'
+		}
+	],
+	defaultVariants: {
+		variant: 'default',
+		orientation: 'horizontal'
+	}
 })
 
-function ToggleGroup({
-  className,
-  variant,
-  size,
-  spacing = 2,
-  orientation = "horizontal",
-  children,
-  ...props
-}: ToggleGroupPrimitive.Props &
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }) {
-  return (
-    <ToggleGroupPrimitive
-      data-slot="toggle-group"
-      data-variant={variant}
-      data-size={size}
-      data-spacing={spacing}
-      data-orientation={orientation}
-      style={{ "--gap": spacing } as React.CSSProperties}
-      className={cn(
-        "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[spacing=0]:data-[variant=outline]:rounded-2xl data-vertical:flex-col data-vertical:items-stretch",
-        className
-      )}
-      {...props}
-    >
-      <ToggleGroupContext.Provider
-        value={{ variant, size, spacing, orientation }}
-      >
-        {children}
-      </ToggleGroupContext.Provider>
-    </ToggleGroupPrimitive>
-  )
+const toggleGroupItemVariants = cva(
+	"relative inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-muted px-2.5 py-2 text-sm leading-[18px] font-medium whitespace-nowrap text-foreground select-none outline-none transition-[background-color,border-color,color,box-shadow] hover:bg-accent focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 data-[pressed]:bg-accent aria-[pressed=true]:bg-accent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+	{
+		variants: {
+			fill: {
+				true: 'flex-1',
+				false: ''
+			},
+			indicator: {
+				true: 'z-10 data-[pressed]:bg-transparent aria-[pressed=true]:bg-transparent',
+				false: ''
+			}
+		},
+		defaultVariants: {
+			fill: false,
+			indicator: false
+		}
+	}
+)
+
+type ToggleGroupVariant = NonNullable<VariantProps<typeof toggleGroupVariants>['variant']>
+
+type ToggleGroupContextValue = {
+	indicator?: boolean
+	variant: ToggleGroupVariant
 }
 
-function ToggleGroupItem({
-  className,
-  children,
-  variant = "default",
-  size = "default",
-  ...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
-  const context = React.useContext(ToggleGroupContext)
+const ToggleGroupContext = React.createContext<ToggleGroupContextValue>({
+	variant: 'default'
+})
 
-  return (
-    <TogglePrimitive
-      data-slot="toggle-group-item"
-      data-variant={context.variant || variant}
-      data-size={context.size || size}
-      data-spacing={context.spacing}
-      className={cn(
-        "shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 group-data-[spacing=0]/toggle-group:shadow-none focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-2xl group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-2xl group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-2xl group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-2xl data-[state=on]:bg-muted group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t",
-        toggleVariants({
-          variant: context.variant || variant,
-          size: context.size || size,
-        }),
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </TogglePrimitive>
-  )
+type ToggleGroupProps<Value extends string = string> = ToggleGroupPrimitive.Props<Value> &
+	VariantProps<typeof toggleGroupVariants> & {
+		/**
+		 * Preserves the legacy component's measured, animated selected surface.
+		 * Intended for single-select horizontal groups.
+		 */
+		indicator?: boolean
+	}
+
+function ToggleGroup<Value extends string = string>({
+	className,
+	children,
+	orientation = 'horizontal',
+	variant = 'default',
+	value,
+	indicator = false,
+	...props
+}: ToggleGroupProps<Value>) {
+	const activeValue = value?.length === 1 ? value[0] : undefined
+	const showIndicator = indicator && orientation === 'horizontal'
+	const { containerRef, rect } = useActiveRect(
+		showIndicator ? activeValue : undefined,
+		'[data-pressed]'
+	)
+
+	return (
+		<ToggleGroupPrimitive
+			ref={containerRef}
+			data-slot='toggle-group'
+			data-variant={variant}
+			data-orientation={orientation}
+			orientation={orientation}
+			value={value}
+			className={cn('relative', toggleGroupVariants({ variant, orientation }), className)}
+			{...props}>
+			<ToggleGroupContext.Provider
+				value={{ indicator: showIndicator, variant: variant ?? 'default' }}>
+				{children}
+			</ToggleGroupContext.Provider>
+			{showIndicator && rect && (
+				<motion.span
+					aria-hidden='true'
+					className='pointer-events-none absolute inset-y-0 left-0 rounded-lg border border-border bg-accent'
+					initial={false}
+					animate={{ x: rect.left, width: rect.width }}
+					transition={springs.timed}
+				/>
+			)}
+		</ToggleGroupPrimitive>
+	)
 }
 
-export { ToggleGroup, ToggleGroupItem }
+type ToggleGroupItemProps<Value extends string = string> = Toggle.Props<Value> &
+	VariantProps<typeof toggleGroupItemVariants>
+
+function ToggleGroupItem<Value extends string = string>({
+	className,
+	fill,
+	indicator,
+	...props
+}: ToggleGroupItemProps<Value>) {
+	const context = React.use(ToggleGroupContext)
+	const isFill = fill ?? context.variant === 'fill'
+	const hasIndicator = indicator ?? context.indicator
+
+	return (
+		<Toggle
+			data-slot='toggle-group-item'
+			className={cn(
+				toggleGroupItemVariants({ fill: isFill, indicator: hasIndicator }),
+				className
+			)}
+			{...props}
+		/>
+	)
+}
+
+export { ToggleGroup, ToggleGroupItem, toggleGroupItemVariants, toggleGroupVariants }
+export type { ToggleGroupItemProps, ToggleGroupProps }

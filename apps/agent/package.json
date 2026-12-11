@@ -26,7 +26,6 @@
     "@aws-sdk/s3-request-presigner": "^3.1095.0",
     "@better-auth/drizzle-adapter": "1.6.25",
     "@better-auth/oauth-provider": "1.6.25",
-    "@fontsource-variable/inter": "^5.2.8",
     "@open-pencil/core": "^0.13.2",
     "@rc-component/color-picker": "^3.1.1",
     "@vercel/blob": "2.3.0",

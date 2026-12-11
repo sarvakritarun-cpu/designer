@@ -31,7 +31,7 @@ describe("AIGenerationOverlay", () => {
       "sr-only"
     )
     expect(screen.getByTestId("ai-generation-frame").className).toContain(
-      "bg-editor-panel"
+      "bg-panel"
     )
     expect(screen.getByTestId("ai-generation-ghost").innerHTML).not.toContain(
       "agent-create"

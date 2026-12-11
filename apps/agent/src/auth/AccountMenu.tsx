@@ -4,6 +4,17 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Check, ChevronDown, Copy, LogOut } from "lucide-react"
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogText,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog"
+import { Button } from "@workspace/ui/components/button"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -74,10 +85,10 @@ export function AccountMenu() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Open account menu for ${displayName}`}
-          className="pointer-events-auto flex h-10 items-center gap-1 rounded-full border border-editor-border bg-editor-panel/96 py-1 pr-2 pl-1 text-editor-text shadow-editor-panel backdrop-blur transition-colors outline-none hover:bg-editor-control-hover focus-visible:border-editor-focus focus-visible:ring-3 focus-visible:ring-editor-focus/25 data-popup-open:bg-editor-control-active"
+          className="pointer-events-auto flex h-10 items-center gap-1 rounded-full border border-border bg-panel/96 py-1 pr-2 pl-1 text-foreground shadow-md backdrop-blur transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 data-popup-open:bg-accent"
           data-testid="account-menu-trigger"
         >
-          <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border border-editor-border bg-editor-control-active text-ui-title font-semibold text-editor-text">
+          <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-accent text-sm font-medium text-foreground">
             {showAvatarImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -92,7 +103,7 @@ export function AccountMenu() {
             )}
           </span>
           <AgentConnectionStatus compact />
-          <ChevronDown className="size-4 shrink-0 text-editor-text-muted" />
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
@@ -114,46 +125,43 @@ export function AccountMenu() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {logoutBlocked && (
-        <div
-          aria-labelledby="logout-save-title"
-          aria-modal="true"
-          className="pointer-events-auto fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-sm"
-          role="dialog"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-editor-border bg-editor-panel p-5 text-editor-text shadow-2xl">
-            <h2 className="text-base font-semibold" id="logout-save-title">
-              Your design is not saved to the cloud
-            </h2>
-            <p className="mt-2 text-sm text-editor-text-muted">
-              The local recovery checkpoint stays on this device. Retry the
-              verified cloud save, or log out anyway and recover it after you
-              sign in again with this account.
-            </p>
-            {logoutError && (
-              <p className="mt-2 text-sm text-destructive">{logoutError}</p>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                className="rounded-editor-control px-3 py-2 text-sm text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
-                disabled={pending}
-                onClick={() => void performSignOut()}
-                type="button"
-              >
-                Log out anyway
-              </button>
-              <button
-                className="rounded-editor-control bg-editor-text px-3 py-2 text-sm font-semibold text-editor-panel disabled:opacity-50"
-                disabled={pending}
-                onClick={() => void handleSignOut()}
-                type="button"
-              >
-                {pending ? "Retrying…" : "Retry save"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AlertDialog open={logoutBlocked}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogMedia />
+            <AlertDialogText>
+              <AlertDialogTitle>
+                Your design is not saved to the cloud
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                The local recovery checkpoint stays on this device. Retry the
+                verified cloud save, or log out anyway and recover it after you
+                sign in again with this account.
+              </AlertDialogDescription>
+              {logoutError && (
+                <p className="text-sm text-destructive">{logoutError}</p>
+              )}
+            </AlertDialogText>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              disabled={pending}
+              onClick={() => void performSignOut()}
+              type="button"
+              variant="ghost"
+            >
+              Log out anyway
+            </Button>
+            <Button
+              disabled={pending}
+              onClick={() => void handleSignOut()}
+              type="button"
+            >
+              {pending ? "Retrying…" : "Retry save"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

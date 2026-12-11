@@ -103,7 +103,7 @@ export function DocumentSaveStatus() {
     >
       <PopoverTrigger
         aria-label={`Document status: ${LABEL[persistence.saveState]}`}
-        className="flex h-7 items-center gap-1.5 rounded-full px-2 text-ui-control text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
+        className="flex h-7 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         <StatusIcon state={persistence.saveState} />
         <span>{LABEL[persistence.saveState]}</span>
@@ -125,7 +125,7 @@ export function DocumentSaveStatus() {
             <RefreshCw /> Retry cloud save
           </Button>
         )}
-        <div className="border-t border-editor-border pt-3">
+        <div className="border-t border-border pt-3">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-medium">Version history</h3>
             <Button
@@ -140,19 +140,19 @@ export function DocumentSaveStatus() {
           </div>
           {error && <p className="mb-2 text-destructive">{error}</p>}
           {!loading && versions.length === 0 && !error && (
-            <p className="text-editor-text-muted">No saved versions yet.</p>
+            <p className="text-muted-foreground">No saved versions yet.</p>
           )}
           <div className="max-h-64 space-y-1 overflow-y-auto">
             {versions.map((version, index) => (
               <div
-                className="flex items-center justify-between gap-3 rounded-editor-control px-2 py-2 hover:bg-editor-control-hover"
+                className="flex items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-accent"
                 key={version.id}
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium">
                     {index === 0 ? "Current" : `Revision ${version.revision}`}
                   </p>
-                  <p className="text-ui-meta text-editor-text-muted">
+                  <p className="text-xs text-muted-foreground">
                     {new Date(version.committedAt).toLocaleString()} ·{" "}
                     {version.source.replaceAll("_", " ")}
                   </p>

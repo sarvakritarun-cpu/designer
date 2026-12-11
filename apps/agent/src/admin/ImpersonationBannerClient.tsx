@@ -46,12 +46,12 @@ export function ImpersonationBannerClient({
 
   return (
     <div
-      className="sticky top-0 z-50 flex min-h-10 items-center justify-between gap-3 border-b border-amber-600/25 bg-amber-100 px-3 py-2 text-amber-950 shadow-sm dark:bg-amber-950 dark:text-amber-100"
+      className="sticky top-0 z-50 flex min-h-10 items-center justify-between gap-3 border-b border-border bg-warning-bg px-3 py-2 text-warning-foreground"
       role="status"
     >
       <div className="flex min-w-0 items-center gap-2">
         <ShieldAlert className="size-4 shrink-0" />
-        <p className="truncate text-ui-control">
+        <p className="truncate text-xs">
           {adminName} is impersonating {targetName}
           {error ? (
             <span className="ml-2 font-medium text-destructive">{error}</span>
@@ -59,7 +59,6 @@ export function ImpersonationBannerClient({
         </p>
       </div>
       <Button
-        className="shrink-0 border-amber-700/30 bg-amber-50 text-amber-950 hover:bg-amber-200 dark:bg-amber-900 dark:text-amber-50 dark:hover:bg-amber-800"
         disabled={pending}
         onClick={() => void stopImpersonating()}
         size="sm"

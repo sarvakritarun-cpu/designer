@@ -176,7 +176,7 @@ export function App() {
 
   if (state.kind === "loading") {
     return (
-      <main className="relative h-dvh w-dvw overflow-hidden bg-editor-canvas text-editor-text">
+      <main className="relative h-dvh w-dvw overflow-hidden bg-background text-foreground">
         <CanvasSkeleton />
       </main>
     )

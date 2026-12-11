@@ -4,3 +4,12 @@ node_modules/
 coverage/
 pnpm-lock.yaml
 .pnpm-store/
+# Vendored from SERP Lens, kept in upstream formatting (packages/ui/UPSTREAM.md)
+packages/ui/src/components/
+packages/ui/src/hooks/
+packages/ui/src/icons/
+packages/ui/src/lib/animation.ts
+packages/ui/src/lib/cn.ts
+packages/ui/src/lib/version.ts
+packages/ui/src/styles/theme.css
+packages/ui/docs/serplens/

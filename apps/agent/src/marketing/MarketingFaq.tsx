@@ -52,13 +52,13 @@ const FAQ_ITEMS = [
 
 export function MarketingFaq() {
   return (
-    <Accordion className="border-marketing-hairline bg-card" multiple>
+    <Accordion className="bg-card" multiple variant="border">
       {FAQ_ITEMS.map((item) => (
         <AccordionItem key={item.question} value={item.question}>
-          <AccordionTrigger className="px-5 py-5 font-marketing text-base sm:px-6">
+          <AccordionTrigger className="py-5 text-base hover:no-underline">
             {item.question}
           </AccordionTrigger>
-          <AccordionContent className="px-1 pb-5 font-marketing text-base leading-7 text-muted-foreground sm:px-2">
+          <AccordionContent className="pb-5 text-base leading-7 text-muted-foreground">
             {item.answer}
           </AccordionContent>
         </AccordionItem>

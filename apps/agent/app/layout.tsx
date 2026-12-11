@@ -6,12 +6,21 @@ import Script from "next/script"
 import "@workspace/ui/globals.css"
 import { ImpersonationBanner } from "@/admin/ImpersonationBanner"
 
-const marketingFont = localFont({
+const geistSans = localFont({
   display: "swap",
   fallback: ["Arial", "sans-serif"],
   preload: true,
-  src: "./fonts/inter-latin-variable.woff2",
-  variable: "--font-marketing-family",
+  src: "./fonts/geist-variable.woff2",
+  variable: "--font-geist-sans",
+  weight: "100 900",
+})
+
+const geistMono = localFont({
+  display: "swap",
+  fallback: ["ui-monospace", "monospace"],
+  preload: false,
+  src: "./fonts/geist-mono-variable.woff2",
+  variable: "--font-geist-mono",
   weight: "100 900",
 })
 
@@ -79,8 +88,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f4ed" },
-    { media: "(prefers-color-scheme: dark)", color: "#151413" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f5f4" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f0f" },
   ],
 }
 
@@ -109,8 +118,12 @@ export default async function RootLayout({
   children: ReactNode
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={marketingFont.variable}>
+    <html
+      className={`${geistSans.variable} ${geistMono.variable}`}
+      lang="en"
+      suppressHydrationWarning
+    >
+      <body>
         <ImpersonationBanner />
         {children}
         <Script

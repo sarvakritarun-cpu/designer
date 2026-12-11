@@ -129,7 +129,7 @@ function ImageAttachment({
   const failed = attachment.status.type === "incomplete"
 
   return (
-    <AttachmentPrimitive.Root className="group/attachment relative w-20 shrink-0 overflow-hidden rounded-editor-control border border-editor-border bg-editor-control">
+    <AttachmentPrimitive.Root className="group/attachment relative w-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
       <div className="aspect-square overflow-hidden">
         {source ? (
           <img
@@ -140,22 +140,22 @@ function ImageAttachment({
         ) : attachment.file ? (
           <LocalFilePreview file={attachment.file} name={attachment.name} />
         ) : (
-          <span className="grid size-full place-items-center text-editor-text-muted">
+          <span className="grid size-full place-items-center text-muted-foreground">
             <Paperclip className="size-4" />
           </span>
         )}
       </div>
-      <div className="truncate border-t border-editor-border px-1.5 py-1 text-ui-meta text-editor-text-muted">
+      <div className="truncate border-t border-border px-1.5 py-1 text-xs text-muted-foreground">
         {failed ? "Upload failed" : attachment.name}
       </div>
       {progress !== null ? (
         <span
           aria-label={`Uploading ${Math.round(progress * 100)}%`}
-          className="absolute right-0 bottom-0 left-0 h-0.5 bg-editor-border"
+          className="absolute right-0 bottom-0 left-0 h-0.5 bg-border"
           role="progressbar"
         >
           <span
-            className="bg-agent-assets block h-full transition-[width]"
+            className="block h-full bg-agent-assets transition-[width]"
             style={{ width: `${Math.round(progress * 100)}%` }}
           />
         </span>
@@ -201,7 +201,7 @@ export function ActivityGroup({
 
   return (
     <details
-      className="group/activity my-2 overflow-hidden rounded-editor-section border border-editor-border bg-editor-surface/65"
+      className="group/activity my-2 overflow-hidden rounded-lg border border-border bg-background/65"
       onToggle={(event) => setOpen(event.currentTarget.open)}
       open={open}
     >
@@ -211,7 +211,7 @@ export function ActivityGroup({
             className={
               waitingForApproval
                 ? "bg-agent-review/10 text-agent-review"
-                : "bg-agent-edit/10 text-agent-edit"
+                : "text-agent-edit"
             }
           >
             {waitingForApproval ? (
@@ -226,7 +226,7 @@ export function ActivityGroup({
             className={
               running && !waitingForApproval
                 ? "flex-1 agent-shimmer"
-                : "flex-1 text-editor-text"
+                : "flex-1 text-foreground"
             }
           >
             {waitingForApproval
@@ -235,10 +235,10 @@ export function ActivityGroup({
                 ? "Designing your canvas…"
                 : `Design work completed · ${stepCount} ${stepCount === 1 ? "step" : "steps"}`}
           </MarkerContent>
-          <ChevronRight className="size-3.5 shrink-0 text-editor-text-muted transition-transform group-open/activity:rotate-90" />
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/activity:rotate-90" />
         </Marker>
       </summary>
-      <div className="relative border-t border-editor-border px-3 py-2 before:absolute before:top-2 before:bottom-2 before:left-[1.36rem] before:w-px before:bg-editor-border">
+      <div className="relative border-t border-border px-3 py-2 before:absolute before:top-2 before:bottom-2 before:left-[1.36rem] before:w-px before:bg-border">
         <div className="relative space-y-0.5">{children}</div>
       </div>
     </details>
@@ -256,7 +256,7 @@ export function ReasoningPart({ status, text }: ReasoningMessagePartProps) {
   if (!hasReasoning) {
     return (
       <Marker className="py-1.5 pl-0.5" role="status">
-        <MarkerIcon className="bg-agent-edit/10 text-agent-edit">
+        <MarkerIcon className="text-agent-edit">
           <BrainCircuit className="size-3.5" />
         </MarkerIcon>
         <MarkerContent className="agent-shimmer">
@@ -268,23 +268,23 @@ export function ReasoningPart({ status, text }: ReasoningMessagePartProps) {
 
   return (
     <details className="group/reasoning py-0.5">
-      <summary className="cursor-pointer list-none rounded-editor-control py-1.5 pl-0.5 marker:hidden hover:bg-editor-control-hover">
+      <summary className="cursor-pointer list-none rounded-md py-1.5 pl-0.5 marker:hidden hover:bg-accent">
         <Marker render={<span />} role={running ? "status" : undefined}>
-          <MarkerIcon className="bg-agent-edit/10 text-agent-edit">
+          <MarkerIcon className="text-agent-edit">
             <BrainCircuit className="size-3.5" />
           </MarkerIcon>
           <MarkerContent
             className={
-              running ? "flex-1 agent-shimmer" : "flex-1 text-editor-text-muted"
+              running ? "flex-1 agent-shimmer" : "flex-1 text-muted-foreground"
             }
           >
             {running ? "Thinking through the design…" : "Model reasoning"}
           </MarkerContent>
-          <ChevronRight className="size-3.5 shrink-0 text-editor-text-muted transition-transform group-open/reasoning:rotate-90" />
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/reasoning:rotate-90" />
         </Marker>
       </summary>
-      <div className="mr-1 ml-7 max-h-52 overflow-auto rounded-editor-control border border-editor-border bg-editor-panel/70 px-3 py-2">
-        <pre className="text-ui-small font-sans leading-relaxed whitespace-pre-wrap text-editor-text-muted">
+      <div className="mr-1 ml-7 max-h-52 overflow-auto rounded-md border border-border bg-panel/70 px-3 py-2">
+        <pre className="font-sans text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {text}
         </pre>
       </div>
@@ -309,7 +309,7 @@ function ToolStatusIcon({
   }
   if (running) {
     return (
-      <LoaderCircle className="size-3.5 animate-spin text-editor-text-muted" />
+      <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" />
     )
   }
   return null
@@ -323,11 +323,11 @@ function ToolActivityDetails({
   toolName: string
 }) {
   return (
-    <div className="mr-1 ml-7 rounded-editor-control border border-editor-border bg-editor-panel/70 p-2">
-      <div className="mb-1 text-ui-meta font-medium text-editor-text-muted uppercase">
+    <div className="mr-1 ml-7 rounded-md border border-border bg-panel/70 p-2">
+      <div className="mb-1 text-xs font-medium text-muted-foreground uppercase">
         {getEffectiveToolName(toolName, args)}
       </div>
-      <pre className="max-h-40 overflow-auto font-mono text-ui-meta leading-relaxed whitespace-pre-wrap text-editor-text-muted">
+      <pre className="max-h-40 overflow-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
         {formatToolInputSummary(args)}
       </pre>
     </div>
@@ -379,7 +379,7 @@ function ApprovalCard({
               : "Canvas action approved"
 
   return (
-    <div className="my-2 ml-0.5 rounded-editor-section border border-agent-review/35 bg-agent-review/6 p-3">
+    <div className="my-2 ml-0.5 rounded-lg border border-agent-review/35 bg-agent-review/6 p-3">
       <div className="flex items-start gap-2.5">
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-agent-review/12 text-agent-review">
           {approvalPending ? (
@@ -393,18 +393,16 @@ function ApprovalCard({
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-ui-title font-semibold text-editor-text">
-            {title}
-          </div>
+          <div className="text-sm font-medium text-foreground">{title}</div>
           {approvalPending ? (
-            <p className="text-ui-small mt-0.5 leading-relaxed text-editor-text-muted">
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               {runtimeContinuation
                 ? "Designer AI reached its configured session budget. Continue only if you want it to keep working."
                 : `${presentation.runningLabel}. Approve only if this matches what you asked Designer AI to do.`}
             </p>
           ) : null}
           <details className="mt-2">
-            <summary className="cursor-pointer text-ui-meta text-editor-text-muted hover:text-editor-text">
+            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
               Review details
             </summary>
             <ToolActivityDetails args={args} toolName={toolName} />
@@ -413,14 +411,14 @@ function ApprovalCard({
           {approvalPending ? (
             <div className="mt-3 flex gap-2">
               <button
-                className="h-7 rounded-full bg-editor-text px-3 text-ui-control font-medium text-editor-panel transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-7 rounded-full bg-foreground px-3 text-xs font-medium text-panel transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => respond(true)}
                 type="button"
               >
                 Allow
               </button>
               <button
-                className="h-7 rounded-full border border-editor-border bg-editor-panel px-3 text-ui-control font-medium text-editor-text transition-colors hover:bg-editor-control-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-7 rounded-full border border-border bg-panel px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => respond(false)}
                 type="button"
               >
@@ -428,7 +426,7 @@ function ApprovalCard({
               </button>
             </div>
           ) : (
-            <div className="mt-3 flex items-center gap-1.5 text-ui-control text-editor-text-muted">
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
               {approvalApproved ? (
                 <ShieldCheck className="size-3.5 text-agent-export" />
               ) : (
@@ -513,8 +511,8 @@ export function ToolProgress({
   }
 
   return (
-    <details className="group/tool rounded-editor-control py-0.5">
-      <summary className="cursor-pointer list-none rounded-editor-control py-1.5 pl-0.5 marker:hidden hover:bg-editor-control-hover">
+    <details className="group/tool rounded-md py-0.5">
+      <summary className="cursor-pointer list-none rounded-md py-1.5 pl-0.5 marker:hidden hover:bg-accent">
         <Marker
           render={<span />}
           role={status.type === "running" ? "status" : undefined}
@@ -528,7 +526,7 @@ export function ToolProgress({
             className={
               status.type === "running"
                 ? "flex-1 agent-shimmer"
-                : "flex-1 text-editor-text-muted"
+                : "flex-1 text-muted-foreground"
             }
           >
             {progressLabel}
@@ -538,7 +536,7 @@ export function ToolProgress({
             failed={Boolean(failed)}
             running={status.type === "running"}
           />
-          <ChevronRight className="size-3.5 shrink-0 text-editor-text-muted transition-transform group-open/tool:rotate-90" />
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/tool:rotate-90" />
         </Marker>
       </summary>
       <ToolActivityDetails args={args} toolName={toolName} />
@@ -549,7 +547,7 @@ export function ToolProgress({
 function UserMessage() {
   return (
     <MessagePrimitive.Root className="flex justify-end px-4 py-2">
-      <div className="text-ui-body flex max-w-[88%] flex-col gap-2 rounded-editor-section rounded-br-editor-control border border-editor-border bg-editor-control-active px-3.5 py-2.5 text-editor-text">
+      <div className="flex max-w-[88%] flex-col gap-2 rounded-lg rounded-br-md border border-border bg-accent px-3.5 py-2.5 text-sm text-foreground">
         <MessagePrimitive.Attachments>
           {({ attachment }) => <ImageAttachment attachment={attachment} />}
         </MessagePrimitive.Attachments>
@@ -585,13 +583,13 @@ export const DesignerDirectiveText: TextMessagePartComponent = ({ text }) => {
         return (
           <span
             aria-label={`Design skill: ${skill.title}`}
-            className="mr-1 inline-flex h-6 items-center gap-1.5 rounded-full border border-editor-border bg-editor-control px-2 align-middle text-ui-meta font-medium whitespace-nowrap text-editor-text"
+            className="mr-1 inline-flex h-6 items-center gap-1.5 rounded-full border border-border bg-muted px-2 align-middle text-xs font-medium whitespace-nowrap text-foreground"
             data-directive-id={skill.id}
             data-directive-type={DESIGNER_SKILL_DIRECTIVE_TYPE}
             data-slot="designer-skill-chip"
             key={`${segment.type}-${segment.id}-${index}`}
           >
-            <Icon className="size-3 text-editor-text-muted" />
+            <Icon className="size-3 text-muted-foreground" />
             {skill.title}
           </span>
         )
@@ -604,11 +602,11 @@ export function AssistantTextPart() {
   return (
     <div className="min-w-0">
       <MarkdownTextPrimitive
-        className="break-words [&_a]:text-agent-inspect [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-editor-border [&_blockquote]:pl-3 [&_blockquote]:text-editor-text-muted [&_code]:rounded-editor-control [&_code]:bg-editor-control [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:font-semibold [&_hr]:my-4 [&_hr]:border-editor-border [&_li]:pl-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5 [&_p]:my-0 [&_p:not(:first-child)]:mt-3 [&_pre]:my-3 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-editor-section [&_pre]:border [&_pre]:border-editor-border [&_pre]:bg-editor-control [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_strong]:text-editor-text [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-editor-border [&_td]:p-2 [&_th]:border [&_th]:border-editor-border [&_th]:bg-editor-control [&_th]:p-2 [&_th]:text-left [&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5"
+        className="break-words [&_a]:text-agent-inspect [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:rounded-md [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-medium [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-medium [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:font-medium [&_hr]:my-4 [&_hr]:border-border [&_li]:pl-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5 [&_p]:my-0 [&_p:not(:first-child)]:mt-3 [&_pre]:my-3 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-medium [&_strong]:text-foreground [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2 [&_th]:text-left [&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5"
         remarkPlugins={MARKDOWN_REMARK_PLUGINS}
       />
       <MessagePartPrimitive.InProgress>
-        <span className="ml-1 inline-block size-1.5 animate-pulse rounded-full bg-editor-text-muted align-middle" />
+        <span className="ml-1 inline-block size-1.5 animate-pulse rounded-full bg-muted-foreground align-middle" />
       </MessagePartPrimitive.InProgress>
     </div>
   )
@@ -623,7 +621,7 @@ function AssistantMessage() {
 
   return (
     <MessagePrimitive.Root className="px-4 py-3">
-      <div className="text-ui-body min-w-0 leading-relaxed text-editor-text">
+      <div className="min-w-0 text-sm leading-relaxed text-foreground">
         <MessagePrimitive.GroupedParts
           groupBy={ASSISTANT_PART_GROUPING}
           indicator="empty"
@@ -651,7 +649,7 @@ function AssistantMessage() {
               case "indicator":
                 return (
                   <Marker className="my-2" role="status">
-                    <MarkerIcon className="bg-agent-edit/10 text-agent-edit">
+                    <MarkerIcon className="text-agent-edit">
                       <LoaderCircle className="size-3.5 animate-spin" />
                     </MarkerIcon>
                     <MarkerContent className="agent-shimmer">
@@ -665,7 +663,7 @@ function AssistantMessage() {
           }}
         </MessagePrimitive.GroupedParts>
         <MessagePrimitive.Error>
-          <div className="text-ui-small mt-3 flex gap-2 rounded-editor-section border border-destructive/20 bg-destructive/8 p-3 text-destructive">
+          <div className="mt-3 flex gap-2 rounded-lg border border-destructive/20 bg-destructive/8 p-3 text-xs text-destructive">
             <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
             <span>
               Designer AI stopped unexpectedly. Send your request again to
@@ -681,7 +679,7 @@ function AssistantMessage() {
           <ActionBarPrimitive.Copy asChild>
             <button
               aria-label="Copy response"
-              className="grid size-7 place-items-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-hover hover:text-editor-text"
+              className="grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               title="Copy response"
               type="button"
             >
@@ -698,10 +696,10 @@ function EmptyThread() {
   return (
     <ThreadPrimitive.Empty>
       <div className="flex min-h-full flex-col justify-center px-6 py-8">
-        <h2 className="text-lg font-semibold text-editor-text">
+        <h2 className="text-lg font-medium text-foreground">
           What should we design?
         </h2>
-        <p className="text-ui-small mt-1 max-w-72 leading-relaxed text-editor-text-muted">
+        <p className="mt-1 max-w-72 text-xs leading-relaxed text-muted-foreground">
           Describe the result you want. Designer AI will build it directly on
           your editable canvas.
         </p>
@@ -725,14 +723,14 @@ export function DesignerSkillSuggestion() {
 
   return (
     <SuggestionPrimitive.Trigger
-      className="group/skill min-h-24 rounded-editor-section border border-editor-border bg-editor-surface/55 p-3 text-left transition-colors hover:bg-editor-control-hover focus-visible:ring-2 focus-visible:ring-editor-focus focus-visible:outline-none"
+      className="group/skill min-h-24 rounded-lg border border-border bg-background/55 p-3 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       onClick={() => setSelectedSkillId(skill.id)}
     >
-      <span className="mb-2 grid size-7 place-items-center rounded-full bg-editor-control text-editor-text-muted">
+      <span className="mb-2 grid size-7 place-items-center rounded-full bg-muted text-muted-foreground">
         <Icon className="size-3.5" />
       </span>
-      <SuggestionPrimitive.Title className="block text-ui-control font-medium text-editor-text" />
-      <SuggestionPrimitive.Description className="mt-1 line-clamp-2 block text-ui-meta leading-relaxed text-editor-text-muted" />
+      <SuggestionPrimitive.Title className="block text-xs font-medium text-foreground" />
+      <SuggestionPrimitive.Description className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted-foreground" />
     </SuggestionPrimitive.Trigger>
   )
 }
@@ -764,7 +762,7 @@ function DesignerSkillPopover() {
       adapter={slash.adapter}
       aria-label="Design skills"
       char="/"
-      className="absolute right-0 bottom-[calc(100%+0.5rem)] left-0 z-20 max-h-80 overflow-y-auto rounded-editor-section border border-editor-border bg-editor-panel p-1.5 shadow-editor-popover"
+      className="absolute right-0 bottom-[calc(100%+0.5rem)] left-0 z-20 max-h-80 overflow-y-auto rounded-lg border border-border bg-panel p-1.5 shadow-lg"
     >
       <ComposerPrimitive.Unstable_TriggerPopover.Action {...slash.action} />
       <ComposerPrimitive.Unstable_TriggerPopoverItems>
@@ -813,25 +811,25 @@ function DesignerSkillPopoverItem({
 
   return (
     <ComposerPrimitive.Unstable_TriggerPopoverItem
-      className="group/skill-option flex w-full items-center gap-2.5 rounded-editor-control px-2.5 py-2 text-left transition-colors hover:bg-editor-control-hover aria-selected:bg-editor-control-active data-[highlighted]:bg-editor-control-active"
+      className="group/skill-option flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-accent aria-selected:bg-accent data-[highlighted]:bg-accent"
       index={index}
       item={item}
       ref={itemRef}
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-editor-control text-editor-text-muted transition-colors group-aria-selected/skill-option:bg-editor-panel group-aria-selected/skill-option:text-editor-text group-data-[highlighted]/skill-option:bg-editor-panel group-data-[highlighted]/skill-option:text-editor-text">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors group-aria-selected/skill-option:bg-panel group-aria-selected/skill-option:text-foreground group-data-[highlighted]/skill-option:bg-panel group-data-[highlighted]/skill-option:text-foreground">
         <Icon className="size-3.5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-ui-control font-medium text-editor-text">
+        <span className="block text-xs font-medium text-foreground">
           {item.label}
         </span>
         {item.description ? (
-          <span className="block truncate text-ui-meta text-editor-text-muted">
+          <span className="block truncate text-xs text-muted-foreground">
             {item.description}
           </span>
         ) : null}
       </span>
-      <Check className="size-3.5 shrink-0 text-editor-text-muted opacity-0 transition-opacity group-aria-selected/skill-option:opacity-100 group-data-[highlighted]/skill-option:opacity-100" />
+      <Check className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-aria-selected/skill-option:opacity-100 group-data-[highlighted]/skill-option:opacity-100" />
     </ComposerPrimitive.Unstable_TriggerPopoverItem>
   )
 }
@@ -846,12 +844,12 @@ function SelectedDesignerSkill() {
 
   return (
     <div className="px-2 pt-2">
-      <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-editor-border bg-editor-panel px-2 text-ui-meta text-editor-text">
-        <Icon className="size-3 text-editor-text-muted" />
+      <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-panel px-2 text-xs text-foreground">
+        <Icon className="size-3 text-muted-foreground" />
         {skill.title}
         <button
           aria-label={`Clear ${skill.title} skill`}
-          className="grid size-4 place-items-center rounded-full text-editor-text-muted hover:bg-editor-control-hover hover:text-editor-text"
+          className="grid size-4 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
           onClick={() => setSelectedSkillId(null)}
           title="Return to automatic skill selection"
           type="button"
@@ -880,7 +878,7 @@ function OpenSkillPickerButton() {
   return (
     <button
       aria-label="Choose a design skill"
-      className="flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+      className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
       onClick={openSkillPicker}
       title="Choose a design skill (type /)"
       type="button"
@@ -909,8 +907,8 @@ function Composer({
   )
 
   return (
-    <div className="bg-editor-panel/98 p-3 backdrop-blur-xl">
-      <ComposerPrimitive.Root className="relative rounded-editor-section border-[0.5px] border-editor-border/60 bg-editor-control transition-colors focus-within:bg-editor-control-hover">
+    <div className="bg-panel/98 p-3 backdrop-blur-xl">
+      <ComposerPrimitive.Root className="relative rounded-lg border-[0.5px] border-border/60 bg-muted transition-colors focus-within:bg-accent">
         <ComposerPrimitive.Unstable_TriggerPopoverRoot>
           <ComposerPrimitive.Attachments>
             {({ attachment }) => (
@@ -922,7 +920,7 @@ function Composer({
           <SelectedDesignerSkill />
           <ComposerPrimitive.Input
             aria-label="Describe a design"
-            className="text-ui-body max-h-32 min-h-12 w-full resize-none bg-transparent px-3.5 pt-3 pb-10 text-editor-text outline-none placeholder:text-editor-text-muted disabled:cursor-not-allowed disabled:opacity-60"
+            className="max-h-32 min-h-12 w-full resize-none bg-transparent px-3.5 pt-3 pb-10 text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60"
             placeholder="Describe the design you want…"
             rows={1}
           />
@@ -933,7 +931,7 @@ function Composer({
           <ComposerPrimitive.AddAttachment asChild>
             <button
               aria-label="Attach images"
-              className="flex size-7 items-center justify-center rounded-full text-editor-text-muted transition-colors hover:bg-editor-control-active hover:text-editor-text disabled:cursor-not-allowed disabled:opacity-35"
+              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
               title="Attach images"
               type="button"
             >
@@ -961,7 +959,7 @@ function Composer({
           <ThreadPrimitive.If running>
             <ComposerPrimitive.Cancel
               aria-label="Stop generating"
-              className="flex size-7 items-center justify-center rounded-full bg-editor-text text-editor-panel transition-opacity hover:opacity-85"
+              className="flex size-7 items-center justify-center rounded-full bg-foreground text-panel transition-opacity hover:opacity-85"
             >
               <Square className="size-3 fill-current" />
             </ComposerPrimitive.Cancel>
@@ -969,7 +967,7 @@ function Composer({
           <ThreadPrimitive.If running={false}>
             <ComposerPrimitive.Send
               aria-label="Send prompt"
-              className="flex size-7 items-center justify-center rounded-full bg-editor-text text-editor-panel transition-[opacity,transform] hover:scale-105 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+              className="flex size-7 items-center justify-center rounded-full bg-foreground text-panel transition-[opacity,transform] hover:scale-105 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <SendHorizontal className="size-3.5" />
             </ComposerPrimitive.Send>
@@ -1001,12 +999,12 @@ export function DesignerThread({
     <ApprovalErrorVersionContext.Provider value={approvalErrorVersion}>
       <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
         {error ? (
-          <div className="text-ui-small mx-3 mt-3 flex items-start gap-2 rounded-editor-control border border-destructive/30 bg-destructive/10 p-2 text-destructive">
+          <div className="mx-3 mt-3 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
             <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
             <span className="min-w-0 flex-1">{error.message}</span>
           </div>
         ) : null}
-        <ThreadPrimitive.Viewport className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--editor-border)_transparent] overflow-y-auto overscroll-contain py-2">
+        <ThreadPrimitive.Viewport className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] overflow-y-auto overscroll-contain py-2">
           <EmptyThread />
           <ThreadPrimitive.Messages
             components={{
@@ -1016,7 +1014,7 @@ export function DesignerThread({
           />
           <ThreadPrimitive.ScrollToBottom
             aria-label="Scroll to latest message"
-            className="sticky bottom-2 mx-auto flex size-7 items-center justify-center rounded-full border border-editor-border bg-editor-panel text-editor-text-muted shadow-button-inset hover:text-editor-text disabled:hidden"
+            className="sticky bottom-2 mx-auto flex size-7 items-center justify-center rounded-full border border-border bg-panel text-muted-foreground shadow-xs hover:text-foreground disabled:hidden"
           >
             <ArrowDown className="size-3.5" />
           </ThreadPrimitive.ScrollToBottom>
